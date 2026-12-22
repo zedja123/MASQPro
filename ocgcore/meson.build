@@ -20,6 +20,7 @@ ocgcore_src = files([
 	'interpreter.cpp',
 	'libcard.cpp',
 	'libdebug.cpp',
+	'libseat.cpp',
 	'libduel.cpp',
 	'libeffect.cpp',
 	'libgroup.cpp',

@@ -1,0 +1,180 @@
+/*
+ * Copyright (c) 2026, MASQPro contributors
+ *
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+#include "duel.h"
+#include "effect.h"
+#include "field.h"
+#include "interpreter.h"
+#include "scriptlib.h"
+
+#define LUA_MODULE Seat
+#include "function_array_helper.h"
+
+// Multiplayer duels: translation of the player numbers used by scripts (see seat_view) and the
+// functions that seats.lua needs to spread a call over several opponents or to ask for one.
+// Seats and view states are handed to seats.lua as they are, without translation.
+
+uint8_t scriptlib::decode_player(duel* pduel, lua_Integer value) {
+	auto& view = pduel->lua->view;
+	const auto* field = pduel->game_field;
+	if(!field || !field->table.multi || view.self == seat_view::RAW)
+		return static_cast<uint8_t>(value);
+	if(value == 0)
+		return view.self;
+	if(value == 1) {
+		view.touched |= seat_view::HARD;
+		if(view.bound())
+			return view.opponent;
+		// seats.lua resolves these cases before the function is called
+		lua_Debug ar{};
+		const char* name = "?";
+		if(lua_getstack(pduel->lua->current_state, 0, &ar) && lua_getinfo(pduel->lua->current_state, "n", &ar) && ar.name)
+			name = ar.name;
+		char buffer[128];
+		pduel->handle_message(interpreter::format_to(buffer, "Seat: %s was called for \"your opponent\" with no opponent chosen", name), OCG_LOG_TYPE_ERROR);
+		return field->next_seat(view.self);
+	}
+	if(value >= seat_view::SEAT_NUMBER_BASE && field->is_seat(static_cast<uint32_t>(value - seat_view::SEAT_NUMBER_BASE)))
+		return static_cast<uint8_t>(value - seat_view::SEAT_NUMBER_BASE);
+	if(value < 0)	// 1 - number of another opponent
+		return view.self;
+	return static_cast<uint8_t>(value);
+}
+lua_Integer scriptlib::encode_player(duel* pduel, uint32_t seat) {
+	auto& view = pduel->lua->view;
+	const auto* field = pduel->game_field;
+	if(!field || !field->table.multi || view.self == seat_view::RAW || !field->is_seat(seat))
+		return seat;
+	if(seat == view.self)
+		return 0;
+	view.touched |= seat_view::SOFT;
+	if(seat == view.opponent)
+		return 1;
+	return seat_view::SEAT_NUMBER_BASE + static_cast<lua_Integer>(seat);
+}
+
+namespace {
+namespace LUA_NAMESPACE {
+
+using namespace scriptlib;
+
+int32_t push_seats(lua_State* L, const field* game_field, uint8_t first, bool include_first) {
+	lua_createtable(L, 4, 0);
+	int32_t n = 0;
+	uint8_t seat = first;
+	for(uint8_t i = 0; i < game_field->seats().size(); ++i, seat = game_field->next_seat(seat)) {
+		if(i == 0 && !include_first)
+			continue;
+		lua_pushinteger(L, seat);
+		lua_rawseti(L, -2, ++n);
+	}
+	return 1;
+}
+
+// Seat.Self(): seat of "me", or nil outside of card scripts
+LUA_STATIC_FUNCTION(Self) {
+	if(pduel->lua->view.self == seat_view::RAW)
+		return 0;
+	lua_pushinteger(L, pduel->lua->view.self);
+	return 1;
+}
+// Seat.Get(): seat of "my opponent", Seat.ALL or Seat.LAZY
+LUA_STATIC_FUNCTION(Get) {
+	lua_pushinteger(L, pduel->lua->view.opponent);
+	return 1;
+}
+// Seat.Set(opponent[, self]): changes the view, returns the previous one
+LUA_STATIC_FUNCTION(Set) {
+	auto& view = pduel->lua->view;
+	lua_pushinteger(L, view.opponent);
+	lua_pushinteger(L, view.self);
+	view.opponent = lua_get<uint8_t>(L, 1);
+	if(lua_gettop(L) > 3)
+		view.self = lua_get<uint8_t>(L, 2);
+	return 2;
+}
+// Seat.Touch(): the script used "my opponent"
+LUA_STATIC_FUNCTION(Touch) {
+	pduel->lua->view.touched |= seat_view::HARD;
+	return 0;
+}
+// Seat.Opponents(): the opponents of "me", in turn order
+LUA_STATIC_FUNCTION(Opponents) {
+	return push_seats(L, pduel->game_field, pduel->lua->view.self, false);
+}
+// Seat.Players(): "me" and the opponents, in turn order
+LUA_STATIC_FUNCTION(Players) {
+	return push_seats(L, pduel->game_field, pduel->lua->view.self, true);
+}
+// Seat.Next(seat)
+LUA_STATIC_FUNCTION(Next) {
+	lua_pushinteger(L, pduel->game_field->next_seat(lua_get<uint8_t>(L, 1)));
+	return 1;
+}
+// Seat.Decode(number): number used by a script -> seat
+LUA_STATIC_FUNCTION(Decode) {
+	const auto value = lua_get<lua_Integer>(L, 1);
+	const auto touched = pduel->lua->view.touched;
+	lua_pushinteger(L, decode_player(pduel, value));
+	pduel->lua->view.touched = static_cast<uint8_t>(touched | seat_view::SOFT);
+	return 1;
+}
+// Seat.Encode(seat): seat -> number used by a script
+LUA_STATIC_FUNCTION(Encode) {
+	lua_pushinteger(L, encode_player(pduel, lua_get<uint8_t>(L, 1)));
+	return 1;
+}
+// Seat.Source(): the effect being run
+LUA_STATIC_FUNCTION(Source) {
+	interpreter::pushobject(L, pduel->lua->view.source);
+	return 1;
+}
+// Seat.IsAboutOpponent(effect): whether its range only covers "my opponent"
+LUA_STATIC_FUNCTION(IsAboutOpponent) {
+	const auto* peffect = lua_get<effect*, true>(L, 1);
+	lua_pushboolean(L, peffect->o_range && !peffect->s_range);
+	return 1;
+}
+// Seat.CanAsk(): whether the running function can wait for an answer
+LUA_STATIC_FUNCTION(CanAsk) {
+	lua_pushboolean(L, pduel->lua->no_action == 0 && lua_isyieldable(L));
+	return 1;
+}
+// Seat.Ask(): "me" chooses the opponent, for the rest of the effect
+LUA_STATIC_FUNCTION(Ask) {
+	check_action_permission(L);
+	const auto& view = pduel->lua->view;
+	auto* field = pduel->game_field;
+	uint32_t options = 0;
+	if(const auto* ch = field->chain_of(view.source); ch)
+		options = ch->opponents;
+	if(options == 0)
+		options = field->opponents_mask(view.self);
+	field->emplace_process<Processors::SelectOpponent>(view.self, options);
+	return yieldk({
+		auto& view = pduel->lua->view;
+		view.opponent = pduel->game_field->returns.at<uint8_t>(0);
+		view.touched |= seat_view::HARD;
+		if(auto* ch = pduel->game_field->chain_of(view.source); ch)
+			ch->opponent = view.opponent;
+		lua_pushinteger(L, view.opponent);
+		return 1;
+	});
+}
+
+}
+}
+
+void scriptlib::push_seat_lib(lua_State* L) {
+	static constexpr auto seatlib = GET_LUA_FUNCTIONS_ARRAY();
+	static_assert(seatlib.back().name == nullptr);
+	lua_createtable(L, 0, static_cast<int>(seatlib.size() + 1));
+	ensure_luaL_stack(luaL_setfuncs, L, seatlib.data(), 0);
+	lua_pushinteger(L, seat_view::ALL);
+	lua_setfield(L, -2, "ALL");
+	lua_pushinteger(L, seat_view::LAZY);
+	lua_setfield(L, -2, "LAZY");
+	lua_setglobal(L, "Seat");
+}

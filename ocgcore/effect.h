@@ -68,7 +68,7 @@ public:
 	int32_t is_disable_related();
 	int32_t is_self_destroy_related();
 	int32_t is_can_be_forbidden();
-	int32_t is_available();
+	int32_t is_available(uint8_t opponent = PLAYER_NONE);
 	int32_t check_count_limit(uint8_t playerid) const;
 	int32_t has_count_limit() const {
 		return is_flag(EFFECT_FLAG_COUNT_LIMIT);
@@ -80,6 +80,10 @@ public:
 	int32_t is_condition_check(uint8_t playerid, const tevent& e);
 	int32_t is_activate_check(uint8_t playerid, const tevent& e, int32_t neglect_cond = FALSE, int32_t neglect_cost = FALSE, int32_t neglect_target = FALSE);
 	int32_t is_target(card* pcard);
+	bool is_opponent_in_range(uint8_t playerid) const;
+	uint8_t get_control_value(card* pcard);
+	uint32_t activation_opponents(uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t& touched);
+	int32_t is_activate_ready_for(effect* reason_effect, uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t opponent, uint8_t& touched);
 	int32_t is_fit_target_function(card* pcard);
 	int32_t is_target_player(uint8_t playerid);
 	int32_t is_player_effect_target(card* pcard);

@@ -31,13 +31,13 @@ bool field::process(Processors::ExecuteCost& arg) {
 		core.solving_event.splice(core.solving_event.begin(), core.sub_solving_event);
 		const tevent& e = core.solving_event.front();
 		pduel->lua->add_param<LuaParam::INT>(1, true);
-		pduel->lua->add_param<LuaParam::INT>(e.reason_player, true);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.reason_player, true);
 		pduel->lua->add_param<LuaParam::INT>(e.reason, true);
 		pduel->lua->add_param<LuaParam::EFFECT>(e.reason_effect , true);
 		pduel->lua->add_param<LuaParam::INT>(e.event_value, true);
-		pduel->lua->add_param<LuaParam::INT>(e.event_player, true);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.event_player, true);
 		pduel->lua->add_param<LuaParam::GROUP>(e.event_cards , true);
-		pduel->lua->add_param<LuaParam::INT>(triggering_player, true);
+		pduel->lua->add_param<LuaParam::PLAYER>(triggering_player, true);
 		pduel->lua->add_param<LuaParam::EFFECT>(triggering_effect, true);
 		if(core.check_level == 0) {
 			clear_shuffle_checks();
@@ -45,6 +45,7 @@ bool field::process(Processors::ExecuteCost& arg) {
 		arg.shuffle_check_was_disabled = core.shuffle_check_disabled;
 		core.shuffle_check_disabled = false;
 		++core.check_level;
+		bind_opponent(triggering_effect, triggering_player, e);
 	}
 	core.reason_effect = triggering_effect;
 	core.reason_player = triggering_player;
@@ -78,13 +79,13 @@ bool field::process(Processors::ExecuteOperation& arg) {
 	if (step == 0) {
 		core.solving_event.splice(core.solving_event.begin(), core.sub_solving_event);
 		const tevent& e = core.solving_event.front();
-		pduel->lua->add_param<LuaParam::INT>(e.reason_player, true);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.reason_player, true);
 		pduel->lua->add_param<LuaParam::INT>(e.reason, true);
 		pduel->lua->add_param<LuaParam::EFFECT>(e.reason_effect , true);
 		pduel->lua->add_param<LuaParam::INT>(e.event_value, true);
-		pduel->lua->add_param<LuaParam::INT>(e.event_player, true);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.event_player, true);
 		pduel->lua->add_param<LuaParam::GROUP>(e.event_cards , true);
-		pduel->lua->add_param<LuaParam::INT>(triggering_player, true);
+		pduel->lua->add_param<LuaParam::PLAYER>(triggering_player, true);
 		pduel->lua->add_param<LuaParam::EFFECT>(triggering_effect, true);
 		if(core.check_level == 0) {
 			clear_shuffle_checks();
@@ -92,6 +93,7 @@ bool field::process(Processors::ExecuteOperation& arg) {
 		arg.shuffle_check_was_disabled = core.shuffle_check_disabled;
 		core.shuffle_check_disabled = false;
 		++core.check_level;
+		bind_opponent(triggering_effect, triggering_player, e);
 	}
 	core.reason_effect = triggering_effect;
 	core.reason_player = triggering_player;
@@ -140,13 +142,13 @@ bool field::process(Processors::ExecuteTarget& arg) {
 		core.solving_event.splice(core.solving_event.begin(), core.sub_solving_event);
 		const tevent& e = core.solving_event.front();
 		pduel->lua->add_param<LuaParam::INT>(1, true);
-		pduel->lua->add_param<LuaParam::INT>(e.reason_player, true);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.reason_player, true);
 		pduel->lua->add_param<LuaParam::INT>(e.reason, true);
 		pduel->lua->add_param<LuaParam::EFFECT>(e.reason_effect , true);
 		pduel->lua->add_param<LuaParam::INT>(e.event_value, true);
-		pduel->lua->add_param<LuaParam::INT>(e.event_player, true);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.event_player, true);
 		pduel->lua->add_param<LuaParam::GROUP>(e.event_cards , true);
-		pduel->lua->add_param<LuaParam::INT>(triggering_player, true);
+		pduel->lua->add_param<LuaParam::PLAYER>(triggering_player, true);
 		pduel->lua->add_param<LuaParam::EFFECT>(triggering_effect, true);
 		if(core.check_level == 0) {
 			clear_shuffle_checks();
@@ -154,6 +156,7 @@ bool field::process(Processors::ExecuteTarget& arg) {
 		arg.shuffle_check_was_disabled = core.shuffle_check_disabled;
 		core.shuffle_check_disabled = false;
 		++core.check_level;
+		bind_opponent(triggering_effect, triggering_player, e);
 	}
 	core.reason_effect = triggering_effect;
 	core.reason_player = triggering_player;
@@ -3108,7 +3111,7 @@ void field::calculate_battle_damage(effect** pdamchange, card** preason_card, st
 						for(const auto& peff : eset) {
 							lua_Integer val = -1;
 							if(!peff->is_flag(EFFECT_FLAG_PLAYER_TARGET)) {
-								pduel->lua->add_param<LuaParam::INT>(p);
+								pduel->lua->add_param<LuaParam::PLAYER>(p);
 								pduel->lua->add_param<LuaParam::CARD>(core.attacker);
 								val = peff->get_value(2);
 							} else if(peff->is_target_player(p)) {
@@ -3232,7 +3235,7 @@ void field::calculate_battle_damage(effect** pdamchange, card** preason_card, st
 			for(const auto& peff : eset) {
 				lua_Integer val = -1;
 				if(!peff->is_flag(EFFECT_FLAG_PLAYER_TARGET)) {
-					pduel->lua->add_param<LuaParam::INT>(p);
+					pduel->lua->add_param<LuaParam::PLAYER>(p);
 					pduel->lua->add_param<LuaParam::CARD>(reason_card);
 					val = peff->get_value(2);
 				} else if(peff->is_target_player(p)) {
@@ -3650,11 +3653,26 @@ bool field::process(Processors::Turn& arg) {
 	return TRUE;
 }
 bool field::process(Processors::AddChain& arg) {
+	if(std::exchange(arg.opponent_asked, false))
+		core.new_chains.front().opponent = returns.at<uint8_t>(0);
 	switch (arg.step) {
 	case 0: {
 		if (!core.new_chains.size())
 			return TRUE;
 		auto& clit = core.new_chains.front();
+		if(table.multi) {
+			// "your opponent" is declared on activation if several opponents meet the
+			// requirements; when these don't involve the opponent it stays open
+			uint8_t touched = 0;
+			const auto acting = acting_opponent(clit.triggering_player, clit.evt);
+			clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, FALSE, FALSE, FALSE, touched);
+			if(acting != PLAYER_NONE && (!touched || (clit.opponents >> acting & 1)))
+				clit.opponent = acting;
+			else if(touched && clit.opponents && ((clit.opponents & (clit.opponents - 1)) == 0 || (touched & seat_view::HARD))) {
+				arg.opponent_asked = true;
+				emplace_process<Processors::SelectOpponent>(clit.triggering_player, clit.opponents);
+			}
+		}
 		effect* peffect = clit.triggering_effect;
 		arg.is_activated_effect = false;
 		// if it's an activate effect, go to subroutine checking for effects allowing the card
@@ -3670,7 +3688,7 @@ bool field::process(Processors::AddChain& arg) {
 		for(const auto& peff : eset) {
 			pduel->lua->add_param<LuaParam::EFFECT>(peff);
 			pduel->lua->add_param<LuaParam::EFFECT>(clit.triggering_effect);
-			pduel->lua->add_param<LuaParam::INT>(clit.triggering_player);
+			pduel->lua->add_param<LuaParam::PLAYER>(clit.triggering_player);
 			{
 				dm_scope cost_scope(core.dm_cost_check);
 				if(!pduel->lua->check_condition(peff->target, 3))
@@ -3691,13 +3709,13 @@ bool field::process(Processors::AddChain& arg) {
 		} else {
 			uint32_t zone = 0xff;
 			if(!(phandler->data.type & (TYPE_FIELD | TYPE_PENDULUM)) && peffect->is_flag(EFFECT_FLAG_LIMIT_ZONE)) {
-				pduel->lua->add_param<LuaParam::INT>(clit.triggering_player);
+				pduel->lua->add_param<LuaParam::PLAYER>(clit.triggering_player);
 				pduel->lua->add_param<LuaParam::GROUP>(clit.evt.event_cards);
-				pduel->lua->add_param<LuaParam::INT>(clit.evt.event_player);
+				pduel->lua->add_param<LuaParam::PLAYER>(clit.evt.event_player);
 				pduel->lua->add_param<LuaParam::INT>(clit.evt.event_value);
 				pduel->lua->add_param<LuaParam::EFFECT>(clit.evt.reason_effect);
 				pduel->lua->add_param<LuaParam::INT>(clit.evt.reason);
-				pduel->lua->add_param<LuaParam::INT>(clit.evt.reason_player);
+				pduel->lua->add_param<LuaParam::PLAYER>(clit.evt.reason_player);
 				zone = peffect->get_value(7);
 				if(!zone)
 					return TRUE;
@@ -4051,6 +4069,7 @@ bool field::process(Processors::SolveContinuous& arg) {
 			core.solving_continuous.pop_front();
 			return TRUE;
 		}
+		choose_continuous_opponent(clit);
 		core.continuous_chain.push_back(clit);
 		if(peffect->is_flag(EFFECT_FLAG_DELAY) || (!(peffect->code & 0xfffff000u) && (peffect->code & (EVENT_PHASE | EVENT_PHASE_START))))
 			core.conti_solving = true;

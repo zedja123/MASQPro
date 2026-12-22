@@ -58,6 +58,8 @@ struct chain {
 	uint8_t target_player;
 	uint8_t disable_player;
 	uint8_t triggering_summon_location{};
+	uint8_t opponent{ 0xff };	// multiplayer: "your opponent" for this effect, see seat_view
+	uint32_t opponents{ 0 };	// multiplayer: seats that can be chosen as such (0: all)
 	bool triggering_summon_proc_complete{}; //properly summoned or not
 	bool was_just_sent{ false };
 	uint16_t chain_id;
@@ -518,6 +520,12 @@ public:
 	void mirror_disabled_emz();
 	// the opponent an effect of player p refers to
 	uint8_t opponent_of(uint8_t p, effect* peffect = nullptr) const;
+	uint32_t opponents_mask(uint8_t p) const;
+	// "your opponent" when an effect answers something an opponent did
+	uint8_t acting_opponent(uint8_t p, const tevent& e) const;
+	chain* chain_of(const effect* peffect);
+	void bind_opponent(effect* peffect, uint8_t playerid, const tevent& e);
+	void choose_continuous_opponent(chain& ch);
 	card_vector opponent_monsters(uint8_t p) const;
 	void check_multi_win();
 	void insert_opponent_monsters(uint8_t playerid, std::set<uint32_t>* ids) const;

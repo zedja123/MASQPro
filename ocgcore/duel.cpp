@@ -23,6 +23,8 @@ duel::duel(const OCG_DuelOptions& options, bool& valid_lua_lib, const OCG_Multip
 	if(!valid_lua_lib)
 		return;
 	game_field = new field(this, options, extra);
+	if(game_field->table.multi)
+		lua->load_seat_script();
 	game_field->temp_card = new_card(0);
 }
 duel::~duel() {

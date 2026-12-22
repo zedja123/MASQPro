@@ -118,6 +118,63 @@ interpreter::interpreter(duel* pd, const OCG_DuelOptions& options, bool& valid_l
 	scriptlib::push_duel_lib(lua_state);
 	scriptlib::push_debug_lib(lua_state);
 }
+bool interpreter::load_seat_script() {
+	scriptlib::push_seat_lib(lua_state);
+	if(pduel->read_script("seats.lua"))
+		return true;
+	pduel->handle_message("seats.lua is missing: card scripts can't be used with more than 2 players", OCG_LOG_TYPE_ERROR);
+	return false;
+}
+// The view of the function about to be called, from its parameters:
+// - "me" is the player given right after the effect, else the player of the effect;
+// - "my opponent" is the one bound by the caller, else the one the effect was made for, else the
+//   player or the controller of the card in the parameters, else every opponent.
+// Functions called without an effect (filters) keep the current view.
+seat_view interpreter::make_view() {
+	const uint8_t bound = std::exchange(bind_opponent, static_cast<uint8_t>(PLAYER_NONE));
+	const auto* field = pduel->game_field;
+	if(!field || !field->table.multi || params.empty() || params.front().second != LuaParam::EFFECT || !params.front().first.ptr) {
+		seat_view res = view;
+		res.touched = 0;
+		return res;
+	}
+	seat_view res;
+	auto* peffect = static_cast<effect*>(params.front().first.ptr);
+	res.source = peffect;
+	auto it = std::next(params.begin());
+	if(it != params.end() && it->second == LuaParam::PLAYER && field->is_seat(static_cast<uint32_t>(it->first.integer)))
+		res.self = static_cast<uint8_t>(it->first.integer);
+	else
+		res.self = peffect->get_handler_player();
+	if(!field->is_seat(res.self))
+		res.self = 0;
+	auto is_opponent = [&](lua_Integer p) {
+		return p != res.self && p >= 0 && field->is_seat(static_cast<uint32_t>(p));
+	};
+	if(bound != PLAYER_NONE) {
+		res.opponent = bound;
+		return res;
+	}
+	if(is_opponent(peffect->bound_opponent)) {
+		res.opponent = peffect->bound_opponent;
+		return res;
+	}
+	for(auto cur = it; cur != params.end(); ++cur) {
+		if(cur->second == LuaParam::PLAYER && is_opponent(cur->first.integer)) {
+			res.opponent = static_cast<uint8_t>(cur->first.integer);
+			return res;
+		}
+	}
+	for(auto cur = it; cur != params.end(); ++cur) {
+		if(cur->second != LuaParam::CARD || !cur->first.ptr)
+			continue;
+		if(const auto p = static_cast<card*>(cur->first.ptr)->current.controler; is_opponent(p)) {
+			res.opponent = p;
+			return res;
+		}
+	}
+	return res;
+}
 interpreter::~interpreter() {
 	lua_close(lua_state);
 }
@@ -154,7 +211,11 @@ void interpreter::register_card(card* pcard) {
 		const bool forced = !(pcard->data.type & TYPE_NORMAL) || (pcard->data.type & TYPE_PENDULUM);
 		pcard->set_status(STATUS_INITIALIZING, TRUE);
 		add_param<LuaParam::CARD>(pcard);
+		const auto prev_view = view;
+		view = {};
+		view.self = 0;
 		call_card_function(pcard, "initial_effect", 1, 0, forced);
+		view = prev_view;
 		pcard->set_status(STATUS_INITIALIZING, FALSE);
 	}
 	pcard->cardid = pduel->game_field->infos.card_id++;
@@ -272,6 +333,17 @@ bool interpreter::load_card_script(uint32_t code) {
 		//setmetatable(cXXXXX, Card)
 		lua_getglobal(current_state, "Card");	//+1
 		lua_setmetatable(current_state, -2);	//-1
+		if(pduel->game_field->table.multi) {
+			//Seat.Prepare(cXXXXX)
+			lua_getglobal(current_state, "Seat");			//+1
+			lua_getfield(current_state, -1, "Prepare");		//+1
+			lua_remove(current_state, -2);					//-1
+			lua_pushvalue(current_state, -2);				//+1
+			if(call_lua(current_state, 1, 0) != LUA_OK) {	//-2
+				pduel->handle_message(lua_get_string_or_empty(current_state, -1), OCG_LOG_TYPE_ERROR);
+				lua_pop(current_state, 1);
+			}
+		}
 	}
 	{
 		//rawset(cXXXXX,"__index",cXXXXX)
@@ -284,7 +356,9 @@ bool interpreter::load_card_script(uint32_t code) {
 		lua_getglobal(current_state, class_name);	//+1
 		lua_setglobal(current_state, "self_table");	//-1
 	}
+	const auto prev_view = std::exchange(view, seat_view{});
 	const auto res = pduel->read_script(format_to(code_buf, "c%u.lua", code));
+	view = prev_view;
 	{
 		//self_table=nil
 		lua_pushnil(current_state);					//+1
@@ -304,6 +378,9 @@ void interpreter::push_param(lua_State* L, bool is_coroutine) {
 		switch(type) {
 		case LuaParam::INT:
 			lua_pushinteger(L, param.integer);
+			break;
+		case LuaParam::PLAYER:
+			lua_pushinteger(L, scriptlib::encode_player(pduel, static_cast<uint32_t>(param.integer)));
 			break;
 		case LuaParam::STRING:
 			lua_pushstring(L, static_cast<const char*>(param.ptr));
@@ -375,6 +452,7 @@ inline int interpreter::call_lua(lua_State* L, int nargs, int nresults) {
 inline bool interpreter::ret_fail(const char* message) {
 	interpreter::print_stacktrace(current_state);
 	pduel->handle_message(message, OCG_LOG_TYPE_ERROR);
+	bind_opponent = PLAYER_NONE;
 	params.clear();
 	return false;
 }
@@ -387,6 +465,7 @@ inline bool interpreter::ret_fail(const char* message, bool error) {
 	return false;
 }
 bool interpreter::call_function(int param_count, int ret_count) {
+	const auto prev_view = std::exchange(view, make_view());
 	push_param(current_state);
 	auto ret = true;
 	if(call_lua(current_state, param_count, ret_count) != LUA_OK) {
@@ -394,6 +473,8 @@ bool interpreter::call_function(int param_count, int ret_count) {
 		lua_pop(current_state, 1);
 		ret = false;
 	}
+	last_touched = view.touched;
+	view = prev_view;
 	return ret;
 }
 bool interpreter::call_function(int32_t function, uint32_t param_count, int32_t ret_count) {
@@ -434,8 +515,29 @@ bool interpreter::call_code_function(uint32_t code, const char* function_name, u
 }
 bool interpreter::check_condition(int32_t function, uint32_t param_count) {
 	if(!function) {
+		bind_opponent = PLAYER_NONE;
 		params.clear();
 		return true;
+	}
+	if(pduel->game_field->table.multi && !params.empty()) {
+		// a condition that isn't about a certain opponent is met if one opponent meets it
+		const auto next_view = make_view();
+		if(next_view.source && next_view.opponent == seat_view::ALL) {
+			const auto saved = params;
+			for(auto seat : pduel->game_field->seats()) {
+				if(seat == next_view.self)
+					continue;
+				params = saved;
+				bind_opponent = seat;
+				if(check_condition(function, param_count))
+					return true;
+				if(!last_touched)
+					return false;
+			}
+			return false;
+		}
+		if(next_view.source)
+			bind_opponent = next_view.opponent;
 	}
 	if(!call_function(function, param_count, 1))
 		return false;
@@ -520,6 +622,7 @@ bool interpreter::get_operation_value(card* pcard, int32_t findex, int32_t extra
 }
 lua_Integer interpreter::get_function_value(int32_t function, uint32_t param_count) {
 	if(!function) {
+		bind_opponent = PLAYER_NONE;
 		params.clear();
 		return 0;
 	}
@@ -535,6 +638,7 @@ lua_Integer interpreter::get_function_value(int32_t function, uint32_t param_cou
 }
 bool interpreter::get_function_value(int32_t function, uint32_t param_count, std::vector<lua_Integer>& result) {
 	if(!function) {
+		bind_opponent = PLAYER_NONE;
 		params.clear();
 		return false;
 	}
@@ -607,12 +711,24 @@ int32_t interpreter::call_coroutine(int32_t function, uint32_t param_count, lua_
 		}
 		rthread = it->second.first;
 	}
+	const auto prev_view = view;
+	if(step == 0)
+		view = make_view();
+	else if(auto vit = coroutine_views.find(function); vit != coroutine_views.end())
+		view = vit->second;
 	push_param(rthread, true);
 	auto prev_state = std::exchange(current_state, rthread);
 	auto [result, nresults] = resume_coroutine(current_state, prev_state, param_count);
 	current_state = prev_state;
-	if(result == LUA_YIELD)
+	last_touched = view.touched;
+	if(result == LUA_YIELD) {
+		if(pduel->game_field->table.multi)
+			coroutine_views[function] = view;
+		view = prev_view;
 		return COROUTINE_YIELD;
+	}
+	coroutine_views.erase(function);
+	view = prev_view;
 	if(result != LUA_OK) {
 		print_stacktrace(rthread);
 		pduel->handle_message(lua_get_string_or_empty(rthread, -1), OCG_LOG_TYPE_ERROR);

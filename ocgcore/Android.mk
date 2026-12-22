@@ -12,6 +12,7 @@ LOCAL_SRC_FILES := card.cpp \
 				interpreter.cpp \
 				libcard.cpp \
 				libdebug.cpp \
+				libseat.cpp \
 				libduel.cpp \
 				libeffect.cpp \
 				libgroup.cpp \

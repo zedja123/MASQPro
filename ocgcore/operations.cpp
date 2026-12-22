@@ -194,10 +194,10 @@ void field::special_summon(card_set target, uint32_t sumtype, uint8_t sumplayer,
 			if(eff->target) {
 				pduel->lua->add_param<LuaParam::EFFECT>(eff);
 				pduel->lua->add_param<LuaParam::CARD>(pcard);
-				pduel->lua->add_param<LuaParam::INT>(core.reason_player);
+				pduel->lua->add_param<LuaParam::PLAYER>(core.reason_player);
 				pduel->lua->add_param<LuaParam::INT>(pcard->summon.type);
 				pduel->lua->add_param<LuaParam::INT>(pos);
-				pduel->lua->add_param<LuaParam::INT>(playerid);
+				pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 				pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
 				if(!pduel->lua->check_condition(eff->target, 7))
 					continue;
@@ -232,10 +232,10 @@ void field::special_summon_step(card* target, uint32_t sumtype, uint8_t sumplaye
 		if(eff->target) {
 			pduel->lua->add_param<LuaParam::EFFECT>(eff);
 			pduel->lua->add_param<LuaParam::CARD>(target);
-			pduel->lua->add_param<LuaParam::INT>(core.reason_player);
+			pduel->lua->add_param<LuaParam::PLAYER>(core.reason_player);
 			pduel->lua->add_param<LuaParam::INT>((sumtype & 0xf00ffff) | SUMMON_TYPE_SPECIAL);
 			pduel->lua->add_param<LuaParam::INT>(positions);
-			pduel->lua->add_param<LuaParam::INT>(playerid);
+			pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 			pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
 			if(!pduel->lua->check_condition(eff->target, 7))
 				continue;
@@ -548,7 +548,7 @@ bool field::process(Processors::Damage& arg) {
 			for(const auto& peff : eset) {
 				pduel->lua->add_param<LuaParam::EFFECT>(reason_effect);
 				pduel->lua->add_param<LuaParam::INT>(reason);
-				pduel->lua->add_param<LuaParam::INT>(reason_player);
+				pduel->lua->add_param<LuaParam::PLAYER>(reason_player);
 				pduel->lua->add_param<LuaParam::CARD>(reason_card);
 				if(peff->check_value_condition(4)) {
 					recover(reason_effect, (reason & REASON_RRECOVER) | REASON_RDAMAGE | REASON_EFFECT, reason_player, playerid, amount, is_step);
@@ -563,7 +563,7 @@ bool field::process(Processors::Damage& arg) {
 			pduel->lua->add_param<LuaParam::EFFECT>(reason_effect);
 			pduel->lua->add_param<LuaParam::INT>(amount);
 			pduel->lua->add_param<LuaParam::INT>(reason);
-			pduel->lua->add_param<LuaParam::INT>(reason_player);
+			pduel->lua->add_param<LuaParam::PLAYER>(reason_player);
 			pduel->lua->add_param<LuaParam::CARD>(reason_card);
 			if (peff->check_value_condition(5)) {
 				playerid = table.multi && reason_player != playerid && is_seat(reason_player) ? reason_player : opponent_of(playerid, peff);
@@ -579,7 +579,7 @@ bool field::process(Processors::Damage& arg) {
 			pduel->lua->add_param<LuaParam::EFFECT>(reason_effect);
 			pduel->lua->add_param<LuaParam::INT>(val);
 			pduel->lua->add_param<LuaParam::INT>(reason);
-			pduel->lua->add_param<LuaParam::INT>(reason_player);
+			pduel->lua->add_param<LuaParam::PLAYER>(reason_player);
 			pduel->lua->add_param<LuaParam::CARD>(reason_card);
 			val = static_cast<uint32_t>(peff->get_value(5));
 			returns.set<uint32_t>(0, val);
@@ -652,7 +652,7 @@ bool field::process(Processors::Recover& arg) {
 			for(const auto& peff : eset) {
 				pduel->lua->add_param<LuaParam::EFFECT>(reason_effect);
 				pduel->lua->add_param<LuaParam::INT>(reason);
-				pduel->lua->add_param<LuaParam::INT>(reason_player);
+				pduel->lua->add_param<LuaParam::PLAYER>(reason_player);
 				if(peff->check_value_condition(3)) {
 					damage(reason_effect, (reason & REASON_RDAMAGE) | REASON_RRECOVER | REASON_EFFECT, reason_player, nullptr, playerid, amount, is_step);
 					arg.step = 2;
@@ -704,7 +704,7 @@ bool field::process(Processors::PayLPCost& arg) {
 		filter_player_effect(playerid, EFFECT_LPCOST_CHANGE, &eset);
 		for(const auto& peff : eset) {
 			pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
-			pduel->lua->add_param<LuaParam::INT>(playerid);
+			pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 			pduel->lua->add_param<LuaParam::INT>(val);
 			val = peff->get_value(3);
 		}
@@ -2170,10 +2170,10 @@ bool field::process(Processors::SummonRule& arg) {
 			if(eff->target) {
 				pduel->lua->add_param<LuaParam::EFFECT>(eff);
 				pduel->lua->add_param<LuaParam::CARD>(target);
-				pduel->lua->add_param<LuaParam::INT>(sumplayer);
+				pduel->lua->add_param<LuaParam::PLAYER>(sumplayer);
 				pduel->lua->add_param<LuaParam::INT>(target->summon.type);
 				pduel->lua->add_param<LuaParam::INT>(positions);
-				pduel->lua->add_param<LuaParam::INT>(targetplayer);
+				pduel->lua->add_param<LuaParam::PLAYER>(targetplayer);
 				if(!pduel->lua->check_condition(eff->target, 6))
 					continue;
 			}
@@ -3099,10 +3099,10 @@ bool field::process(Processors::SpSummonRule& arg) {
 			if(eff->target) {
 				pduel->lua->add_param<LuaParam::EFFECT>(eff);
 				pduel->lua->add_param<LuaParam::CARD>(target);
-				pduel->lua->add_param<LuaParam::INT>(sumplayer);
+				pduel->lua->add_param<LuaParam::PLAYER>(sumplayer);
 				pduel->lua->add_param<LuaParam::INT>(sumtype);
 				pduel->lua->add_param<LuaParam::INT>(positions);
-				pduel->lua->add_param<LuaParam::INT>(targetplayer);
+				pduel->lua->add_param<LuaParam::PLAYER>(targetplayer);
 				pduel->lua->add_param<LuaParam::EFFECT>(proc);
 				if(!pduel->lua->check_condition(eff->target, 7))
 					continue;
@@ -3399,10 +3399,10 @@ bool field::process(Processors::SpSummonRule& arg) {
 			if(eff->target) {
 				pduel->lua->add_param<LuaParam::EFFECT>(eff);
 				pduel->lua->add_param<LuaParam::CARD>(pcard);
-				pduel->lua->add_param<LuaParam::INT>(sumplayer);
+				pduel->lua->add_param<LuaParam::PLAYER>(sumplayer);
 				pduel->lua->add_param<LuaParam::INT>(sumtype);
 				pduel->lua->add_param<LuaParam::INT>(positions);
-				pduel->lua->add_param<LuaParam::INT>(sumplayer);
+				pduel->lua->add_param<LuaParam::PLAYER>(sumplayer);
 				pduel->lua->add_param<LuaParam::EFFECT>(proc);
 				if(!pduel->lua->check_condition(eff->target, 7))
 					continue;
@@ -3671,7 +3671,7 @@ bool field::process(Processors::SpSummonRuleGroup& arg) {
 			pduel->lua->add_param<LuaParam::CARD>(pcard);
 			pduel->lua->add_param<LuaParam::BOOLEAN>(TRUE);
 			pduel->lua->add_param<LuaParam::EFFECT>(oreason);
-			pduel->lua->add_param<LuaParam::INT>(sumplayer);
+			pduel->lua->add_param<LuaParam::PLAYER>(sumplayer);
 			if(pduel->lua->check_condition(peff->condition, 5)) {
 				core.select_effects.push_back(peff);
 				core.select_options.push_back(peff->description);
@@ -3730,10 +3730,10 @@ bool field::process(Processors::SpSummonStep& arg) {
 			target->filter_effect(EFFECT_SPSUMMON_CONDITION, &eset);
 			for(const auto& peff : eset) {
 				pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
-				pduel->lua->add_param<LuaParam::INT>(target->summon.player);
+				pduel->lua->add_param<LuaParam::PLAYER>(target->summon.player);
 				pduel->lua->add_param<LuaParam::INT>(target->summon.type & 0xff00ffff);
 				pduel->lua->add_param<LuaParam::INT>(positions);
-				pduel->lua->add_param<LuaParam::INT>(playerid);
+				pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 				if(!peff->check_value_condition(5)) {
 					arg.step = 4;
 					return FALSE;
@@ -4077,7 +4077,7 @@ bool field::process(Processors::Destroy& arg) {
 				for(const auto& peff : eset) {
 					pduel->lua->add_param<LuaParam::EFFECT>(pcard->current.reason_effect);
 					pduel->lua->add_param<LuaParam::INT>(pcard->current.reason);
-					pduel->lua->add_param<LuaParam::INT>(pcard->current.reason_player);
+					pduel->lua->add_param<LuaParam::PLAYER>(pcard->current.reason_player);
 					if(peff->check_value_condition(3)) {
 						if(reason_player != PLAYER_SELFDES)
 							indestructable_effect_set.insert(peff);
@@ -4100,7 +4100,7 @@ bool field::process(Processors::Destroy& arg) {
 							continue;
 						pduel->lua->add_param<LuaParam::EFFECT>(pcard->current.reason_effect);
 						pduel->lua->add_param<LuaParam::INT>(pcard->current.reason);
-						pduel->lua->add_param<LuaParam::INT>(pcard->current.reason_player);
+						pduel->lua->add_param<LuaParam::PLAYER>(pcard->current.reason_player);
 						if(peff->check_value_condition(3)) {
 							indestructable_effect_set.insert(peff);
 							is_destructable = false;
@@ -4108,7 +4108,7 @@ bool field::process(Processors::Destroy& arg) {
 					} else {
 						pduel->lua->add_param<LuaParam::EFFECT>(pcard->current.reason_effect);
 						pduel->lua->add_param<LuaParam::INT>(pcard->current.reason);
-						pduel->lua->add_param<LuaParam::INT>(pcard->current.reason_player);
+						pduel->lua->add_param<LuaParam::PLAYER>(pcard->current.reason_player);
 						int32_t ct = peff->get_value(3);
 						if(ct) {
 							auto it = pcard->indestructable_effects.emplace(peff->id, 0);
@@ -4131,7 +4131,7 @@ bool field::process(Processors::Destroy& arg) {
 				for(const auto& peff : eset) {
 					pduel->lua->add_param<LuaParam::EFFECT>(pcard->current.reason_effect);
 					pduel->lua->add_param<LuaParam::INT>(pcard->current.reason);
-					pduel->lua->add_param<LuaParam::INT>(pcard->current.reason_player);
+					pduel->lua->add_param<LuaParam::PLAYER>(pcard->current.reason_player);
 					if(peff->check_value_condition(3)) {
 						extra.insert(peff->handler);
 						sub = true;
@@ -4264,7 +4264,7 @@ bool field::process(Processors::Destroy& arg) {
 				for(const auto& peff : eset) {
 					pduel->lua->add_param<LuaParam::EFFECT>(pcard->current.reason_effect);
 					pduel->lua->add_param<LuaParam::INT>(pcard->current.reason);
-					pduel->lua->add_param<LuaParam::INT>(pcard->current.reason_player);
+					pduel->lua->add_param<LuaParam::PLAYER>(pcard->current.reason_player);
 					if(peff->check_value_condition(3)) {
 						auto message = pduel->new_message(MSG_HINT);
 						message->write<uint8_t>(HINT_CARD);
@@ -4293,7 +4293,7 @@ bool field::process(Processors::Destroy& arg) {
 							continue;
 						pduel->lua->add_param<LuaParam::EFFECT>(pcard->current.reason_effect);
 						pduel->lua->add_param<LuaParam::INT>(pcard->current.reason);
-						pduel->lua->add_param<LuaParam::INT>(pcard->current.reason_player);
+						pduel->lua->add_param<LuaParam::PLAYER>(pcard->current.reason_player);
 						if(peff->check_value_condition(3)) {
 							peff->dec_count();
 							auto message = pduel->new_message(MSG_HINT);
@@ -4305,7 +4305,7 @@ bool field::process(Processors::Destroy& arg) {
 					} else {
 						pduel->lua->add_param<LuaParam::EFFECT>(pcard->current.reason_effect);
 						pduel->lua->add_param<LuaParam::INT>(pcard->current.reason);
-						pduel->lua->add_param<LuaParam::INT>(pcard->current.reason_player);
+						pduel->lua->add_param<LuaParam::PLAYER>(pcard->current.reason_player);
 						int32_t ct = peff->get_value(3);
 						if(ct) {
 							auto it = pcard->indestructable_effects.emplace(peff->id, 0);
@@ -4335,7 +4335,7 @@ bool field::process(Processors::Destroy& arg) {
 				for(const auto& peff : eset) {
 					pduel->lua->add_param<LuaParam::EFFECT>(pcard->current.reason_effect);
 					pduel->lua->add_param<LuaParam::INT>(pcard->current.reason);
-					pduel->lua->add_param<LuaParam::INT>(pcard->current.reason_player);
+					pduel->lua->add_param<LuaParam::PLAYER>(pcard->current.reason_player);
 					if(peff->check_value_condition(3)) {
 						core.battle_destroy_rep.insert(peff->handler);
 						sub = true;
@@ -5334,21 +5334,21 @@ bool field::process(Processors::MoveToField& arg) {
 					continue;
 				if(peff->operation) {
 					pduel->lua->add_param<LuaParam::EFFECT>(peff, true);
-					pduel->lua->add_param<LuaParam::INT>(target->current.controler);
-					pduel->lua->add_param<LuaParam::INT>(move_player);
+					pduel->lua->add_param<LuaParam::PLAYER>(target->current.controler);
+					pduel->lua->add_param<LuaParam::PLAYER>(move_player);
 					pduel->lua->add_param<LuaParam::INT>(lreason);
 					if(!pduel->lua->check_condition(peff->operation, 4))
 						continue;
 				}
 				uint32_t value = 0x1f;
 				if(peff->is_flag(EFFECT_FLAG_PLAYER_TARGET)) {
-					pduel->lua->add_param<LuaParam::INT>(target->current.controler);
-					pduel->lua->add_param<LuaParam::INT>(move_player);
+					pduel->lua->add_param<LuaParam::PLAYER>(target->current.controler);
+					pduel->lua->add_param<LuaParam::PLAYER>(move_player);
 					pduel->lua->add_param<LuaParam::INT>(lreason);
 					value = peff->get_value(3);
 				} else {
-					pduel->lua->add_param<LuaParam::INT>(target->current.controler);
-					pduel->lua->add_param<LuaParam::INT>(move_player);
+					pduel->lua->add_param<LuaParam::PLAYER>(target->current.controler);
+					pduel->lua->add_param<LuaParam::PLAYER>(move_player);
 					pduel->lua->add_param<LuaParam::INT>(lreason);
 					value = peff->get_value(target, 3);
 				}

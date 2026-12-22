@@ -41,7 +41,9 @@ int32_t effect::is_can_be_forbidden() {
 // check if a single/field/equip effect is available
 // check properties: range, EFFECT_FLAG_OWNER_RELATE, STATUS_BATTLE_DESTROYED, STATUS_EFFECT_ENABLED, disabled/forbidden
 // check fucntions: condition
-int32_t effect::is_available() {
+// Multiplayer: `opponent` is the opponent the effect would apply to, if any. Without it, the
+// condition is met if one opponent is enough to meet it.
+int32_t effect::is_available(uint8_t opponent) {
 	if (type & EFFECT_TYPE_ACTIONS)
 		return FALSE;
 	if ((type & (EFFECT_TYPE_SINGLE | EFFECT_TYPE_XMATERIAL)) && !(type & EFFECT_TYPE_FIELD)) {
@@ -110,8 +112,32 @@ int32_t effect::is_available() {
 	}
 	if (!condition)
 		return TRUE;
-	pduel->lua->add_param<LuaParam::EFFECT>(this);
-	int32_t res = pduel->lua->check_condition(condition, 1);
+	int32_t res = FALSE;
+	const auto* game_field = pduel->game_field;
+	if(!game_field->table.multi) {
+		pduel->lua->add_param<LuaParam::EFFECT>(this);
+		res = pduel->lua->check_condition(condition, 1);
+	} else {
+		const auto self = get_handler_player();
+		auto check = [&](uint8_t seat) {
+			pduel->lua->add_param<LuaParam::EFFECT>(this);
+			pduel->lua->bind_opponent = seat;
+			return pduel->lua->check_condition(condition, 1);
+		};
+		if(game_field->is_seat(bound_opponent))
+			res = check(bound_opponent);
+		else if(game_field->is_seat(opponent) && opponent != self)
+			return check(opponent);
+		else {
+			for(auto seat : game_field->seats()) {
+				if(seat == self)
+					continue;
+				res = check(seat);
+				if(res || !pduel->lua->last_touched)
+					break;
+			}
+		}
+	}
 	if(res) {
 		if(!(status & EFFECT_STATUS_AVAILABLE))
 			id = pduel->game_field->infos.field_id++;
@@ -167,13 +193,13 @@ int32_t effect::is_activateable(uint8_t playerid, const tevent& e, int32_t negle
 			}
 			uint32_t zone = 0xff;
 			if(!(handler->data.type & (TYPE_FIELD | TYPE_PENDULUM)) && is_flag(EFFECT_FLAG_LIMIT_ZONE)) {
-				pduel->lua->add_param<LuaParam::INT>(playerid);
+				pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 				pduel->lua->add_param<LuaParam::GROUP>(e.event_cards );
-				pduel->lua->add_param<LuaParam::INT>(e.event_player);
+				pduel->lua->add_param<LuaParam::PLAYER>(e.event_player);
 				pduel->lua->add_param<LuaParam::INT>(e.event_value);
 				pduel->lua->add_param<LuaParam::EFFECT>(e.reason_effect );
 				pduel->lua->add_param<LuaParam::INT>(e.reason);
-				pduel->lua->add_param<LuaParam::INT>(e.reason_player);
+				pduel->lua->add_param<LuaParam::PLAYER>(e.reason_player);
 				zone = get_value(7);
 				if(!zone)
 					return FALSE;
@@ -312,7 +338,7 @@ int32_t effect::is_action_check(uint8_t playerid) {
 	pduel->game_field->filter_player_effect(playerid, EFFECT_CANNOT_ACTIVATE, &eset);
 	for(const auto& peff : eset) {
 		pduel->lua->add_param<LuaParam::EFFECT>(this);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		if(peff->check_value_condition(2))
 			return FALSE;
 	}
@@ -322,60 +348,113 @@ int32_t effect::is_action_check(uint8_t playerid) {
 	for(const auto& peff : eset) {
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::EFFECT>(this);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		if(!pduel->lua->check_condition(peff->target, 3))
 			continue;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::EFFECT>(this);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		if(!pduel->lua->check_condition(peff->cost, 3))
 			return FALSE;
 	}
 	return TRUE;
 }
+// The opponents that can be "your opponent" for this activation, as a mask of seats. `touched`
+// tells how the checks use the opponent (see seat_view), 0 if they don't.
+uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t& touched) {
+	const auto* game_field = pduel->game_field;
+	const auto all = game_field->opponents_mask(playerid);
+	uint32_t res = 0;
+	touched = 0;
+	pduel->game_field->save_lp_cost();
+	effect* oreason = pduel->game_field->core.reason_effect;
+	const uint8_t op = pduel->game_field->core.reason_player;
+	pduel->game_field->core.reason_effect = this;
+	pduel->game_field->core.reason_player = playerid;
+	for(auto seat : game_field->seats()) {
+		if(!(all >> seat & 1))
+			continue;
+		if(game_field->is_seat(bound_opponent) && bound_opponent != playerid && seat != bound_opponent)
+			continue;
+		if(is_activate_ready_for(this, playerid, e, neglect_cond, neglect_cost, neglect_target, seat, touched))
+			res |= 1u << seat;
+		if(!touched) {
+			if(res)
+				res = all;
+			break;
+		}
+	}
+	pduel->game_field->core.reason_effect = oreason;
+	pduel->game_field->core.reason_player = op;
+	pduel->game_field->restore_lp_cost();
+	return res;
+}
 // check functions: condition, cost(chk=0), target(chk=0)
 int32_t effect::is_activate_ready(effect* reason_effect, uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target) {
+	uint8_t touched = 0;
+	const auto* game_field = pduel->game_field;
+	if(!game_field->table.multi)
+		return is_activate_ready_for(reason_effect, playerid, e, neglect_cond, neglect_cost, neglect_target, PLAYER_NONE, touched);
+	for(auto seat : game_field->seats()) {
+		if(seat == playerid)
+			continue;
+		if(game_field->is_seat(bound_opponent) && bound_opponent != playerid && seat != bound_opponent)
+			continue;
+		if(is_activate_ready_for(reason_effect, playerid, e, neglect_cond, neglect_cost, neglect_target, seat, touched))
+			return TRUE;
+		if(!touched)
+			return FALSE;
+	}
+	return FALSE;
+}
+int32_t effect::is_activate_ready_for(effect* reason_effect, uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t opponent, uint8_t& touched) {
+	auto check = [&](int32_t function, uint32_t count) {
+		pduel->lua->bind_opponent = opponent;
+		const auto res = pduel->lua->check_condition(function, count);
+		touched |= pduel->lua->last_touched;
+		return res;
+	};
 	if(!is_in_range_of_symbolic_mzone(reason_effect->get_handler())) {
 		return FALSE;
 	}
 	if(!neglect_cond && condition) {
 		pduel->lua->add_param<LuaParam::EFFECT>(reason_effect);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::GROUP>(e.event_cards);
-		pduel->lua->add_param<LuaParam::INT>(e.event_player);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.event_player);
 		pduel->lua->add_param<LuaParam::INT>(e.event_value);
 		pduel->lua->add_param<LuaParam::EFFECT>(e.reason_effect);
 		pduel->lua->add_param<LuaParam::INT>(e.reason);
-		pduel->lua->add_param<LuaParam::INT>(e.reason_player);
-		if(!pduel->lua->check_condition(condition, 8)) {
+		pduel->lua->add_param<LuaParam::PLAYER>(e.reason_player);
+		if(!check(condition, 8)) {
 			return FALSE;
 		}
 	}
 	if(!neglect_cost && cost && !(type & EFFECT_TYPE_CONTINUOUS)) {
 		pduel->lua->add_param<LuaParam::EFFECT>(reason_effect);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::GROUP>(e.event_cards);
-		pduel->lua->add_param<LuaParam::INT>(e.event_player);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.event_player);
 		pduel->lua->add_param<LuaParam::INT>(e.event_value);
 		pduel->lua->add_param<LuaParam::EFFECT>(e.reason_effect);
 		pduel->lua->add_param<LuaParam::INT>(e.reason);
-		pduel->lua->add_param<LuaParam::INT>(e.reason_player);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.reason_player);
 		pduel->lua->add_param<LuaParam::INT>(0);
-		if(!pduel->lua->check_condition(cost, 9)) {
+		if(!check(cost, 9)) {
 			return FALSE;
 		}
 	}
 	if(!neglect_target && target) {
 		pduel->lua->add_param<LuaParam::EFFECT>(reason_effect);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::GROUP>(e.event_cards);
-		pduel->lua->add_param<LuaParam::INT>(e.event_player);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.event_player);
 		pduel->lua->add_param<LuaParam::INT>(e.event_value);
 		pduel->lua->add_param<LuaParam::EFFECT>(e.reason_effect);
 		pduel->lua->add_param<LuaParam::INT>(e.reason);
-		pduel->lua->add_param<LuaParam::INT>(e.reason_player);
+		pduel->lua->add_param<LuaParam::PLAYER>(e.reason_player);
 		pduel->lua->add_param<LuaParam::INT>(0);
-		if(!pduel->lua->check_condition(target, 9)) {
+		if(!check(target, 9)) {
 			return FALSE;
 		}
 	}
@@ -398,14 +477,22 @@ int32_t effect::is_condition_check(uint8_t playerid, const tevent& e) {
 	pduel->game_field->core.reason_effect = this;
 	pduel->game_field->core.reason_player = playerid;
 	pduel->game_field->save_lp_cost();
+	if(pduel->game_field->table.multi) {
+		uint8_t touched = 0;
+		const bool res = activation_opponents(playerid, e, FALSE, TRUE, TRUE, touched) != 0;
+		pduel->game_field->restore_lp_cost();
+		pduel->game_field->core.reason_effect = oreason;
+		pduel->game_field->core.reason_player = op;
+		return res;
+	}
 	pduel->lua->add_param<LuaParam::EFFECT>(this);
-	pduel->lua->add_param<LuaParam::INT>(playerid);
+	pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 	pduel->lua->add_param<LuaParam::GROUP>(e.event_cards );
-	pduel->lua->add_param<LuaParam::INT>(e.event_player);
+	pduel->lua->add_param<LuaParam::PLAYER>(e.event_player);
 	pduel->lua->add_param<LuaParam::INT>(e.event_value);
 	pduel->lua->add_param<LuaParam::EFFECT>(e.reason_effect );
 	pduel->lua->add_param<LuaParam::INT>(e.reason);
-	pduel->lua->add_param<LuaParam::INT>(e.reason_player);
+	pduel->lua->add_param<LuaParam::PLAYER>(e.reason_player);
 	if(!pduel->lua->check_condition(condition, 8)) {
 		pduel->game_field->restore_lp_cost();
 		pduel->game_field->core.reason_effect = oreason;
@@ -428,6 +515,10 @@ int32_t effect::is_activate_check(uint8_t playerid, const tevent& e, int32_t neg
 	pduel->game_field->core.reason_player = op;
 	pduel->game_field->restore_lp_cost();
 	return result;
+}
+// multiplayer: whether the opponent's side of the range includes this player
+bool effect::is_opponent_in_range(uint8_t playerid) const {
+	return s_range != 0 || bound_opponent == PLAYER_NONE || bound_opponent == playerid;
 }
 int32_t effect::is_target(card* pcard) {
 	if(type & EFFECT_TYPE_ACTIONS)
@@ -480,7 +571,7 @@ int32_t effect::is_target(card* pcard) {
 				if(!pcard->current.is_location(s_range))
 					return FALSE;
 			} else {
-				if(!pcard->current.is_location(o_range))
+				if(!pcard->current.is_location(o_range) || !is_opponent_in_range(pcard->current.controler))
 					return FALSE;
 			}
 		} else {
@@ -488,7 +579,7 @@ int32_t effect::is_target(card* pcard) {
 				if(!pcard->current.is_location(s_range))
 					return FALSE;
 			} else {
-				if(!pcard->current.is_location(o_range))
+				if(!pcard->current.is_location(o_range) || !is_opponent_in_range(pcard->current.controler))
 					return FALSE;
 			}
 		}
@@ -512,12 +603,12 @@ int32_t effect::is_target_player(uint8_t playerid) {
 	if(is_flag(EFFECT_FLAG_ABSOLUTE_TARGET)) {
 		if(s_range && playerid == absolute_seat)
 			return TRUE;
-		if(o_range && playerid != absolute_seat)
+		if(o_range && playerid != absolute_seat && is_opponent_in_range(playerid))
 			return TRUE;
 	} else {
 		if(s_range && self == playerid)
 			return TRUE;
-		if(o_range && self != playerid)
+		if(o_range && self != playerid && is_opponent_in_range(playerid))
 			return TRUE;
 	}
 	return FALSE;
@@ -534,7 +625,7 @@ int32_t effect::is_player_effect_target(card* pcard) {
 }
 int32_t effect::is_immuned(card* pcard) {
 	for (const auto& peffect : pcard->immune_effect) {
-		if(peffect->is_available() && peffect->value) {
+		if(peffect->is_available(get_handler_player()) && peffect->value) {
 			pduel->lua->add_param<LuaParam::EFFECT>(this);
 			pduel->lua->add_param<LuaParam::CARD>(pcard);
 			if(peffect->check_value_condition(2))
@@ -560,15 +651,15 @@ int32_t effect::is_chainable(uint8_t tp) {
 	}
 	for(const auto& ch_lim : pduel->game_field->core.chain_limit) {
 		pduel->lua->add_param<LuaParam::EFFECT>(this);
-		pduel->lua->add_param<LuaParam::INT>(ch_lim.player);
-		pduel->lua->add_param<LuaParam::INT>(tp);
+		pduel->lua->add_param<LuaParam::PLAYER>(ch_lim.player);
+		pduel->lua->add_param<LuaParam::PLAYER>(tp);
 		if(!pduel->lua->check_condition(ch_lim.function, 3))
 			return FALSE;
 	}
 	for(const auto& ch_lim_p : pduel->game_field->core.chain_limit_p) {
 		pduel->lua->add_param<LuaParam::EFFECT>(this);
-		pduel->lua->add_param<LuaParam::INT>(ch_lim_p.player);
-		pduel->lua->add_param<LuaParam::INT>(tp);
+		pduel->lua->add_param<LuaParam::PLAYER>(ch_lim_p.player);
+		pduel->lua->add_param<LuaParam::PLAYER>(tp);
 		if(!pduel->lua->check_condition(ch_lim_p.function, 3))
 			return FALSE;
 	}
@@ -651,6 +742,19 @@ uint8_t effect::get_client_mode() const {
 		return EFFECT_CLIENT_MODE_RESET;
 	else
 		return EFFECT_CLIENT_MODE_NORMAL;
+}
+// value of EFFECT_SET_CONTROL: the player who takes control
+uint8_t effect::get_control_value(card* pcard) {
+	const auto res = get_value(pcard);
+	if(!pduel->game_field->table.multi || !is_flag(EFFECT_FLAG_FUNC_VALUE))
+		return static_cast<uint8_t>(res);
+	const auto prev = pduel->lua->view;
+	pduel->lua->view = {};
+	pduel->lua->view.self = get_handler_player();
+	pduel->lua->view.opponent = pduel->game_field->opponent_of(get_handler_player(), this);
+	const auto player = scriptlib::decode_player(pduel, res);
+	pduel->lua->view = prev;
+	return player;
 }
 lua_Integer effect::get_value(uint32_t extraargs) {
 	if(is_flag(EFFECT_FLAG_FUNC_VALUE)) {

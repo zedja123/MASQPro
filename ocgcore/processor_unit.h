@@ -276,8 +276,9 @@ struct ForcedBattle : public Process<false> {
 };
 struct AddChain : public Process<false> {
 	bool is_activated_effect;
+	bool opponent_asked;
 	AddChain(uint16_t step_) :
-		Process(step_), is_activated_effect(false) {}
+		Process(step_), is_activated_effect(false), opponent_asked(false) {}
 };
 struct SolveChain : public Process<false> {
 	bool skip_trigger;

@@ -28,6 +28,23 @@ struct lua_State;
 
 using lua_invalid = lua_obj_helper<LuaParam::DELETED>;
 
+// Multiplayer duels: scripts are written for two players, and only know "me" (0) and "my
+// opponent" (1). The view of the running script says which seat is "me" and which opponent is
+// "my opponent". Other opponents are shown to the script as SEAT_NUMBER_BASE + seat.
+struct seat_view {
+	static constexpr uint8_t RAW = 0xfd;	// self: outside of card scripts numbers are seats
+	static constexpr uint8_t ALL = 0xfe;	// opponent: every opponent
+	static constexpr uint8_t LAZY = 0xff;	// opponent: one, chosen when the script first needs it
+	static constexpr uint8_t SOFT = 0x1;	// touched: a comparison may depend on the opponent
+	static constexpr uint8_t HARD = 0x2;	// touched: the script acted on, or looked at, the opponent
+	static constexpr int32_t SEAT_NUMBER_BASE = 32;
+	uint8_t self{ RAW };
+	uint8_t opponent{ ALL };
+	uint8_t touched{ 0 };
+	effect* source{ nullptr };
+	bool bound() const { return opponent < 0x20; }
+};
+
 class interpreter {
 	char msgbuf[128]{};
 public:
@@ -56,6 +73,12 @@ public:
 	lua_invalid deleted;
 	int weak_lua_references;
 	int loaded_scripts_table;
+	seat_view view;
+	// opponent for the next function called; PLAYER_NONE: worked out from its parameters
+	uint8_t bind_opponent{ PLAYER_NONE };
+	// how the last function called used its opponent
+	uint8_t last_touched{ 0 };
+	std::unordered_map<int32_t, seat_view> coroutine_views;
 
 	interpreter(duel* pd, const OCG_DuelOptions& options, bool& valid_lua_lib);
 	~interpreter();
@@ -74,7 +97,7 @@ public:
 	void add_param(T param, bool front = false) {
 		lua_param p;
 		if constexpr(std::is_integral_v<T>) {
-			static_assert(type == LuaParam::INT || type == LuaParam::FUNCTION || type == LuaParam::BOOLEAN || type == LuaParam::INDEX,
+			static_assert(type == LuaParam::INT || type == LuaParam::FUNCTION || type == LuaParam::BOOLEAN || type == LuaParam::INDEX || type == LuaParam::PLAYER,
 						  "Passed parameter type doesn't match provided LuaParam");
 			p.integer = param;
 		} else {
@@ -84,6 +107,9 @@ public:
 		add_param(p, type, front);
 	}
 	void push_param(lua_State* L, bool is_coroutine = false);
+	seat_view make_view();
+	// loads the translation layer of multiplayer duels, before any other script
+	bool load_seat_script();
 	bool call_function(int32_t f, uint32_t param_count, int32_t ret_count);
 	bool call_card_function(card* pcard, const char* f, uint32_t param_count, int32_t ret_count, bool forced = true);
 	bool call_code_function(uint32_t code, const char* f, uint32_t param_count, int32_t ret_count);

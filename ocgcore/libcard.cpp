@@ -31,7 +31,7 @@ LUA_FUNCTION(GetCode) {
 			scard = lua_get<card*, true>(L, 2);
 		auto sumtype = lua_get<uint64_t, 0>(L, 3);
 		if (lua_gettop(L) > 3)
-			playerid = lua_get<uint8_t>(L, 4);
+			playerid = lua_get_player(L, 4);
 		else if (sumtype == SUMMON_TYPE_FUSION)
 			playerid = pduel->game_field->core.reason_player;
 		std::set<uint32_t> codes;
@@ -92,7 +92,7 @@ LUA_FUNCTION(GetSetCard) {
 			scard = lua_get<card*, true>(L, 2);
 		auto sumtype = lua_get<uint64_t, 0>(L, 3);
 		if (lua_gettop(L) > 3)
-			playerid = lua_get<uint8_t>(L, 4);
+			playerid = lua_get_player(L, 4);
 		else if (sumtype == SUMMON_TYPE_FUSION)
 			playerid = pduel->game_field->core.reason_player;
 		self->get_summon_set_card(setcodes, scard, sumtype, playerid);
@@ -134,7 +134,7 @@ LUA_FUNCTION(GetType) {
 		scard = lua_get<card*, true>(L, 2);
 	auto sumtype = lua_get<uint64_t, 0>(L, 3);
 	if (lua_gettop(L) > 3)
-		playerid = lua_get<uint8_t>(L, 4);
+		playerid = lua_get_player(L, 4);
 	else if (sumtype == SUMMON_TYPE_FUSION)
 		playerid = pduel->game_field->core.reason_player;
 	lua_pushinteger(L, self->get_type(scard, sumtype, playerid));
@@ -230,7 +230,7 @@ LUA_FUNCTION(GetLinkedGroupCount) {
 }
 LUA_FUNCTION(GetLinkedZone) {
 	uint32_t zone = self->get_linked_zone();
-	auto cp = lua_get<uint8_t>(L, 2, self->current.controler);
+	auto cp = lua_get_player(L, 2, self->current.controler);
 	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
 	else
@@ -239,7 +239,7 @@ LUA_FUNCTION(GetLinkedZone) {
 }
 LUA_FUNCTION(GetFreeLinkedZone) {
 	uint32_t zone = self->get_linked_zone(true);
-	auto cp = lua_get<uint8_t>(L, 2, self->current.controler);
+	auto cp = lua_get_player(L, 2, self->current.controler);
 	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
 	else
@@ -261,7 +261,7 @@ LUA_FUNCTION(GetMutualLinkedGroupCount) {
 }
 LUA_FUNCTION(GetMutualLinkedZone) {
 	uint32_t zone = self->get_mutual_linked_zone();
-	auto cp = lua_get<uint8_t>(L, 2, self->current.controler);
+	auto cp = lua_get_player(L, 2, self->current.controler);
 	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
 	else
@@ -298,7 +298,7 @@ LUA_FUNCTION(GetColumnZone) {
 	auto loc = lua_get<uint16_t>(L, 2);
 	auto left = lua_get<uint8_t, 0>(L, 3);
 	auto right = lua_get<uint8_t, 0>(L, 4);
-	auto cp = lua_get<uint8_t>(L, 5, self->current.controler);
+	auto cp = lua_get_player(L, 5, self->current.controler);
 	uint32_t zone = self->get_column_zone(loc, left, right);
 	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
@@ -317,7 +317,7 @@ LUA_FUNCTION(GetAttribute) {
 		scard = lua_get<card*, true>(L, 2);
 	auto sumtype = lua_get<uint64_t, 0>(L, 3);
 	if (lua_gettop(L) > 3)
-		playerid = lua_get<uint8_t>(L, 4);
+		playerid = lua_get_player(L, 4);
 	else if (sumtype == SUMMON_TYPE_FUSION)
 		playerid = pduel->game_field->core.reason_player;
 	lua_pushinteger(L, self->get_attribute(scard, sumtype, playerid));
@@ -337,7 +337,7 @@ LUA_FUNCTION(GetRace) {
 		scard = lua_get<card*, true>(L, 2);
 	auto sumtype = lua_get<uint64_t, 0>(L, 3);
 	if (lua_gettop(L) > 3)
-		playerid = lua_get<uint8_t>(L, 4);
+		playerid = lua_get_player(L, 4);
 	else if (sumtype == SUMMON_TYPE_FUSION)
 		playerid = pduel->game_field->core.reason_player;
 	lua_pushinteger(L, self->get_race(scard, sumtype, playerid));
@@ -417,15 +417,15 @@ LUA_FUNCTION(GetPreviousDefenseOnField) {
 	return 1;
 }
 LUA_FUNCTION(GetOwner) {
-	lua_pushinteger(L, self->owner);
+	lua_push_player(L, self->owner);
 	return 1;
 }
 LUA_FUNCTION(GetControler) {
-	lua_pushinteger(L, self->current.controler);
+	lua_push_player(L, self->current.controler);
 	return 1;
 }
 LUA_FUNCTION(GetPreviousControler) {
-	lua_pushinteger(L, self->previous.controler);
+	lua_push_player(L, self->previous.controler);
 	return 1;
 }
 LUA_FUNCTION(GetReason) {
@@ -437,7 +437,7 @@ LUA_FUNCTION(GetReasonCard) {
 	return 1;
 }
 LUA_FUNCTION(GetReasonPlayer) {
-	lua_pushinteger(L, self->current.reason_player);
+	lua_push_player(L, self->current.reason_player);
 	return 1;
 }
 LUA_FUNCTION(GetReasonEffect) {
@@ -461,7 +461,7 @@ LUA_FUNCTION(SetReasonCard) {
 }
 LUA_FUNCTION(SetReasonPlayer) {
 	check_param_count(L, 2);
-	auto rp = lua_get<uint8_t>(L, 2);
+	auto rp = lua_get_player(L, 2);
 	if (rp <= (unsigned)PLAYER_ALL || pduel->game_field->is_seat(rp))
 		self->current.reason_player = rp;
 	return 0;
@@ -514,7 +514,7 @@ LUA_FUNCTION(GetSummonLocation) {
 	return 1;
 }
 LUA_FUNCTION(GetSummonPlayer) {
-	lua_pushinteger(L, self->summon.player);
+	lua_push_player(L, self->summon.player);
 	return 1;
 }
 LUA_FUNCTION(GetDestination) {
@@ -601,7 +601,7 @@ LUA_FUNCTION(IsSummonCode) {
 	check_param_count(L, 5);
 	auto scard = lua_get<card*>(L, 2);
 	auto sumtype = lua_get<uint64_t>(L, 3);
-	auto playerid = lua_get<uint8_t, PLAYER_NONE>(L, 4);
+	auto playerid = lua_get_player(L, 4, PLAYER_NONE);
 	effect_set eset;
 	std::set<uint32_t> codes;
 	self->filter_effect(EFFECT_ADD_CODE, &eset, FALSE);
@@ -617,7 +617,7 @@ LUA_FUNCTION(IsSummonCode) {
 			continue;
 		pduel->lua->add_param<LuaParam::CARD>(scard);
 		pduel->lua->add_param<LuaParam::INT>(sumtype);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		if (!pduel->lua->check_condition(peff->operation, 3))
 			continue;
 		if (peff->code == EFFECT_ADD_CODE)
@@ -654,7 +654,7 @@ LUA_FUNCTION(IsSetCard) {
 		if (!lua_isnoneornil(L, 3))
 			scard = lua_get<card*, true>(L, 3);
 		auto sumtype = lua_get<uint64_t, 0>(L, 4);
-		playerid = lua_get<uint8_t, PLAYER_NONE>(L, 5);
+		playerid = lua_get_player(L, 5, PLAYER_NONE);
 		self->get_summon_set_card(setcodes, scard, sumtype, playerid);
 	} else
 		self->get_set_card(setcodes);
@@ -692,7 +692,7 @@ LUA_FUNCTION(IsType) {
 		scard = lua_get<card*, true>(L, 3);
 	auto sumtype = lua_get<uint64_t, 0>(L, 4);
 	if (lua_gettop(L) > 4)
-		playerid = lua_get<uint8_t>(L, 5);
+		playerid = lua_get_player(L, 5);
 	else if (sumtype == SUMMON_TYPE_FUSION)
 		playerid = pduel->game_field->core.reason_player;
 	lua_pushboolean(L, self->get_type(scard, sumtype, playerid) & ttype);
@@ -707,7 +707,7 @@ LUA_FUNCTION(IsExactType) {
 		scard = lua_get<card*, true>(L, 3);
 	auto sumtype = lua_get<uint64_t, 0>(L, 4);
 	if (lua_gettop(L) > 4)
-		playerid = lua_get<uint8_t>(L, 5);
+		playerid = lua_get_player(L, 5);
 	else if (sumtype == SUMMON_TYPE_FUSION)
 		playerid = pduel->game_field->core.reason_player;
 	lua_pushboolean(L, (self->get_type(scard, sumtype, playerid) & ttype) == ttype);
@@ -766,7 +766,7 @@ LUA_FUNCTION(IsRace) {
 		scard = lua_get<card*, true>(L, 3);
 	auto sumtype = lua_get<uint64_t, 0>(L, 4);
 	if(lua_gettop(L) > 4)
-		playerid = lua_get<uint8_t>(L, 5);
+		playerid = lua_get_player(L, 5);
 	else if(sumtype==SUMMON_TYPE_FUSION)
 		playerid = pduel->game_field->core.reason_player;
 	lua_pushboolean(L, (self->get_race(scard, sumtype, playerid) & trace) != 0);
@@ -790,7 +790,7 @@ LUA_FUNCTION(IsAttribute) {
 		scard = lua_get<card*, true>(L, 3);
 	auto sumtype = lua_get<uint64_t, 0>(L, 4);
 	if(lua_gettop(L) > 4)
-		playerid = lua_get<uint8_t>(L, 5);
+		playerid = lua_get_player(L, 5);
 	else if(sumtype==SUMMON_TYPE_FUSION)
 		playerid = pduel->game_field->core.reason_player;
 	lua_pushboolean(L, self->get_attribute(scard, sumtype, playerid) & tattrib);
@@ -828,7 +828,7 @@ LUA_FUNCTION(IsSummonLocation) {
 	return 1;
 }
 LUA_FUNCTION(IsSummonPlayer) {
-	auto player = lua_get<uint8_t>(L, 2);
+	auto player = lua_get_player(L, 2);
 	lua_pushboolean(L, self->summon.player == player);
 	return 1;
 }
@@ -841,7 +841,7 @@ LUA_FUNCTION(IsStatus) {
 LUA_FUNCTION(IsNotTuner) {
 	check_param_count(L, 3);
 	auto scard = lua_get<card*, true>(L, 2);
-	auto playerid = lua_get<uint8_t>(L, 3);
+	auto playerid = lua_get_player(L, 3);
 	lua_pushboolean(L, self->is_not_tuner(scard, playerid));
 	return 1;
 }
@@ -956,7 +956,7 @@ LUA_FUNCTION(GetOverlayTarget) {
 }
 LUA_FUNCTION(CheckRemoveOverlayCard) {
 	check_param_count(L, 4);
-	auto playerid = lua_get<uint8_t>(L, 2);
+	auto playerid = lua_get_player(L, 2);
 	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto count = lua_get<uint16_t>(L, 3);
@@ -968,7 +968,7 @@ LUA_FUNCTION(CheckRemoveOverlayCard) {
 LUA_FUNCTION(RemoveOverlayCard) {
 	check_action_permission(L);
 	check_param_count(L, 5);
-	auto playerid = lua_get<uint8_t>(L, 2);
+	auto playerid = lua_get_player(L, 2);
 	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto min = lua_get<uint16_t>(L, 3);
@@ -1088,11 +1088,11 @@ LUA_FUNCTION(CheckActivateEffect) {
 			} else {
 				interpreter::pushobject(L, peffect);
 				interpreter::pushobject(L, pe.event_cards);
-				lua_pushinteger(L, pe.event_player);
+				lua_push_player(L, pe.event_player);
 				lua_pushinteger(L, pe.event_value);
 				interpreter::pushobject(L, pe.reason_effect);
 				lua_pushinteger(L, pe.reason);
-				lua_pushinteger(L, pe.reason_player);
+				lua_push_player(L, pe.reason_player);
 				return 7;
 			}
 		}
@@ -1125,7 +1125,7 @@ LUA_FUNCTION(IsHasEffect) {
 		lua_pushnil(L);
 		return 1;
 	}
-	auto check_player = lua_get<uint8_t, PLAYER_NONE>(L, 3);
+	auto check_player = lua_get_player(L, 3, PLAYER_NONE);
 	luaL_checkstack(L, static_cast<int>(eset.size()), nullptr); // we waste a bit of stack space but keeps checking simple
 	for(const auto& peff : eset) {
 		if(check_player == PLAYER_NONE || peff->check_count_limit(check_player))
@@ -1458,7 +1458,7 @@ LUA_FUNCTION(IsMSetable) {
 }
 LUA_FUNCTION(IsSSetable) {
 	bool ign = lua_get<bool, false>(L, 2);
-	auto toplayer = lua_get<uint8_t>(L, 3, pduel->game_field->core.reason_player);
+	auto toplayer = lua_get_player(L, 3, pduel->game_field->core.reason_player);
 	lua_pushboolean(L, self->is_setable_szone(toplayer, ign));
 	return 1;
 }
@@ -1466,11 +1466,11 @@ LUA_FUNCTION(IsCanBeSpecialSummoned) {
 	check_param_count(L, 6);
 	auto peffect = lua_get<effect*, true>(L, 2);
 	auto sumtype = lua_get<uint32_t>(L, 3);
-	auto sumplayer = lua_get<uint8_t>(L, 4);
+	auto sumplayer = lua_get_player(L, 4);
 	auto nocheck = lua_get<bool>(L, 5);
 	auto nolimit = lua_get<bool>(L, 6);
 	auto sumpos = lua_get<uint8_t, POS_FACEUP>(L, 7);
-	auto toplayer = lua_get<uint8_t>(L, 8, sumplayer);
+	auto toplayer = lua_get_player(L, 8, sumplayer);
 	auto zone = lua_get<uint32_t, 0xff>(L, 9);
 	const auto res = self->is_can_be_special_summoned(peffect, sumtype, sumpos, sumplayer, toplayer, nocheck, nolimit, zone);
 	if(res && self->in_dmz) {
@@ -1495,7 +1495,7 @@ LUA_FUNCTION(IsCanBeSpecialSummoned) {
 	return 1;
 }
 LUA_FUNCTION(IsAbleToHand) {
-	auto p = lua_get<uint8_t>(L, 2, pduel->game_field->core.reason_player);
+	auto p = lua_get_player(L, 2, pduel->game_field->core.reason_player);
 	lua_pushboolean(L, self->is_capable_send_to_hand(p));
 	return 1;
 }
@@ -1513,7 +1513,7 @@ LUA_FUNCTION(IsAbleToGrave) {
 	return 1;
 }
 LUA_FUNCTION(IsAbleToRemove) {
-	auto p = lua_get<uint8_t>(L, 2, pduel->game_field->core.reason_player);
+	auto p = lua_get_player(L, 2, pduel->game_field->core.reason_player);
 	auto pos = lua_get<uint8_t, POS_FACEUP>(L, 3);
 	auto reason = lua_get<uint32_t, REASON_EFFECT>(L, 4);
 	lua_pushboolean(L, self->is_removeable(p, pos, reason));
@@ -1547,7 +1547,7 @@ LUA_FUNCTION(IsAbleToRemoveAsCost) {
 }
 LUA_FUNCTION(IsReleasable) {
 	const auto reason = lua_get<uint32_t, REASON_COST>(L, 2);
-	auto player = lua_get<uint8_t>(L, 3, pduel->game_field->core.reason_player);
+	auto player = lua_get_player(L, 3, pduel->game_field->core.reason_player);
 	lua_pushboolean(L, self->is_releasable_by_nonsummon(player, reason));
 	return 1;
 }
@@ -1555,14 +1555,14 @@ LUA_FUNCTION(IsReleasableByEffect) {
 	effect* re = pduel->game_field->core.reason_effect;
 	if (!lua_isnoneornil(L, 2))
 		re = lua_get<effect*, true>(L, 2);
-	auto player = lua_get<uint8_t>(L, 3, pduel->game_field->core.reason_player);
+	auto player = lua_get_player(L, 3, pduel->game_field->core.reason_player);
 	lua_pushboolean(L, self->is_releasable_by_nonsummon(player, REASON_EFFECT) && self->is_releasable_by_effect(player, re));
 	return 1;
 }
 LUA_FUNCTION(IsDiscardable) {
 	effect* pe = pduel->game_field->core.reason_effect;
 	auto reason = lua_get<uint32_t, REASON_COST>(L, 2);
-	auto player = lua_get<uint8_t>(L, 3, pduel->game_field->core.reason_player);
+	auto player = lua_get_player(L, 3, pduel->game_field->core.reason_player);
 	if((reason != REASON_COST || !self->is_affected_by_effect(EFFECT_CANNOT_USE_AS_COST))
 	        && pduel->game_field->is_player_can_discard_hand(player, self, pe, reason))
 		lua_pushboolean(L, 1);
@@ -1793,7 +1793,7 @@ LUA_FUNCTION(RemoveCounter) {
 	auto countertype = lua_get<uint16_t>(L, 3);
 	if(countertype == 0)
 		lua_error(L, "Counter type cannot be 0, use Card.RemoveAllCounters instead");
-	auto rplayer = lua_get<uint8_t>(L, 2);
+	auto rplayer = lua_get_player(L, 2);
 	auto count = lua_get<uint16_t>(L, 4);
 	auto reason = lua_get<uint32_t>(L, 5);
 	pduel->game_field->remove_counter(reason, self, rplayer, 0, 0, countertype, count);
@@ -1890,7 +1890,7 @@ LUA_FUNCTION(IsCanAddCounter) {
 }
 LUA_FUNCTION(IsCanRemoveCounter) {
 	check_param_count(L, 5);
-	auto playerid = lua_get<uint8_t>(L, 2);
+	auto playerid = lua_get_player(L, 2);
 	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto countertype = lua_get<uint16_t>(L, 3);
@@ -1904,7 +1904,7 @@ LUA_FUNCTION(IsCanBeFusionMaterial) {
 	if(lua_gettop(L) >= 2 && !lua_isnoneornil(L, 2))
 		fcard = lua_get<card*, true>(L, 2);
 	auto summon_type = lua_get<uint64_t, SUMMON_TYPE_FUSION>(L, 3);
-	auto playerid = lua_get<uint8_t>(L, 4, pduel->game_field->core.reason_player);
+	auto playerid = lua_get_player(L, 4, pduel->game_field->core.reason_player);
 	lua_pushboolean(L, self->is_can_be_fusion_material(fcard, summon_type, playerid));
 	return 1;
 }
@@ -1915,7 +1915,7 @@ LUA_FUNCTION(IsCanBeSynchroMaterial) {
 		scard = lua_get<card*, true>(L, 2);
 	if(lua_gettop(L) >= 3 && !lua_isnoneornil(L, 3))
 		tuner = lua_get<card*, true>(L, 3);
-	auto playerid = lua_get<uint8_t>(L, 4, pduel->game_field->core.reason_player);
+	auto playerid = lua_get_player(L, 4, pduel->game_field->core.reason_player);
 	lua_pushboolean(L, self->is_can_be_synchro_material(scard, playerid, tuner));
 	return 1;
 }
@@ -1923,7 +1923,7 @@ LUA_FUNCTION(IsCanBeRitualMaterial) {
 	card* scard = nullptr;
 	if(lua_gettop(L) >= 2 && !lua_isnoneornil(L, 2))
 		scard = lua_get<card*, true>(L, 2);
-	auto playerid = lua_get<uint8_t>(L, 3, pduel->game_field->core.reason_player);
+	auto playerid = lua_get_player(L, 3, pduel->game_field->core.reason_player);
 	lua_pushboolean(L, self->is_can_be_ritual_material(scard, playerid));
 	return 1;
 }
@@ -1931,7 +1931,7 @@ LUA_FUNCTION(IsCanBeXyzMaterial) {
 	card* scard = nullptr;
 	if(!lua_isnoneornil(L, 2))
 		scard = lua_get<card*, true>(L, 2);
-	auto playerid = lua_get<uint8_t>(L, 3, pduel->game_field->core.reason_player);
+	auto playerid = lua_get_player(L, 3, pduel->game_field->core.reason_player);
 	auto reason = lua_get<uint32_t, REASON_XYZ | REASON_MATERIAL>(L, 4);
 	lua_pushboolean(L, self->is_can_be_xyz_material(scard, playerid, reason));
 	return 1;
@@ -1940,7 +1940,7 @@ LUA_FUNCTION(IsCanBeLinkMaterial) {
 	card* scard = nullptr;
 	if(lua_gettop(L) >= 2)
 		scard = lua_get<card*, true>(L, 2);
-	auto playerid = lua_get<uint8_t>(L, 3, pduel->game_field->core.reason_player);
+	auto playerid = lua_get_player(L, 3, pduel->game_field->core.reason_player);
 	lua_pushboolean(L, self->is_can_be_link_material(scard, playerid));
 	return 1;
 }
@@ -1950,7 +1950,7 @@ LUA_FUNCTION(IsCanBeMaterial) {
 	card* scard = nullptr;
 	if(lua_gettop(L) >= 3)
 		scard = lua_get<card*, true>(L, 3);
-	auto playerid = lua_get<uint8_t>(L, 4, pduel->game_field->core.reason_player);
+	auto playerid = lua_get_player(L, 4, pduel->game_field->core.reason_player);
 	lua_pushboolean(L, self->is_can_be_material(scard, sumtype, playerid));
 	return 1;
 }
@@ -1963,7 +1963,7 @@ LUA_FUNCTION(CheckFusionMaterial) {
 		cg = pduel->new_group(_pcard);
 	else
 		cg = lua_get<group*>(L, 3);
-	auto chkf = lua_get<uint32_t, PLAYER_NONE>(L, 4);
+	auto chkf = lua_get_player(L, 4, PLAYER_NONE);
 	lua_pushboolean(L, self->fusion_check(pgroup, cg, chkf));
 	return 1;
 }
@@ -2134,7 +2134,7 @@ LUA_FUNCTION(SetUniqueOnField) {
 }
 LUA_FUNCTION(CheckUniqueOnField) {
 	check_param_count(L, 2);
-	auto check_player = lua_get<uint8_t>(L, 2);
+	auto check_player = lua_get_player(L, 2);
 	auto check_location = lua_get<uint8_t, LOCATION_ONFIELD>(L, 3) & LOCATION_ONFIELD;
 	auto icard = lua_get<card*>(L, 4);
 	lua_pushboolean(L, pduel->game_field->check_unique_onfield(self, check_player, check_location, icard) ? 0 : 1);
