@@ -20,8 +20,9 @@ Master Zone; this file covers what only matters with 3+ players. The PDF itself 
   room. This cannot be responded to.
 - "You still go through that player's turn as if they were only passing priority and moving to their next phases"
   (page 13); others can activate effects in it. The example is a player who loses during their own Battle Phase:
-  Main Phase 2, End Phase, then the next player's turn. Whether their LATER turns also happen is not clear (the
-  Team Battle order below skips them); question open with Miguel since 2026-12-22.
+  Main Phase 2, End Phase, then the next player's turn. The page does not say whether
+  their LATER turns also happen (the Team Battle order below skips them). Decided by Miguel, 2026-12-22: the
+  current turn is finished this way and all later turns are skipped.
 - Effects that already resolved keep applying (Eradicator Epidemic Virus). Lingering durations tied to their
   turn last as if they were still playing (Heat Wave).
 
