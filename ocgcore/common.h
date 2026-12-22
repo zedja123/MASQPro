@@ -58,6 +58,14 @@
 //Players
 #define PLAYER_SELFDES  5
 
+// Seats. A duel has 2 seats (0 and 1), or 3-4 in a multiplayer duel (0, 1, 6 and 7). Seats 6 and 7
+// skip the values 2-5, which already mean "no player", "all players", etc.
+constexpr uint8_t SEAT_THIRD = 6;
+constexpr uint8_t SEAT_FOURTH = 7;
+constexpr uint8_t SEAT_SLOTS = 8;		// size of the arrays indexed by seat
+constexpr uint8_t SEAT_OPPONENTS = 8;	// every opponent of a player (translation layer only)
+constexpr uint8_t SEAT_UNSET = 9;		// opponent not chosen yet (translation layer only)
+
 enum ActivityType : uint8_t {
 	ACTIVITY_SUMMON = 1,
 	ACTIVITY_NORMALSUMMON = 2,

@@ -64,7 +64,10 @@ bool tevent::operator< (const tevent& rhs) const {
 				 rhs.event_code, rhs.event_value, rhs.reason,
 				 rhs.event_player, rhs.reason_player, rhs.global_id);
 }
-field::field(duel* _pduel, const OCG_DuelOptions& options) :pduel(_pduel), player({ {options.team1, options.team2} }) {
+field::field(duel* _pduel, const OCG_DuelOptions& options, const OCG_MultiplayerOptions* extra) :pduel(_pduel), 
+	player({ { options.team1, options.team2, options.team1, options.team1, options.team1, options.team1,
+		extra ? extra->team3 : options.team1, extra ? extra->team4 : options.team1 } }),
+	table(extra ? extra->players : 2) {
 	core.duel_options = options.flags;
 	nil_event.event_code = 0;
 	nil_event.event_cards = nullptr;
@@ -77,7 +80,7 @@ field::field(duel* _pduel, const OCG_DuelOptions& options) :pduel(_pduel), playe
 void field::reload_field_info() {
 	auto message = pduel->new_message(MSG_RELOAD_FIELD);
 	message->write<uint32_t>(core.duel_options);
-	for(int32_t playerid = 0; playerid < 2; ++playerid) {
+	for(uint8_t playerid : seats()) {
 		message->write<uint32_t>(player[playerid].lp);
 		for(auto& pcard : player[playerid].list_mzone) {
 			if(pcard) {
@@ -652,7 +655,7 @@ int32_t field::is_location_useable(uint32_t playerid, uint32_t location, uint32_
 		if(flag & (0x1u << sequence))
 			return FALSE;
 		if(sequence >= 5) {
-			uint32_t oppo = player[1 - playerid].disabled_location | player[1 - playerid].used_location;
+			uint32_t oppo = player[facing_seat(playerid)].disabled_location | player[facing_seat(playerid)].used_location;
 			if(oppo & (0x1u << (11 - sequence)))
 				return FALSE;
 		}
@@ -790,7 +793,7 @@ int32_t field::get_mzone_limit(uint8_t playerid, uint8_t uplayer, uint32_t reaso
 			++used_count;
 	}
 	effect_set eset;
-	if(uplayer < 2)
+	if(is_seat(uplayer))
 		filter_player_effect(playerid, EFFECT_MAX_MZONE, &eset);
 	for(const auto& peff : eset) {
 		pduel->lua->add_param<LuaParam::INT>(playerid);
@@ -807,7 +810,7 @@ int32_t field::get_szone_limit(uint8_t playerid, uint8_t uplayer, uint32_t reaso
 	uint32_t used_flag = player[playerid].used_location;
 	used_flag = (used_flag >> 8) & 0x1f;
 	effect_set eset;
-	if(uplayer < 2)
+	if(is_seat(uplayer))
 		filter_player_effect(playerid, EFFECT_MAX_SZONE, &eset);
 	int32_t max = 5;
 	for(const auto& peff : eset) {
@@ -826,7 +829,7 @@ int32_t field::get_forced_zones(card* pcard, uint8_t playerid, uint8_t location,
 		return 0xff;
 	effect_set eset;
 	uint32_t res = 0xff7fff7f;
-	if(uplayer < 2)
+	if(is_seat(uplayer))
 		filter_player_effect(uplayer, EFFECT_MUST_USE_MZONE, &eset);
 	if(pcard)
 		pcard->filter_effect(EFFECT_MUST_USE_MZONE, &eset);
@@ -853,7 +856,7 @@ int32_t field::get_forced_zones(card* pcard, uint8_t playerid, uint8_t location,
 			res &= peff->get_value(pcard, 3);
 		}
 	}
-	if(uplayer == playerid || uplayer > 1)
+	if(uplayer == playerid || !is_seat(uplayer))
 		res &= 0xff;
 	else
 		(res >>= 16 )&= 0xff;
@@ -880,11 +883,11 @@ uint32_t field::get_linked_zone(int32_t playerid, bool free, bool actually_linke
 			zones |= pcard->get_linked_zone(free);
 	}
 	uint32_t oppzones = 0;
-	for(auto& pcard : player[1 - playerid].list_mzone) {
+	for(auto& pcard : player[facing_seat(playerid)].list_mzone) {
 		if(pcard)
 			oppzones |= pcard->get_linked_zone(free);
 	}
-	for(auto& pcard : player[1 - playerid].list_szone) {
+	for(auto& pcard : player[facing_seat(playerid)].list_szone) {
 		if(pcard)
 			oppzones |= pcard->get_linked_zone(free);
 	}
@@ -896,7 +899,12 @@ uint32_t field::get_linked_zone(int32_t playerid, bool free, bool actually_linke
 		for(const auto& peff : eset) {
 			value = peff->get_value();
 			if(value) {
-				zones |= (value >> (16 * playerid)) & 0x7f;
+				if(!table.multi)
+					zones |= (value >> (16 * playerid)) & 0x7f;
+				else if(playerid == peff->get_handler_player())
+					zones |= value & 0x7f;
+				else if(playerid == opponent_of(playerid == peff->get_handler_player() ? next_seat(playerid) : peff->get_handler_player(), peff))
+					zones |= (value >> 16) & 0x7f;
 			}
 		}
 	}
@@ -904,7 +912,7 @@ uint32_t field::get_linked_zone(int32_t playerid, bool free, bool actually_linke
 }
 void field::get_linked_cards(uint8_t self, uint8_t location1, uint8_t location2, card_set* cset) {
 	get_cards_in_zone(cset, get_linked_zone(self), self, location1);
-	get_cards_in_zone(cset, get_linked_zone(1 - self), 1 - self, location2);
+	get_cards_in_zone(cset, get_linked_zone(facing_seat(self)), facing_seat(self), location2);
 }
 int32_t field::check_extra_link(int32_t playerid, card* pcard, int32_t sequence) {
 	if(!pcard)
@@ -1271,7 +1279,7 @@ bool field::is_flag(uint64_t flag) const {
 }
 // Domain: the Deck Master of playerid, if it is in the Deck Master Zone
 card* field::dmz_card(uint8_t playerid) const {
-	if(playerid > 1)
+	if(!is_seat(playerid))
 		return nullptr;
 	card* pcard = player[playerid].deck_master;
 	if(pcard && pcard->in_dmz)
@@ -1426,20 +1434,11 @@ void field::add_effect(effect* peffect, uint8_t owner_player) {
 		if(peffect->is_flag(EFFECT_FLAG_COUNT_LIMIT))
 			effects.rechargeable.insert(peffect);
 		if(peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_flag(EFFECT_FLAG_CLIENT_HINT)) {
-			bool target_player[2] = {false, false};
-			if(peffect->s_range)
-				target_player[owner_player] = true;
-			if(peffect->o_range)
-				target_player[1 - owner_player] = true;
-			if(target_player[0]) {
+			for(auto p : seats()) {
+				if(!((p == owner_player) ? peffect->s_range : peffect->o_range))
+					continue;
 				auto message = pduel->new_message(MSG_PLAYER_HINT);
-				message->write<uint8_t>(0);
-				message->write<uint8_t>(PHINT_DESC_ADD);
-				message->write<uint64_t>(peffect->description);
-			}
-			if(target_player[1]) {
-				auto message = pduel->new_message(MSG_PLAYER_HINT);
-				message->write<uint8_t>(1);
+				message->write<uint8_t>(p);
 				message->write<uint8_t>(PHINT_DESC_ADD);
 				message->write<uint64_t>(peffect->description);
 			}
@@ -1487,20 +1486,11 @@ void field::remove_effect(effect* peffect) {
 			effects.rechargeable.erase(peffect);
 		core.reseted_effects.insert(peffect);
 		if(peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_flag(EFFECT_FLAG_CLIENT_HINT)) {
-			bool target_player[2] = {false, false};
-			if(peffect->s_range)
-				target_player[peffect->effect_owner] = true;
-			if(peffect->o_range)
-				target_player[1 - peffect->effect_owner] = true;
-			if(target_player[0]) {
+			for(auto p : seats()) {
+				if(!((p == peffect->effect_owner) ? peffect->s_range : peffect->o_range))
+					continue;
 				auto message = pduel->new_message(MSG_PLAYER_HINT);
-				message->write<uint8_t>(0);
-				message->write<uint8_t>(PHINT_DESC_REMOVE);
-				message->write<uint64_t>(peffect->description);
-			}
-			if(target_player[1]) {
-				auto message = pduel->new_message(MSG_PLAYER_HINT);
-				message->write<uint8_t>(1);
+				message->write<uint8_t>(p);
 				message->write<uint8_t>(PHINT_DESC_REMOVE);
 				message->write<uint64_t>(peffect->description);
 			}
@@ -1601,7 +1591,7 @@ void field::filter_affected_cards(effect* peffect, card_set* cset) {
 		return;
 	std::vector<card_vector*> cvec;
 	uint16_t range = peffect->s_range;
-	for(uint32_t p = 0; p < 2; ++p) {
+	for(uint8_t i = 0; i < seats().size(); ++i) {
 		if(range & LOCATION_MZONE)
 			cvec.push_back(&player[self].list_mzone);
 		if(range & LOCATION_SZONE)
@@ -1617,7 +1607,7 @@ void field::filter_affected_cards(effect* peffect, card_set* cset) {
 		if(range & LOCATION_EXTRA)
 			cvec.push_back(&player[self].list_extra);
 		range = peffect->o_range;
-		self = 1 - self;
+		self = next_seat(self);
 	}
 	for(auto& cvit : cvec) {
 		for(auto& pcard : *cvit) {
@@ -1634,7 +1624,7 @@ void field::filter_inrange_cards(effect* peffect, card_set* cset) {
 		return;
 	uint16_t range = peffect->s_range;
 	std::vector<card_vector*> cvec;
-	for(uint32_t p = 0; p < 2; ++p) {
+	for(uint8_t i = 0; i < seats().size(); ++i) {
 		if(range & LOCATION_MZONE)
 			cvec.push_back(&player[self].list_mzone);
 		if(range & LOCATION_SZONE)
@@ -1650,7 +1640,7 @@ void field::filter_inrange_cards(effect* peffect, card_set* cset) {
 		if(range & LOCATION_EXTRA)
 			cvec.push_back(&player[self].list_extra);
 		range = peffect->o_range;
-		self = 1 - self;
+		self = next_seat(self);
 	}
 	for(auto& cvit : cvec) {
 		for(auto& pcard : *cvit) {
@@ -1717,7 +1707,10 @@ int32_t field::filter_matching_card(int32_t findex, uint8_t self, uint32_t locat
 	auto check_list = [](const auto& list, auto func)->bool {
 		return std::find_if(list.begin(), list.end(), func) != list.end();
 	};
-	for(uint32_t p = 0, location = location1; p < 2; ++p, location = location2, self = 1 - self) {
+	const uint8_t viewer = self;
+	for(uint32_t p = 0, location = location1; p < seats().size(); ++p, location = location2, self = next_seat(self)) {
+		if(p != 0 && !is_in_view(viewer, self, location1, location2))
+			continue;
 		if(location & LOCATION_MZONE) {
 			if(check_list(player[self].list_mzone, mzonechk))
 				return TRUE;
@@ -1778,11 +1771,14 @@ int32_t field::filter_matching_card(int32_t findex, uint8_t self, uint32_t locat
 }
 // Duel.GetFieldGroup(), Duel.GetFieldGroupCount()
 int32_t field::filter_field_card(uint8_t self, uint32_t location1, uint32_t location2, group* pgroup) {
-	if(self != 0 && self != 1)
+	if(!is_seat(self))
 		return 0;
 	uint32_t location = location1;
 	size_t count = 0;
-	for(uint32_t p = 0; p < 2; ++p, location = location2, self = 1 - self) {
+	const uint8_t viewer = self;
+	for(uint32_t p = 0; p < seats().size(); ++p, location = location2, self = next_seat(self)) {
+		if(p != 0 && !is_in_view(viewer, self, location1, location2))
+			continue;
 		if(location & LOCATION_MZONE) {
 			for(auto& pcard : player[self].list_mzone) {
 				if(pcard && !pcard->get_status(STATUS_SUMMONING | STATUS_SPSUMMON_STEP)) {
@@ -1940,7 +1936,7 @@ int32_t field::get_release_list(uint8_t playerid, card_set* release_list, card_s
 	}
 	int32_t ex_oneof_max = 0;
 	if(use_oppo) {
-		for(auto& pcard : player[1 - playerid].list_mzone) {
+		for(auto& pcard : opponent_monsters(playerid)) {
 			if(pcard && pcard != exc && !(exg && exg->has_card(pcard)) && (pcard->is_position(POS_FACEUP) || !fun)
 			   && pcard->is_releasable_by_nonsummon(playerid, reason) && (!fun || pduel->lua->check_matching(pcard, fun, exarg))) {
 				if(release_list)
@@ -1950,7 +1946,7 @@ int32_t field::get_release_list(uint8_t playerid, card_set* release_list, card_s
 			}
 		}
 	} else {
-		for(auto& pcard : player[1 - playerid].list_mzone) {
+		for(auto& pcard : opponent_monsters(playerid)) {
 			if(pcard && pcard != exc && !(exg && exg->has_card(pcard)) && (pcard->is_position(POS_FACEUP) || !fun)
 			   && pcard->is_releasable_by_nonsummon(playerid, reason) && (!fun || pduel->lua->check_matching(pcard, fun, exarg))) {
 				pcard->release_param = 1;
@@ -2039,7 +2035,7 @@ int32_t field::get_summon_release_list(card* target, card_set* release_list, car
 		}
 	}
 	uint32_t ex_oneof_max = 0;
-	for(auto& pcard : player[1 - p].list_mzone) {
+	for(auto& pcard : opponent_monsters(p)) {
 		if(!pcard || !((releasable >> (pcard->current.sequence + 16)) & 1) || !pcard->is_releasable_by_summon(p, target))
 			continue;
 		if (mg && !mg->has_card(pcard))
@@ -2119,7 +2115,7 @@ void field::get_ritual_material(uint8_t playerid, effect* peffect, card_set* mat
 		if(pcard && mzonecheck(pcard) && pcard->is_releasable_by_nonsummon(playerid, REASON_EFFECT))
 			material->insert(pcard);
 	}
-	for(auto& pcard : player[1 - playerid].list_mzone) {
+	for(auto& pcard : opponent_monsters(playerid)) {
 		if(pcard && pcard->is_position(POS_FACEUP) && mzonecheck(pcard) && pcard->is_releasable_by_nonsummon(playerid, REASON_EFFECT) && pcard->is_affected_by_effect(EFFECT_EXTRA_RELEASE))
 			material->insert(pcard);
 	}
@@ -2186,8 +2182,8 @@ void field::get_overlay_group(uint8_t playerid, uint8_t self, uint8_t oppo, card
 				pset->insert(pcard->xyz_materials.begin(), pcard->xyz_materials.end());
 		}
 	} else {
-		for(int i = 0; i < 2; ++i) {
-			if((i == playerid && self) || (i == (1 - playerid) && oppo)) {
+		for(auto i : seats()) {
+			if((i == playerid && self) || (i != playerid && oppo)) {
 				for(auto& pcard : player[i].list_mzone) {
 					if(pcard && !pcard->get_status(STATUS_SUMMONING | STATUS_SPSUMMON_STEP))
 						pset->insert(pcard->xyz_materials.begin(), pcard->xyz_materials.end());
@@ -2205,8 +2201,8 @@ int32_t field::get_overlay_count(uint8_t playerid, uint8_t self, uint8_t oppo, g
 		}
 		return static_cast<int32_t>(count);
 	}
-	for(int i = 0; i < 2; ++i) {
-		if((i == playerid && self) || (i == (1 - playerid) && oppo)) {
+	for(auto i : seats()) {
+		if((i == playerid && self) || (i != playerid && oppo)) {
 			for(auto& pcard : player[i].list_mzone) {
 				if(pcard && !pcard->get_status(STATUS_SUMMONING | STATUS_SPSUMMON_STEP))
 					count += pcard->xyz_materials.size();
@@ -2250,7 +2246,7 @@ void field::adjust_self_destroy_set() {
 	if(core.selfdes_disabled || !core.unique_destroy_set.empty() || !core.self_destroy_set.empty() || !core.self_tograve_set.empty())
 		return;
 	int32_t p = infos.turn_player;
-	for(int32_t p1 = 0; p1 < 2; ++p1) {
+	for(uint8_t p1 = 0; p1 < seats().size(); ++p1) {
 		std::vector<card*> uniq_set;
 		for(auto& ucard : core.unique_cards[p]) {
 			if(ucard->is_position(POS_FACEUP) && ucard->get_status(STATUS_EFFECT_ENABLED)
@@ -2271,15 +2267,15 @@ void field::adjust_self_destroy_set() {
 			emplace_process<Processors::SelfDestroyUnique>(pcard, p);
 			core.unique_destroy_set.insert(pcard);
 		}
-		p = 1 - p;
+		p = next_seat(p);
 	}
 	card_set cset;
-	for(p = 0; p < 2; ++p) {
-		for(auto& pcard : player[p].list_mzone) {
+	for(auto seat : seats()) {
+		for(auto& pcard : player[seat].list_mzone) {
 			if(pcard && pcard->is_position(POS_FACEUP) && !pcard->is_status(STATUS_BATTLE_DESTROYED))
 				cset.insert(pcard);
 		}
-		for(auto& pcard : player[p].list_szone) {
+		for(auto& pcard : player[seat].list_szone) {
 			if(pcard && pcard->is_position(POS_FACEUP))
 				cset.insert(pcard);
 		}
@@ -2363,7 +2359,10 @@ void field::add_unique_card(card* pcard) {
 	if(pcard->unique_pos[0])
 		core.unique_cards[con].insert(pcard);
 	if(pcard->unique_pos[1])
-		core.unique_cards[1 - con].insert(pcard);
+		for(auto p : seats()) {
+			if(p != con)
+				core.unique_cards[p].insert(pcard);
+		}
 	pcard->unique_fieldid = 0;
 }
 void field::remove_unique_card(card* pcard) {
@@ -2373,7 +2372,10 @@ void field::remove_unique_card(card* pcard) {
 	if(pcard->unique_pos[0])
 		core.unique_cards[con].erase(pcard);
 	if(pcard->unique_pos[1])
-		core.unique_cards[1 - con].erase(pcard);
+		for(auto p : seats()) {
+			if(p != con)
+				core.unique_cards[p].erase(pcard);
+		}
 }
 // return: pcard->unique_effect or 0
 effect* field::check_unique_onfield(card* pcard, uint8_t controler, uint8_t location, card* icard) {
@@ -2525,14 +2527,14 @@ int32_t field::check_lp_cost(uint8_t playerid, uint32_t lp) {
 }
 /*
 void field::save_lp_cost() {
-	for(uint8_t playerid = 0; playerid < 2; ++playerid) {
+	for(uint8_t playerid : seats()) {
 		if(cost[playerid].count < 8)
 			cost[playerid].lpstack[cost[playerid].count] = cost[playerid].amount;
 		++cost[playerid].count;
 	}
 }
 void field::restore_lp_cost() {
-	for(uint8_t playerid = 0; playerid < 2; ++playerid) {
+	for(uint8_t playerid : seats()) {
 		--cost[playerid].count;
 		if(cost[playerid].count < 8)
 			cost[playerid].amount = cost[playerid].lpstack[cost[playerid].count];
@@ -2542,7 +2544,7 @@ void field::restore_lp_cost() {
 uint32_t field::get_field_counter(uint8_t playerid, uint8_t self, uint8_t oppo, uint16_t countertype) {
 	uint8_t c = self;
 	uint32_t count = 0;
-	for(int32_t p = 0; p < 2; ++p, playerid = 1 - playerid, c = oppo) {
+	for(uint8_t p = 0; p < seats().size(); ++p, playerid = next_seat(playerid), c = oppo) {
 		if(c) {
 			for(auto& pcard : player[playerid].list_mzone) {
 				if(pcard)
@@ -2570,7 +2572,7 @@ int32_t field::get_attack_target(card* pcard, card_vector* v, bool chain_attack,
 	pcard->direct_attackable = 0;
 	uint8_t p = pcard->current.controler;
 	card_vector auto_attack, only_attack, must_attack, attack_tg;
-	for(auto& atarget : player[1 - p].list_mzone) {
+	for(auto& atarget : opponent_monsters(p)) {
 		if(atarget) {
 			if(atarget->is_affected_by_effect(EFFECT_ONLY_BE_ATTACKED))
 				auto_attack.push_back(atarget);
@@ -2602,7 +2604,7 @@ int32_t field::get_attack_target(card* pcard, card_vector* v, bool chain_attack,
 		pv = &must_attack;
 	} else {
 		atype = 4;
-		for(auto& atarget : player[1 - p].list_mzone)
+		for(auto& atarget : opponent_monsters(p))
 			if(atarget != core.attacker)
 				attack_tg.push_back(atarget);
 		if(is_player_affected_by_effect(p, EFFECT_SELF_ATTACK) && (!pcard->is_affected_by_effect(EFFECT_ATTACK_ALL) || !attack_tg.size())) {
@@ -2655,13 +2657,23 @@ int32_t field::get_attack_target(card* pcard, card_vector* v, bool chain_attack,
 	}
 	//chain attack or announce count check passed
 	uint32_t mcount = 0;
+	core.direct_attack_seats = 0;
+	if(table.multi) {
+		for(auto seat : seats()) {
+			if(seat != p)
+				core.direct_attack_seats |= 1u << seat;
+		}
+	}
+	const auto all_opponents = core.direct_attack_seats;
 	for(auto& atarget : *pv) {
 		if(!atarget)
 			continue;
 		if(atype >= 2 && atarget->is_affected_by_effect(EFFECT_IGNORE_BATTLE_TARGET, pcard))
 			continue;
-		if(atarget->current.controler != p)
+		if(atarget->current.controler != p) {
 			++mcount;
+			core.direct_attack_seats &= ~(1u << atarget->current.controler);
+		}
 		if(chain_attack && core.chain_attack_target && atarget != core.chain_attack_target)
 			continue;
 		if(select_target && (atype == 2 || atype == 4)) {
@@ -2674,7 +2686,9 @@ int32_t field::get_attack_target(card* pcard, card_vector* v, bool chain_attack,
 	}
 	if(atype <= 3)
 		return atype;
-	if((mcount == 0 || pcard->is_affected_by_effect(EFFECT_DIRECT_ATTACK) || core.attack_player)
+	if(table.multi && (pcard->is_affected_by_effect(EFFECT_DIRECT_ATTACK) || core.attack_player))
+		core.direct_attack_seats = all_opponents;
+	if((mcount == 0 || core.direct_attack_seats || pcard->is_affected_by_effect(EFFECT_DIRECT_ATTACK) || core.attack_player)
 			&& !pcard->is_affected_by_effect(EFFECT_CANNOT_DIRECT_ATTACK)
 			&& !(!chain_attack && extra_count_m && pcard->announce_count > extra_count)
 			&& !(chain_attack && core.chain_attack_target))
@@ -2704,7 +2718,7 @@ void field::attack_all_target_check() {
 int32_t field::check_tribute(card* pcard, int32_t min, int32_t max, group* mg, uint8_t toplayer, uint32_t zone, uint32_t releasable, uint32_t pos) {
 	int32_t ex = FALSE;
 	uint32_t sumplayer = pcard->current.controler;
-	if(toplayer == 1 - sumplayer)
+	if(toplayer != sumplayer && is_seat(toplayer))
 		ex = TRUE;
 	card_set release_list, ex_list;
 	int32_t m = get_summon_release_list(pcard, &release_list, &ex_list, nullptr, mg, ex, releasable, pos);
@@ -2824,7 +2838,7 @@ int32_t field::is_player_can_discard_deck_as_cost(uint8_t playerid, uint32_t cou
 	if((count == 1) && topcard->is_position(POS_FACEUP))
 		return topcard->is_capable_cost_to_grave(playerid);
 	bool cant_remove_s = !is_player_can_action(playerid, EFFECT_CANNOT_REMOVE);
-	bool cant_remove_o = !is_player_can_action(1 - playerid, EFFECT_CANNOT_REMOVE);
+	bool cant_remove_o = !table.multi && !is_player_can_action(next_seat(playerid), EFFECT_CANNOT_REMOVE);
 	effect_set eset;
 	filter_field_effect(EFFECT_TO_GRAVE_REDIRECT, &eset);
 	for(const auto& peff : eset) {
@@ -2833,7 +2847,8 @@ int32_t field::is_player_can_discard_deck_as_cost(uint8_t playerid, uint32_t cou
 		if(redirect & LOCATION_REMOVED) {
 			if(topcard->is_affected_by_effect(EFFECT_CANNOT_REMOVE))
 				continue;
-			if((cant_remove_s && (p == playerid)) || (cant_remove_o && (p != playerid)))
+			if((cant_remove_s && (p == playerid)) || (cant_remove_o && (p != playerid))
+				|| (table.multi && p != playerid && is_seat(p) && !is_player_can_action(p, EFFECT_CANNOT_REMOVE)))
 				continue;
 		}
 		if((p == playerid && peff->s_range & LOCATION_DECK) || (p != playerid && peff->o_range & LOCATION_DECK))
@@ -3414,4 +3429,153 @@ int32_t field::is_able_to_enter_bp() {
 	return (is_flag(DUEL_ATTACK_FIRST_TURN) || infos.turn_id != 1 || is_player_affected_by_effect(infos.turn_player, EFFECT_BP_FIRST_TURN))
 	        && infos.phase < PHASE_BATTLE_START
 	        && !is_player_affected_by_effect(infos.turn_player, EFFECT_CANNOT_BP);
+}
+
+uint8_t field::battle_seat(uint8_t p) const {
+	if(!table.multi)
+		return 1 - p;
+	const uint8_t attacking = core.attacker ? core.attacker->current.controler : infos.turn_player;
+	const uint8_t defending = core.attack_target ? core.attack_target->current.controler : core.attacked_player;
+	if(p != attacking && is_seat(attacking))
+		return attacking;
+	if(p != defending && is_seat(defending))
+		return defending;
+	return next_seat(p);
+}
+uint8_t field::opponent_of(uint8_t p, effect* peffect) const {
+	if(!table.multi)
+		return 1 - p;
+	if(peffect) {
+		if(peffect->bound_opponent != p && is_seat(peffect->bound_opponent))
+			return peffect->bound_opponent;
+		const auto handler_player = peffect->get_handler_player();
+		if(handler_player != p && is_seat(handler_player))
+			return handler_player;
+	}
+	return next_seat(p);
+}
+card_vector field::opponent_monsters(uint8_t p) const {
+	card_vector res;
+	for(uint8_t i = 1, seat = next_seat(p); i < seats().size(); ++i, seat = next_seat(seat))
+		res.insert(res.end(), player[seat].list_mzone.begin(), player[seat].list_mzone.end());
+	return res;
+}
+bool field::dm_any_moved() const {
+	return std::any_of(seats().begin(), seats().end(), [&](uint8_t p) { return player[p].dm_moved; });
+}
+void field::insert_opponent_monsters(uint8_t playerid, std::set<uint32_t>* ids) const {
+	for(auto& pcard : opponent_monsters(playerid)) {
+		if(pcard)
+			ids->insert(pcard->fieldid_r);
+	}
+}
+void field::shuffle_checked() {
+	for(auto p : seats()) {
+		if(core.shuffle_hand_check[p])
+			shuffle(p, LOCATION_HAND);
+	}
+	for(auto p : seats()) {
+		if(core.shuffle_deck_check[p])
+			shuffle(p, LOCATION_DECK);
+	}
+}
+void field::clear_shuffle_checks() {
+	for(auto p : seats()) {
+		core.shuffle_hand_check[p] = false;
+		core.shuffle_deck_check[p] = false;
+	}
+}
+bool field::all_passed() const {
+	return std::all_of(seats().begin(), seats().end(), [&](uint8_t p) { return infos.priorities[p] != 0; });
+}
+// The optional/forced triggers of the players other than the turn player go in turn order.
+void field::sort_by_seat(chain_list& chains) const {
+	if(!table.multi)
+		return;
+	chains.sort([this](const chain& c1, const chain& c2) {
+		return table.distance(infos.turn_player, c1.triggering_player) < table.distance(infos.turn_player, c2.triggering_player);
+	});
+}
+void field::check_multi_win() {
+	// Domain with 3-4 players, engine trial: the duel ends when a single player is left.
+	// Eliminating players and playing on is not implemented yet.
+	uint8_t lost = 0, survivor = PLAYER_NONE, reason = 1;
+	for(auto p : seats()) {
+		const bool no_lp = player[p].lp <= 0 && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_LP);
+		const bool no_deck = core.overdraw[p] && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_DECK);
+		if(no_lp || no_deck) {
+			++lost;
+			reason = no_lp ? 1 : 2;
+		} else
+			survivor = p;
+	}
+	uint8_t winner = 5;
+	if(lost == seats().size())
+		winner = PLAYER_NONE;
+	else if(lost == seats().size() - 1)
+		winner = survivor;
+	else if(core.win_player != 5) {
+		winner = core.win_player;
+		reason = static_cast<uint8_t>(core.win_reason);
+	}
+	if(winner == 5)
+		return;
+	auto message = pduel->new_message(MSG_WIN);
+	message->write<uint8_t>(winner);
+	message->write<uint8_t>(reason);
+	std::fill(std::begin(core.overdraw), std::end(core.overdraw), false);
+	core.win_player = 5;
+	core.win_reason = 0;
+}
+void field::adjust_control(bool to_owner) {
+	if(!table.multi) {
+		get_control(core.control_adjust_set[1 - infos.turn_player], nullptr, PLAYER_NONE, infos.turn_player, 0, 0, 0xff);
+		get_control(core.control_adjust_set[infos.turn_player], nullptr, PLAYER_NONE, 1 - infos.turn_player, 0, 0, 0xff);
+		return;
+	}
+	for(uint8_t i = 0, dest = infos.turn_player; i < seats().size(); ++i, dest = next_seat(dest)) {
+		card_set moving;
+		for(auto p : seats()) {
+			for(auto& pcard : core.control_adjust_set[p]) {
+				if((to_owner ? pcard->owner : std::get<uint8_t>(pcard->refresh_control_status())) == dest)
+					moving.insert(pcard);
+			}
+		}
+		if(!moving.empty())
+			get_control(std::move(moving), nullptr, PLAYER_NONE, dest, 0, 0, 0xff);
+	}
+}
+// 16 bits for each seat, in turn order
+uint64_t field::get_disabled_locations() const {
+	uint64_t res = 0;
+	uint8_t shift = 0;
+	for(auto p : seats()) {
+		res |= static_cast<uint64_t>(player[p].disabled_location & 0xffff) << shift;
+		shift += 16;
+	}
+	return res;
+}
+void field::write_disabled_locations(uint64_t locations) const {
+	auto message = pduel->new_message(MSG_FIELD_DISABLED);
+	message->write<uint32_t>(static_cast<uint32_t>(locations));
+	if(table.multi)
+		message->write<uint32_t>(static_cast<uint32_t>(locations >> 32));
+}
+// value: low half and high half are the zones of players 0 and 1, or, in a multiplayer duel, of the
+// effect's player and of their opponent
+void field::add_disabled_locations(effect* peffect, uint32_t value) {
+	const uint8_t low = table.multi ? peffect->get_handler_player() : 0;
+	const uint8_t high = opponent_of(low, peffect);
+	player[low].disabled_location |= value & 0xff7f;
+	player[high].disabled_location |= (value >> 16) & 0xff7f;
+}
+// both players in front of each other share the Extra Monster Zones
+void field::mirror_disabled_emz() {
+	for(auto p : seats()) {
+		const auto& other = player[facing_seat(p)];
+		player[p].disabled_location |= (((other.disabled_location >> 5) & 1) << 6) | (((other.disabled_location >> 6) & 1) << 5);
+	}
+}
+bool field::is_in_view(uint8_t viewer, uint8_t seat, uint32_t own, uint32_t opponent) const {
+	return viewer != seat && opponent != 0;
 }

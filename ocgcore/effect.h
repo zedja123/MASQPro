@@ -28,6 +28,10 @@ public:
 	uint8_t count_flag{};
 	uint8_t count_hopt_index{};
 	uint8_t effect_owner{ PLAYER_NONE };
+	// multiplayer: the opponent this effect is about (PLAYER_NONE: all of them), and the seat that
+	// "player 0" of an absolute range stands for
+	uint8_t bound_opponent{ PLAYER_NONE };
+	uint8_t absolute_seat{ 0 };
 	uint16_t type{};
 	uint16_t copy_id{};
 	uint16_t range{};

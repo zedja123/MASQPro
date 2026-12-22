@@ -318,6 +318,7 @@
 #define MSG_XYZSUMMONED          209
 #define MSG_LINKSUMMONED         210
 #define MSG_PENDULUMSUMMONED     211
+#define MSG_SELECT_OPPONENT      212
 
 /* Duel Hints */
 #define HINT_EVENT      1

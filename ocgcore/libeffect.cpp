@@ -90,7 +90,11 @@ LUA_FUNCTION(SetAbsoluteRange) {
 	auto playerid = lua_get<uint8_t>(L, 2);
 	auto s = lua_get<uint16_t>(L, 3);
 	auto o = lua_get<uint16_t>(L, 4);
-	if(playerid == 0) {
+	if(pduel->game_field->table.multi) {
+		self->absolute_seat = playerid;
+		self->s_range = s;
+		self->o_range = o;
+	} else if(playerid == 0) {
 		self->s_range = s;
 		self->o_range = o;
 	} else {
@@ -270,7 +274,7 @@ LUA_FUNCTION(SetOperation) {
 }
 LUA_FUNCTION(SetOwnerPlayer) {
 	auto p = lua_get<uint8_t>(L, 2);
-	if(p != 0 && p != 1)
+	if(!pduel->game_field->is_seat(p))
 		return 0;
 	self->effect_owner = p;
 	return 0;

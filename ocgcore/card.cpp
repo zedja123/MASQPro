@@ -57,7 +57,11 @@ bool card::card_operation_sort(card* c1, card* c2) {
 	if(cp1 != cp2) {
 		if(cp1 == PLAYER_NONE || cp2 == PLAYER_NONE)
 			return cp1 < cp2;
-		if(pduel->game_field->infos.turn_player == 0)
+		const auto& table = pduel->game_field->table;
+		const auto tp = pduel->game_field->infos.turn_player;
+		if(table.multi)
+			return table.distance(tp, static_cast<uint8_t>(cp1)) < table.distance(tp, static_cast<uint8_t>(cp2));
+		if(tp == 0)
 			return cp1 < cp2;
 		else
 			return cp1 > cp2;
@@ -105,10 +109,10 @@ uint8_t card::dmz_virtual_location() const {
 	return is_extra_deck_monster() ? LOCATION_EXTRA : LOCATION_HAND;
 }
 bool card::is_deck_master() const {
-	return owner < 2 && pduel->game_field->player[owner].deck_master == this;
+	return pduel->game_field->is_seat(owner) && pduel->game_field->player[owner].deck_master == this;
 }
 uint32_t card::dmz_cost() const {
-	if(owner > 1)
+	if(!pduel->game_field->is_seat(owner))
 		return 0;
 	return 500 * pduel->game_field->player[owner].dm_returns;
 }
@@ -1385,12 +1389,12 @@ uint32_t card::get_linked_zone(bool free) {
 			}
 		}
 		for(int i = 0; i < 8; ++i) {
-			if(!pduel->game_field->is_location_useable(1 - current.controler, LOCATION_MZONE, i)) {
+			if(!pduel->game_field->is_location_useable(pduel->game_field->facing_seat(current.controler), LOCATION_MZONE, i)) {
 				zones &= ~(1u << (i + 16));
 			}
 		}
 		for(int i = 0; i < 8; ++i) {
-			if(!pduel->game_field->is_location_useable(1 - current.controler, LOCATION_SZONE, i)) {
+			if(!pduel->game_field->is_location_useable(pduel->game_field->facing_seat(current.controler), LOCATION_SZONE, i)) {
 				zones &= ~(1u << (i + 24));
 			}
 		}
@@ -1404,7 +1408,7 @@ void card::get_linked_cards(card_set* cset, uint32_t zones) {
 	int32_t p = current.controler;
 	uint32_t linked_zone = (zones) ? zones : get_linked_zone();
 	pduel->game_field->get_cards_in_zone(cset, linked_zone, p, LOCATION_ONFIELD);
-	pduel->game_field->get_cards_in_zone(cset, linked_zone >> 16, 1 - p, LOCATION_ONFIELD);
+	pduel->game_field->get_cards_in_zone(cset, linked_zone >> 16, pduel->game_field->facing_seat(static_cast<uint8_t>(p)), LOCATION_ONFIELD);
 	for(auto it = cset->begin(); it != cset->end();) {
 		if((*it)->current.location == LOCATION_SZONE && !((*it)->get_type() & TYPE_LINK)) {
 			it = cset->erase(it);
@@ -1437,7 +1441,7 @@ void card::get_mutual_linked_cards(card_set* cset) {
 	int32_t p = current.controler;
 	uint32_t mutual_linked_zone = get_mutual_linked_zone();
 	pduel->game_field->get_cards_in_zone(cset, mutual_linked_zone, p, LOCATION_ONFIELD);
-	pduel->game_field->get_cards_in_zone(cset, mutual_linked_zone >> 16, 1 - p, LOCATION_ONFIELD);
+	pduel->game_field->get_cards_in_zone(cset, mutual_linked_zone >> 16, pduel->game_field->facing_seat(static_cast<uint8_t>(p)), LOCATION_ONFIELD);
 }
 int32_t card::is_link_state() {
 	if(!(current.location & LOCATION_ONFIELD))
@@ -1474,8 +1478,8 @@ int32_t card::is_extra_link_state() {
 	uint32_t linked_zone = get_mutual_linked_zone();
 	const auto& list_mzone0 = pduel->game_field->player[current.controler].list_mzone;
 	const auto& list_szone0 = pduel->game_field->player[current.controler].list_szone;
-	const auto& list_mzone1 = pduel->game_field->player[1 - current.controler].list_mzone;
-	const auto& list_szone1 = pduel->game_field->player[1 - current.controler].list_szone;
+	const auto& list_mzone1 = pduel->game_field->player[pduel->game_field->facing_seat(current.controler)].list_mzone;
+	const auto& list_szone1 = pduel->game_field->player[pduel->game_field->facing_seat(current.controler)].list_szone;
 	while(true) {
 		if(((linked_zone >> 5) | (linked_zone >> (16 + 6))) & ((linked_zone >> 6) | (linked_zone >> (16 + 5))) & 1)
 			return TRUE;
@@ -1548,7 +1552,7 @@ void card::get_column_cards(card_set* cset, int32_t left, int32_t right) {
 	int32_t p = current.controler;
 	uint32_t column_zone = get_column_zone(LOCATION_ONFIELD, left, right);
 	pduel->game_field->get_cards_in_zone(cset, column_zone, p, LOCATION_ONFIELD);
-	pduel->game_field->get_cards_in_zone(cset, column_zone >> 16, 1 - p, LOCATION_ONFIELD);
+	pduel->game_field->get_cards_in_zone(cset, column_zone >> 16, pduel->game_field->facing_seat(static_cast<uint8_t>(p)), LOCATION_ONFIELD);
 }
 int32_t card::is_all_column() {
 	if(!(current.location & LOCATION_ONFIELD))
@@ -1654,8 +1658,8 @@ void card::apply_field_effect() {
 	}
 	if(unique_code && (current.location & unique_location))
 		pduel->game_field->add_unique_card(this);
-	spsummon_counter[0] = spsummon_counter[1] = 0;
-	spsummon_counter_rst[0] = spsummon_counter_rst[1] = 0;
+	std::fill(std::begin(spsummon_counter), std::end(spsummon_counter), 0);
+	std::fill(std::begin(spsummon_counter_rst), std::end(spsummon_counter_rst), 0);
 }
 void card::cancel_field_effect() {
 	if (current.controler == PLAYER_NONE)
@@ -1909,7 +1913,7 @@ void card::remove_effect(effect* peffect, effect_container::iterator it) {
 	}
 	if(peffect->code == EFFECT_UNIQUE_CHECK) {
 		pduel->game_field->remove_unique_card(this);
-		unique_pos[0] = unique_pos[1] = 0;
+		std::fill(std::begin(unique_pos), std::end(unique_pos), 0);
 		unique_code = 0;
 	}
 	pduel->game_field->core.reseted_effects.insert(peffect);
@@ -2625,7 +2629,7 @@ int32_t card::check_summon_procedure(effect* peffect, uint8_t playerid, uint8_t 
 	uint8_t toplayer = playerid;
 	if(peffect->is_flag(EFFECT_FLAG_SPSUM_PARAM)) {
 		if(peffect->o_range)
-			toplayer = 1 - playerid;
+			toplayer = pduel->game_field->opponent_of(playerid, peffect);
 	}
 	if(!pduel->game_field->is_player_can_summon(peffect->get_value(this), playerid, this, toplayer))
 		return FALSE;
@@ -2722,7 +2726,7 @@ int32_t card::check_set_procedure(effect* peffect, uint8_t playerid, uint8_t ign
 	uint8_t toplayer = playerid;
 	if(peffect->is_flag(EFFECT_FLAG_SPSUM_PARAM)) {
 		if(peffect->o_range)
-			toplayer = 1 - playerid;
+			toplayer = pduel->game_field->opponent_of(playerid, peffect);
 	}
 	if(!pduel->game_field->is_player_can_mset(peffect->get_value(this), playerid, this, toplayer))
 		return FALSE;
@@ -2768,7 +2772,7 @@ void card::filter_spsummon_procedure(uint8_t playerid, effect_set* peset, uint32
 			if(peffect->o_range == 0)
 				toplayer = playerid;
 			else
-				toplayer = 1 - playerid;
+				toplayer = pduel->game_field->opponent_of(playerid, peffect);
 		} else {
 			topos = POS_FACEUP;
 			toplayer = playerid;
@@ -3063,10 +3067,10 @@ int32_t card::check_unique_code(card* pcard) {
 }
 void card::get_unique_target(card_set* cset, uint8_t controler, card* icard) {
 	cset->clear();
-	for(uint8_t p = 0; p < 2; ++p) {
-		if(!unique_pos[p])
+	for(auto seat : pduel->game_field->seats()) {
+		if(!unique_pos[seat != controler])
 			continue;
-		const auto& player = pduel->game_field->player[controler ^ p];
+		const auto& player = pduel->game_field->player[seat];
 		if(unique_location & LOCATION_MZONE) {
 			for(auto& pcard : player.list_mzone) {
 				if(pcard && (pcard != icard) && pcard->is_position(POS_FACEUP) && !pcard->get_status(STATUS_SPSUMMON_STEP)
@@ -3369,7 +3373,7 @@ int32_t card::is_can_be_special_summoned(effect* reason_effect, uint32_t sumtype
 			return FALSE;
 	}
 	sumtype |= SUMMON_TYPE_SPECIAL;
-	if((sumplayer == 0 || sumplayer == 1) && !pduel->game_field->is_player_can_spsummon(reason_effect, sumtype, sumpos, sumplayer, toplayer, this))
+	if(pduel->game_field->is_seat(sumplayer) && !pduel->game_field->is_player_can_spsummon(reason_effect, sumtype, sumpos, sumplayer, toplayer, this))
 		return FALSE;
 	if(is_affected_by_effect(EFFECT_CANNOT_SPECIAL_SUMMON))
 		return FALSE;
@@ -3841,10 +3845,17 @@ int32_t card::is_control_can_be_changed(int32_t ignore_mzone, uint32_t zone) {
 		return FALSE;
 	if(current.location != LOCATION_MZONE)
 		return FALSE;
-	if(!ignore_mzone && pduel->game_field->get_useable_count(this, 1 - current.controler, LOCATION_MZONE, current.controler, LOCATION_REASON_CONTROL, zone) <= 0)
+	auto has_space = [&](uint8_t location, uint32_t zones) {
+		const auto& field = *pduel->game_field;
+		return std::any_of(field.seats().begin(), field.seats().end(), [&](uint8_t p) {
+			return p != current.controler
+				&& pduel->game_field->get_useable_count(this, p, location, current.controler, LOCATION_REASON_CONTROL, zones) > 0;
+		});
+	};
+	if(!ignore_mzone && !has_space(LOCATION_MZONE, zone))
 		return FALSE;
 	if(!pduel->game_field->is_flag(DUEL_TRAP_MONSTERS_NOT_USE_ZONE) && ((get_type() & TYPE_TRAPMONSTER)
-											 && pduel->game_field->get_useable_count(this, 1 - current.controler, LOCATION_SZONE, current.controler, LOCATION_REASON_CONTROL) <= 0))
+											 && !has_space(LOCATION_SZONE, 0xff)))
 		return FALSE;
 	if(is_affected_by_effect(EFFECT_CANNOT_CHANGE_CONTROL))
 		return FALSE;

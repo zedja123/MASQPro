@@ -40,7 +40,7 @@ struct Turn : public Process<false> {
 };
 struct RefreshLoc : public Process<false> {
 	uint8_t dis_count;
-	uint32_t previously_disabled_locations;
+	uint64_t previously_disabled_locations;
 	effect* current_disable_field_effect;
 	RefreshLoc(uint16_t step_) :
 		Process(step_), dis_count(0), previously_disabled_locations(0),
@@ -115,14 +115,22 @@ struct SelectPlace : public Process<true> {
 	uint8_t count;
 	uint32_t flag;
 	bool disable_field;
-	SelectPlace(uint16_t step_, uint8_t playerid_, uint32_t flag_, uint8_t count_) :
-		Process(step_), playerid(playerid_), count(count_), flag(flag_), disable_field(false) {}
+	uint8_t opponent;
+	SelectPlace(uint16_t step_, uint8_t playerid_, uint32_t flag_, uint8_t count_, uint8_t opponent_ = PLAYER_NONE) :
+		Process(step_), playerid(playerid_), count(count_), flag(flag_), disable_field(false), opponent(opponent_) {}
 };
 struct SelectDisField : SelectPlace {
-	SelectDisField(uint16_t step_, uint8_t playerid_, uint32_t flag_, uint8_t count_) :
-		SelectPlace(step_, playerid_, flag_, count_) {
+	SelectDisField(uint16_t step_, uint8_t playerid_, uint32_t flag_, uint8_t count_, uint8_t opponent_ = PLAYER_NONE) :
+		SelectPlace(step_, playerid_, flag_, count_, opponent_) {
 		disable_field = true;
 	}
+};
+// multiplayer: playerid picks one of the seats in the bit mask; returns the seat
+struct SelectOpponent : public Process<true> {
+	uint8_t playerid;
+	uint32_t seats;
+	SelectOpponent(uint16_t step_, uint8_t playerid_, uint32_t seats_) :
+		Process(step_), playerid(playerid_), seats(seats_) {}
 };
 struct SelectPosition : public Process<true> {
 	uint8_t playerid;
@@ -210,10 +218,11 @@ struct PointEvent : public Process<false> {
 };
 struct QuickEffect : public Process<false> {
 	bool skip_freechain;
-	bool is_opponent;
+	// distance, in turn order, from the turn player to the player being checked
+	uint8_t seat_offset;
 	uint8_t priority_player;
 	QuickEffect(uint16_t step_, bool skip_freechain_, uint8_t priority_player_) :
-		Process(step_), skip_freechain(skip_freechain_), is_opponent(false), priority_player(priority_player_) {}
+		Process(step_), skip_freechain(skip_freechain_), seat_offset(0), priority_player(priority_player_) {}
 };
 struct IdleCommand : public Process<false> {
 	uint8_t phase_to_change_to;
@@ -223,15 +232,18 @@ struct IdleCommand : public Process<false> {
 };
 struct PhaseEvent : public Process<false> {
 	uint16_t phase;
-	bool is_opponent;
-	bool priority_passed;
+	// distance, in turn order, from the turn player to the player being checked
+	uint8_t seat_offset;
+	// how many players passed one after the other
+	uint8_t passes;
 	PhaseEvent(uint16_t step_, uint16_t phase_) :
-		Process(step_), phase(phase_), is_opponent(false), priority_passed(false) {}
+		Process(step_), phase(phase_), seat_offset(0), passes(0) {}
 };
 struct BattleCommand : public Process<false> {
 	uint16_t phase_to_change_to;
 	bool forced_attack;
 	bool forced_attack_done;
+	bool direct_seat_asked{ false };
 	bool is_replaying_attack;
 	bool attack_announce_failed;
 	bool repeat_battle_phase;
@@ -329,7 +341,7 @@ struct Release : public Process<false> {
 struct SendTo : public Process<false> {
 	struct exargs {
 		card_set leave_field, leave_grave, detach;
-		bool check_decktop_visibility[2];
+		bool check_decktop_visibility[SEAT_SLOTS];
 		card_vector cv;
 		card_vector::iterator cvit;
 		effect* predirect;
@@ -519,6 +531,7 @@ struct Damage : public Process<false> {
 	uint8_t playerid;
 	bool is_step;
 	bool is_reflected;
+	uint8_t reflected_to{ PLAYER_NONE };
 	uint32_t amount;
 	uint32_t reason;
 	card* reason_card;
@@ -600,10 +613,11 @@ struct SelfToGrave : public Process<false> {
 		Process(step_) {}
 };
 struct TrapMonsterAdjust : public Process<false> {
-	bool oppo_selection;
+	// distance, in turn order, from the turn player
+	uint8_t seat_offset;
 	card_set to_grave_set;
 	TrapMonsterAdjust(uint16_t step_) :
-		Process(step_), oppo_selection(false) {}
+		Process(step_), seat_offset(0) {}
 };
 struct PayLPCost : public Process<false> {
 	uint8_t playerid;
@@ -753,7 +767,7 @@ struct DomainReturn : public Process<false> {
 using processors = std::variant<Adjust, Turn, RefreshLoc, Startup,
 	SelectBattleCmd, SelectIdleCmd, SelectEffectYesNo, SelectYesNo,
 	SelectOption, SelectCard, SelectCardCodes, SelectUnselectCard,
-	SelectChain, SelectPlace, SelectPosition, SelectTributeP,
+	SelectChain, SelectPlace, SelectOpponent, SelectPosition, SelectTributeP,
 	SortChain, SelectCounter, SelectSum, SortCard, SelectRelease,
 	SelectTribute, QuickEffect, IdleCommand, PhaseEvent, PointEvent,
 	BattleCommand, DamageStep, ForcedBattle, AddChain, SolveChain, SolveContinuous,

@@ -73,7 +73,7 @@ public:
 	std::unordered_map<uint32_t, card_data> data_cache;
 	
 	duel() = delete;
-	explicit duel(const OCG_DuelOptions& options, bool& valid_lua_lib);
+	explicit duel(const OCG_DuelOptions& options, bool& valid_lua_lib, const OCG_MultiplayerOptions* extra = nullptr);
 	~duel();
 	void clear();
 	

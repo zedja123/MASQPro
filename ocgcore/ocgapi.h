@@ -29,6 +29,8 @@ OCGAPI void OCG_GetVersion(int* major, int* minor);
 
 /*** DUEL CREATION AND DESTRUCTION ***/
 OCGAPI int OCG_CreateDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr);
+/* extra can be NULL: a normal duel. Players 3 and 4 have the ids 6 and 7. */
+OCGAPI int OCG_CreateMultiplayerDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr, const OCG_MultiplayerOptions* extra);
 OCGAPI void OCG_DestroyDuel(OCG_Duel ocg_duel);
 OCGAPI void OCG_DuelNewCard(OCG_Duel ocg_duel, const OCG_NewCardInfo* info_ptr);
 OCGAPI void OCG_StartDuel(OCG_Duel ocg_duel);

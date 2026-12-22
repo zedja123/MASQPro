@@ -462,7 +462,7 @@ int32_t effect::is_target(card* pcard) {
 			const auto vloc = pcard->dmz_virtual_location();
 			uint16_t trange;
 			if(is_flag(EFFECT_FLAG_ABSOLUTE_TARGET))
-				trange = (pcard->current.controler == 0) ? s_range : o_range;
+				trange = (pcard->current.controler == absolute_seat) ? s_range : o_range;
 			else
 				trange = (pcard->current.controler == get_handler_player()) ? s_range : o_range;
 			if(!(trange & vloc))
@@ -476,7 +476,7 @@ int32_t effect::is_target(card* pcard) {
 		if(is_flag(EFFECT_FLAG_SPSUM_PARAM))
 			return FALSE;
 		if(is_flag(EFFECT_FLAG_ABSOLUTE_TARGET)) {
-			if(pcard->current.controler == 0) {
+			if(pcard->current.controler == absolute_seat) {
 				if(!pcard->current.is_location(s_range))
 					return FALSE;
 			} else {
@@ -510,9 +510,9 @@ int32_t effect::is_target_player(uint8_t playerid) {
 		return FALSE;
 	uint8_t self = get_handler_player();
 	if(is_flag(EFFECT_FLAG_ABSOLUTE_TARGET)) {
-		if(s_range && playerid == 0)
+		if(s_range && playerid == absolute_seat)
 			return TRUE;
-		if(o_range && playerid == 1)
+		if(o_range && playerid != absolute_seat)
 			return TRUE;
 	} else {
 		if(s_range && self == playerid)

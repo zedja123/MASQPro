@@ -231,7 +231,7 @@ LUA_FUNCTION(GetLinkedGroupCount) {
 LUA_FUNCTION(GetLinkedZone) {
 	uint32_t zone = self->get_linked_zone();
 	auto cp = lua_get<uint8_t>(L, 2, self->current.controler);
-	if(cp == 1 - self->current.controler)
+	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
 	else
 		lua_pushinteger(L, zone);
@@ -240,7 +240,7 @@ LUA_FUNCTION(GetLinkedZone) {
 LUA_FUNCTION(GetFreeLinkedZone) {
 	uint32_t zone = self->get_linked_zone(true);
 	auto cp = lua_get<uint8_t>(L, 2, self->current.controler);
-	if(cp == 1 - self->current.controler)
+	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
 	else
 		lua_pushinteger(L, zone);
@@ -262,7 +262,7 @@ LUA_FUNCTION(GetMutualLinkedGroupCount) {
 LUA_FUNCTION(GetMutualLinkedZone) {
 	uint32_t zone = self->get_mutual_linked_zone();
 	auto cp = lua_get<uint8_t>(L, 2, self->current.controler);
-	if(cp == 1 - self->current.controler)
+	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
 	else
 		lua_pushinteger(L, zone);
@@ -300,7 +300,7 @@ LUA_FUNCTION(GetColumnZone) {
 	auto right = lua_get<uint8_t, 0>(L, 4);
 	auto cp = lua_get<uint8_t>(L, 5, self->current.controler);
 	uint32_t zone = self->get_column_zone(loc, left, right);
-	if(cp == 1 - self->current.controler)
+	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
 	else
 		lua_pushinteger(L, zone);
@@ -462,7 +462,7 @@ LUA_FUNCTION(SetReasonCard) {
 LUA_FUNCTION(SetReasonPlayer) {
 	check_param_count(L, 2);
 	auto rp = lua_get<uint8_t>(L, 2);
-	if (rp <= (unsigned)PLAYER_ALL)
+	if (rp <= (unsigned)PLAYER_ALL || pduel->game_field->is_seat(rp))
 		self->current.reason_player = rp;
 	return 0;
 }
@@ -957,7 +957,7 @@ LUA_FUNCTION(GetOverlayTarget) {
 LUA_FUNCTION(CheckRemoveOverlayCard) {
 	check_param_count(L, 4);
 	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto count = lua_get<uint16_t>(L, 3);
 	auto reason = lua_get<uint32_t>(L, 4);
@@ -969,7 +969,7 @@ LUA_FUNCTION(RemoveOverlayCard) {
 	check_action_permission(L);
 	check_param_count(L, 5);
 	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto min = lua_get<uint16_t>(L, 3);
 	auto max = lua_get<uint16_t>(L, 4);
@@ -1891,7 +1891,7 @@ LUA_FUNCTION(IsCanAddCounter) {
 LUA_FUNCTION(IsCanRemoveCounter) {
 	check_param_count(L, 5);
 	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto countertype = lua_get<uint16_t>(L, 3);
 	auto count = lua_get<uint16_t>(L, 4);

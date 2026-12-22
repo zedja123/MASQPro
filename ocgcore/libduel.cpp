@@ -23,6 +23,12 @@ namespace LUA_NAMESPACE {
 
 using namespace scriptlib;
 
+template<typename T>
+bool any_seat(duel* pduel, T check) {
+	const auto& seats = pduel->game_field->seats();
+	return std::any_of(seats.begin(), seats.end(), check);
+}
+
 LUA_STATIC_FUNCTION(EnableGlobalFlag) {
 	check_param_count(L, 1);
 	// noop
@@ -32,7 +38,7 @@ LUA_STATIC_FUNCTION(EnableGlobalFlag) {
 LUA_STATIC_FUNCTION(GetLP) {
 	check_param_count(L, 1);
 	auto p = lua_get<int8_t>(L, 1);
-	if(p != 0 && p != 1)
+	if(!pduel->game_field->is_seat(p))
 		return 0;
 	lua_pushinteger(L, pduel->game_field->player[p].lp);
 	return 1;
@@ -42,7 +48,7 @@ LUA_STATIC_FUNCTION(SetLP) {
 	auto p = lua_get<int8_t>(L, 1);
 	auto lp = lua_get<int32_t>(L, 2);
 	if(lp < 0) lp = 0;
-	if(p != 0 && p != 1)
+	if(!pduel->game_field->is_seat(p))
 		return 0;
 	pduel->game_field->player[p].lp = lp;
 	auto message = pduel->new_message(MSG_LPUPDATE);
@@ -63,7 +69,7 @@ LUA_STATIC_FUNCTION(IsTurnPlayer) {
 LUA_STATIC_FUNCTION(GetTurnCount) {
 	if(lua_gettop(L) > 0) {
 		auto playerid = lua_get<uint8_t>(L, 1);
-		if(playerid != 0 && playerid != 1)
+		if(!pduel->game_field->is_seat(playerid))
 			return 0;
 		lua_pushinteger(L, pduel->game_field->infos.turn_id_by_player[playerid]);
 	} else
@@ -73,7 +79,7 @@ LUA_STATIC_FUNCTION(GetTurnCount) {
 LUA_STATIC_FUNCTION(GetDrawCount) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	lua_pushinteger(L, pduel->game_field->get_draw_count(playerid));
 	return 1;
@@ -82,7 +88,7 @@ LUA_STATIC_FUNCTION(RegisterEffect) {
 	check_param_count(L, 2);
 	auto peffect = lua_get<effect*, true>(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	pduel->game_field->add_effect(peffect, playerid);
 	return 0;
@@ -90,7 +96,7 @@ LUA_STATIC_FUNCTION(RegisterEffect) {
 LUA_STATIC_FUNCTION(RegisterFlagEffect) {
 	check_param_count(L, 5);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto code = (lua_get<uint32_t>(L, 2) & 0xfffffff) | 0x10000000;
 	auto reset = lua_get<uint32_t>(L, 3);
@@ -120,7 +126,7 @@ LUA_STATIC_FUNCTION(RegisterFlagEffect) {
 LUA_STATIC_FUNCTION(GetFlagEffect) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto code = (lua_get<uint32_t>(L, 2) & 0xfffffff) | 0x10000000;
 	effect_set eset;
@@ -131,7 +137,7 @@ LUA_STATIC_FUNCTION(GetFlagEffect) {
 LUA_STATIC_FUNCTION(ResetFlagEffect) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto code = (lua_get<uint32_t>(L, 2) & 0xfffffff) | 0x10000000;
 	auto pr = pduel->game_field->effects.aura_effect.equal_range(code);
@@ -146,7 +152,7 @@ LUA_STATIC_FUNCTION(ResetFlagEffect) {
 LUA_STATIC_FUNCTION(SetFlagEffectLabel) {
 	check_param_count(L, 3);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto code = (lua_get<uint32_t>(L, 2) & 0xfffffff) | 0x10000000;
 	auto lab = lua_get<int32_t>(L, 3);
@@ -164,7 +170,7 @@ LUA_STATIC_FUNCTION(SetFlagEffectLabel) {
 LUA_STATIC_FUNCTION(GetFlagEffectLabel) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto code = (lua_get<uint32_t>(L, 2) & 0xfffffff) | 0x10000000;
 	effect_set eset;
@@ -230,7 +236,7 @@ LUA_STATIC_FUNCTION(Summon) {
 	if(pduel->game_field->core.effect_damage_step)
 		return 0;
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto pcard = lua_get<card*, true>(L, 2);
 	bool ignore_count = lua_get<bool>(L, 3);
@@ -252,7 +258,7 @@ LUA_STATIC_FUNCTION(SpecialSummonRule) {
 	if(pduel->game_field->core.effect_damage_step)
 		return 0;
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto pcard = lua_get<card*, true>(L, 2);
 	auto sumtype = lua_get<uint32_t, 0>(L, 3);
@@ -272,7 +278,7 @@ inline int32_t spsummon_rule(lua_State* L, uint32_t summon_type, uint32_t offset
 	if(pduel->game_field->core.effect_damage_step)
 		return 0;
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto pcard = lua_get<card*, true>(L, 2);
 	owned_lua<group> must = nullptr;
@@ -347,7 +353,7 @@ LUA_STATIC_FUNCTION(MSet) {
 	if(pduel->game_field->core.effect_damage_step)
 		return 0;
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto pcard = lua_get<card*, true>(L, 2);
 	auto ignore_count = lua_get<bool>(L, 3);
@@ -367,10 +373,10 @@ LUA_STATIC_FUNCTION(SSet) {
 	check_action_permission(L);
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto toplayer = lua_get<uint8_t>(L, 3, playerid);
-	if(toplayer != 0 && toplayer != 1)
+	if(!pduel->game_field->is_seat(toplayer))
 		toplayer = playerid;
 	bool confirm = lua_get<bool, true>(L, 4);
 	auto [pcard, pgroup] = lua_get_card_or_group(L, 2);
@@ -569,7 +575,7 @@ LUA_STATIC_FUNCTION(GetOperatedGroup) {
 LUA_STATIC_FUNCTION(IsCanAddCounter) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -588,7 +594,7 @@ LUA_STATIC_FUNCTION(RemoveCounter) {
 	check_action_permission(L);
 	check_param_count(L, 6);
 	auto rplayer = lua_get<uint8_t>(L, 1);
-	if(rplayer != 0 && rplayer != 1)
+	if(!pduel->game_field->is_seat(rplayer))
 		return 0;
 	auto self = lua_get<uint8_t>(L, 2);
 	auto oppo = lua_get<uint8_t>(L, 3);
@@ -604,7 +610,7 @@ LUA_STATIC_FUNCTION(RemoveCounter) {
 LUA_STATIC_FUNCTION(IsCanRemoveCounter) {
 	check_param_count(L, 6);
 	auto rplayer = lua_get<uint8_t>(L, 1);
-	if(rplayer != 0 && rplayer != 1)
+	if(!pduel->game_field->is_seat(rplayer))
 		return 0;
 	auto self = lua_get<uint8_t>(L, 2);
 	auto oppo = lua_get<uint8_t>(L, 3);
@@ -617,7 +623,7 @@ LUA_STATIC_FUNCTION(IsCanRemoveCounter) {
 LUA_STATIC_FUNCTION(GetCounter) {
 	check_param_count(L, 4);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto self = lua_get<uint8_t>(L, 2);
 	auto oppo = lua_get<uint8_t>(L, 3);
@@ -663,7 +669,7 @@ LUA_STATIC_FUNCTION(MoveToField) {
 	auto pcard = lua_get<card*, true>(L, 1);
 	auto move_player = lua_get<uint8_t>(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 3);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto destination = lua_get<uint16_t>(L, 4);
 	auto positions = lua_get<uint8_t>(L, 5);
@@ -800,7 +806,7 @@ LUA_STATIC_FUNCTION(SetChainLimitTillChainEnd) {
 LUA_STATIC_FUNCTION(GetChainMaterial) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	effect_set eset;
 	pduel->game_field->filter_player_effect(playerid, EFFECT_CHAIN_MATERIAL, &eset);
@@ -812,7 +818,7 @@ LUA_STATIC_FUNCTION(GetChainMaterial) {
 LUA_STATIC_FUNCTION(ConfirmDecktop) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto count = lua_get<uint32_t>(L, 2);
 	const auto& player = pduel->game_field->player[playerid];
@@ -852,7 +858,7 @@ LUA_STATIC_FUNCTION(ConfirmDecktop) {
 LUA_STATIC_FUNCTION(ConfirmExtratop) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto count = lua_get<uint32_t>(L, 2);
 	const auto& player = pduel->game_field->player[playerid];
@@ -883,7 +889,7 @@ LUA_STATIC_FUNCTION(ConfirmExtratop) {
 LUA_STATIC_FUNCTION(ConfirmCards) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto [pcard, pgroup] = lua_get_card_or_group(L, 2);
 	if(pgroup && pgroup->container.empty())
@@ -897,7 +903,7 @@ LUA_STATIC_FUNCTION(ConfirmCards) {
 	auto& field = *pduel->game_field;
 	auto reason = (field.core.chain_solving) ? REASON_EFFECT : REASON_COST;
 	auto trigeff = field.core.reason_effect;
-	uint8_t revealingplayer = 1 - playerid;
+	uint8_t revealingplayer = field.opponent_of(playerid);
 	bool was_during_to_hand = field.check_event(EVENT_TO_HAND);
 	card_set handgroup;
 	auto raise_confirm_event = [&](card* pcard) {
@@ -939,9 +945,9 @@ LUA_STATIC_FUNCTION(SortDecktop) {
 	auto sort_player = lua_get<uint8_t>(L, 1);
 	auto target_player = lua_get<uint8_t>(L, 2);
 	auto count = lua_get<uint16_t>(L, 3);
-	if(sort_player != 0 && sort_player != 1)
+	if(!pduel->game_field->is_seat(sort_player))
 		return 0;
-	if(target_player != 0 && target_player != 1)
+	if(!pduel->game_field->is_seat(target_player))
 		return 0;
 	if(count < 1 || count > 64)
 		return 0;
@@ -954,9 +960,9 @@ LUA_STATIC_FUNCTION(SortDeckbottom) {
 	auto sort_player = lua_get<uint8_t>(L, 1);
 	auto target_player = lua_get<uint8_t>(L, 2);
 	auto count = lua_get<uint16_t>(L, 3);
-	if(sort_player != 0 && sort_player != 1)
+	if(!pduel->game_field->is_seat(sort_player))
 		return 0;
-	if(target_player != 0 && target_player != 1)
+	if(!pduel->game_field->is_seat(target_player))
 		return 0;
 	if(count < 1 || count > 64)
 		return 0;
@@ -1021,7 +1027,7 @@ LUA_STATIC_FUNCTION(RaiseSingleEvent) {
 LUA_STATIC_FUNCTION(CheckTiming) {
 	check_param_count(L, 1);
 	auto tm = lua_get<uint32_t>(L, 1);
-	lua_pushboolean(L, (pduel->game_field->core.hint_timing[0]&tm) || (pduel->game_field->core.hint_timing[1]&tm));
+	lua_pushboolean(L, any_seat(pduel, [&](uint8_t p) { return (pduel->game_field->core.hint_timing[p] & tm) != 0; }));
 	return 1;
 }
 LUA_STATIC_FUNCTION(GetEnvironment) {
@@ -1035,7 +1041,7 @@ LUA_STATIC_FUNCTION(GetEnvironment) {
 		}
 		return false;
 	};
-	if(!IsEnabled(pduel->game_field->player[0].list_szone[5]) && !IsEnabled(pduel->game_field->player[1].list_szone[5])) {
+	if(!any_seat(pduel, [&](uint8_t seat) { return IsEnabled(pduel->game_field->player[seat].list_szone[5]); })) {
 		effect_set eset;
 		pduel->game_field->filter_field_effect(EFFECT_CHANGE_ENVIRONMENT, &eset);
 		if(eset.size()) {
@@ -1053,7 +1059,7 @@ LUA_STATIC_FUNCTION(IsEnvironment) {
 	auto code = lua_get<uint32_t>(L, 1);
 	auto playerid = lua_get<uint8_t, PLAYER_ALL>(L, 2);
 	auto loc = lua_get<uint16_t, LOCATION_FZONE + LOCATION_ONFIELD>(L, 3);
-	if(playerid != 0 && playerid != 1 && playerid != PLAYER_ALL)
+	if(!pduel->game_field->is_seat(playerid) && playerid != PLAYER_ALL)
 		return 0;
 	auto RetTrue = [L] {
 		lua_pushboolean(L, TRUE);
@@ -1089,16 +1095,16 @@ LUA_STATIC_FUNCTION(IsEnvironment) {
 	auto ShouldApplyChangeEnv = [&]() {
 		if((loc & (LOCATION_FZONE | LOCATION_SZONE)) == 0)
 			return false;
-		return !(IsEnabled(pduel->game_field->player[0].list_szone[5]) || IsEnabled(pduel->game_field->player[1].list_szone[5]));
+		return !any_seat(pduel, [&](uint8_t seat) { return IsEnabled(pduel->game_field->player[seat].list_szone[5]); });
 	};
 
-	if(loc & LOCATION_FZONE && (CheckFzone(0) || CheckFzone(1)))
+	if(loc & LOCATION_FZONE && any_seat(pduel, CheckFzone))
 		return RetTrue();
 
-	if(loc & LOCATION_SZONE && (CheckSzone(0) || CheckSzone(1)))
+	if(loc & LOCATION_SZONE && any_seat(pduel, CheckSzone))
 		return RetTrue();
 
-	if(loc & LOCATION_MZONE && (CheckMzone(0) || CheckMzone(1)))
+	if(loc & LOCATION_MZONE && any_seat(pduel, CheckMzone))
 		return RetTrue();
 
 	if(ShouldApplyChangeEnv()) {
@@ -1117,8 +1123,15 @@ LUA_STATIC_FUNCTION(Win) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
 	auto reason = lua_get<uint32_t>(L, 2);
-	if (playerid != 0 && playerid != 1 && playerid != 2)
+	if(!pduel->game_field->is_seat(playerid) && playerid != PLAYER_NONE)
 		return 0;
+	if(pduel->game_field->table.multi) {
+		if(pduel->game_field->core.win_player == 5) {
+			pduel->game_field->core.win_player = playerid;
+			pduel->game_field->core.win_reason = reason;
+		}
+		return 0;
+	}
 	if (playerid == 0) {
 		if (pduel->game_field->is_player_affected_by_effect(1, EFFECT_CANNOT_LOSE_EFFECT))
 			return 0;
@@ -1148,7 +1161,7 @@ LUA_STATIC_FUNCTION(Draw) {
 	check_action_permission(L);
 	check_param_count(L, 3);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto count = lua_get<uint32_t>(L, 2);
 	auto reason = lua_get<uint32_t>(L, 3);
@@ -1162,7 +1175,7 @@ LUA_STATIC_FUNCTION(Damage) {
 	check_action_permission(L);
 	check_param_count(L, 3);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto amount = lua_get<int64_t>(L, 2);
 	uint32_t actual_amount = 0;
@@ -1183,7 +1196,7 @@ LUA_STATIC_FUNCTION(Recover) {
 	check_action_permission(L);
 	check_param_count(L, 3);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto amount = lua_get<int64_t>(L, 2);
 	uint32_t actual_amount = 0;
@@ -1210,7 +1223,7 @@ LUA_STATIC_FUNCTION(Equip) {
 	auto equip_card = lua_get<card*, true>(L, 2);
 	auto target = lua_get<card*, true>(L, 3);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	bool up = lua_get<bool, true>(L, 4);
 	bool step = lua_get<bool, false>(L, 5);
@@ -1238,8 +1251,8 @@ LUA_STATIC_FUNCTION(EquipComplete) {
 	}
 	field->raise_event(core.equiping_cards, EVENT_EQUIP,
 	                               core.reason_effect, 0, core.reason_player, PLAYER_NONE, 0);
-	core.hint_timing[0] |= TIMING_EQUIP;
-	core.hint_timing[1] |= TIMING_EQUIP;
+	for(auto p : pduel->game_field->seats())
+		core.hint_timing[p] |= TIMING_EQUIP;
 	field->process_single_event();
 	field->process_instant_event();
 	return yield();
@@ -1248,7 +1261,7 @@ LUA_STATIC_FUNCTION(GetControl) {
 	check_action_permission(L);
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	uint16_t reset_phase = lua_get<uint16_t, 0>(L, 3) & 0x3ff;
 	auto reset_count = lua_get<uint8_t, 0>(L, 4);
@@ -1284,7 +1297,7 @@ LUA_STATIC_FUNCTION(SwapControl) {
 LUA_STATIC_FUNCTION(CheckLPCost) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto cost = lua_get<uint32_t>(L, 2);
 	lua_pushboolean(L, pduel->game_field->check_lp_cost(playerid, cost));
@@ -1294,7 +1307,7 @@ LUA_STATIC_FUNCTION(PayLPCost) {
 	check_action_permission(L);
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto cost = lua_get<uint32_t>(L, 2);
 	pduel->game_field->emplace_process<Processors::PayLPCost>(playerid, cost);
@@ -1357,7 +1370,7 @@ LUA_STATIC_FUNCTION(DisableSelfDestroyCheck) {
 LUA_STATIC_FUNCTION(ShuffleDeck) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	pduel->game_field->shuffle(playerid, LOCATION_DECK);
 	return yield();
@@ -1365,7 +1378,7 @@ LUA_STATIC_FUNCTION(ShuffleDeck) {
 LUA_STATIC_FUNCTION(ShuffleExtra) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if (playerid != 0 && playerid != 1)
+	if (!pduel->game_field->is_seat(playerid))
 		return 0;
 	pduel->game_field->shuffle(playerid, LOCATION_EXTRA);
 	return yield();
@@ -1373,7 +1386,7 @@ LUA_STATIC_FUNCTION(ShuffleExtra) {
 LUA_STATIC_FUNCTION(ShuffleHand) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	pduel->game_field->shuffle(playerid, LOCATION_HAND);
 	return yield();
@@ -1487,10 +1500,7 @@ LUA_STATIC_FUNCTION(ChangeAttackTarget) {
 		pduel->game_field->core.attack_rollback = false;
 		pduel->game_field->core.opp_mzone.clear();
 		uint8_t turnp = pduel->game_field->infos.turn_player;
-		for(auto& pcard : pduel->game_field->player[1 - turnp].list_mzone) {
-			if(pcard)
-				pduel->game_field->core.opp_mzone.insert(pcard->fieldid_r);
-		}
+		pduel->game_field->insert_opponent_monsters(turnp, &pduel->game_field->core.opp_mzone);
 		auto message = pduel->new_message(MSG_ATTACK);
 		message->write(attacker->get_info_location());
 		if(target) {
@@ -1498,8 +1508,8 @@ LUA_STATIC_FUNCTION(ChangeAttackTarget) {
 				pduel->game_field->raise_single_event(target, nullptr, EVENT_BE_BATTLE_TARGET, nullptr, REASON_REPLACE, 0, turnp, 0);
 				pduel->game_field->raise_event(target, EVENT_BE_BATTLE_TARGET, nullptr, REASON_REPLACE, 0, turnp, 0);
 			}else{
-				pduel->game_field->raise_single_event(target, nullptr, EVENT_BE_BATTLE_TARGET, nullptr, REASON_REPLACE, 0, 1 - turnp, 0);
-				pduel->game_field->raise_event(target, EVENT_BE_BATTLE_TARGET, nullptr, REASON_REPLACE, 0, 1 - turnp, 0);
+				pduel->game_field->raise_single_event(target, nullptr, EVENT_BE_BATTLE_TARGET, nullptr, REASON_REPLACE, 0, pduel->game_field->battle_seat(turnp), 0);
+				pduel->game_field->raise_event(target, EVENT_BE_BATTLE_TARGET, nullptr, REASON_REPLACE, 0, pduel->game_field->battle_seat(turnp), 0);
 			}
 			pduel->game_field->process_single_event();
 			pduel->game_field->process_instant_event();
@@ -1542,7 +1552,7 @@ LUA_STATIC_FUNCTION(CalculateDamage) {
 LUA_STATIC_FUNCTION(GetBattleDamage) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	lua_pushinteger(L, pduel->game_field->core.battle_damage[playerid]);
 	return 1;
@@ -1550,7 +1560,7 @@ LUA_STATIC_FUNCTION(GetBattleDamage) {
 LUA_STATIC_FUNCTION(ChangeBattleDamage) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto dam = lua_get<uint32_t>(L, 2);
 	bool check = lua_get<bool, true>(L, 3);
@@ -1569,7 +1579,7 @@ LUA_STATIC_FUNCTION(ChangeTargetCard) {
 LUA_STATIC_FUNCTION(ChangeTargetPlayer) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto count = lua_get<uint8_t>(L, 1);
 	pduel->game_field->change_target_player(count, playerid);
@@ -1689,7 +1699,7 @@ LUA_STATIC_FUNCTION(GetLocationCount) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
 	auto location = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto uplayer = lua_get<uint8_t>(L, 3, pduel->game_field->core.reason_player);
 	auto reason = lua_get<uint32_t, LOCATION_REASON_TOFIELD>(L, 4);
@@ -1702,14 +1712,15 @@ LUA_STATIC_FUNCTION(GetLocationCount) {
 LUA_STATIC_FUNCTION(GetMZoneCount) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	bool swapped = false;
 	const uint32_t default_loc = 0x1111 * pduel->game_field->is_flag(DUEL_3_COLUMNS_FIELD);
-	uint32_t used_location[2] = { default_loc, default_loc };
-	card_vector list_mzone[2];
+	uint32_t used_location[SEAT_SLOTS];
+	std::fill(std::begin(used_location), std::end(used_location), default_loc);
+	card_vector list_mzone[SEAT_SLOTS];
 	if(auto [mcard, mgroup] = lua_get_card_or_group<true>(L, 2); mcard || mgroup) {
-		for(size_t p = 0; p < 2; ++p) {
+		for(auto p : pduel->game_field->seats()) {
 			uint32_t digit = 1;
 			for(auto& pcard : pduel->game_field->player[p].list_mzone) {
 				if(pcard && pcard != mcard && !(mgroup && mgroup->has_card(pcard))) {
@@ -1732,25 +1743,26 @@ LUA_STATIC_FUNCTION(GetMZoneCount) {
 	lua_pushinteger(L, pduel->game_field->get_useable_count(nullptr, playerid, LOCATION_MZONE, uplayer, reason, zone, &list));
 	lua_pushinteger(L, list);
 	if(swapped) {
-		pduel->game_field->player[0].used_location = used_location[0];
-		pduel->game_field->player[1].used_location = used_location[1];
-		pduel->game_field->player[0].list_mzone.swap(list_mzone[0]);
-		pduel->game_field->player[1].list_mzone.swap(list_mzone[1]);
+		for(auto p : pduel->game_field->seats()) {
+			pduel->game_field->player[p].used_location = used_location[p];
+			pduel->game_field->player[p].list_mzone.swap(list_mzone[p]);
+		}
 	}
 	return 2;
 }
 LUA_STATIC_FUNCTION(GetLocationCountFromEx) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto uplayer = lua_get<uint8_t>(L, 2, pduel->game_field->core.reason_player);
 	bool swapped = false;
 	const uint32_t default_loc = 0x1111 * pduel->game_field->is_flag(DUEL_3_COLUMNS_FIELD);
-	uint32_t used_location[2] = { default_loc, default_loc };
-	card_vector list_mzone[2];
+	uint32_t used_location[SEAT_SLOTS];
+	std::fill(std::begin(used_location), std::end(used_location), default_loc);
+	card_vector list_mzone[SEAT_SLOTS];
 	if(auto [mcard, mgroup] = lua_get_card_or_group<true>(L, 3); mcard || mgroup) {
-		for(size_t p = 0; p < 2; ++p) {
+		for(auto p : pduel->game_field->seats()) {
 			uint32_t digit = 1;
 			for(auto& pcard : pduel->game_field->player[p].list_mzone) {
 				if(pcard && pcard != mcard && !(mgroup && mgroup->has_card(pcard))) {
@@ -1786,10 +1798,10 @@ LUA_STATIC_FUNCTION(GetLocationCountFromEx) {
 	lua_pushinteger(L, pduel->game_field->get_useable_count_fromex(scard, playerid, uplayer, zone, &list));
 	lua_pushinteger(L, list);
 	if(swapped) {
-		pduel->game_field->player[0].used_location = used_location[0];
-		pduel->game_field->player[1].used_location = used_location[1];
-		pduel->game_field->player[0].list_mzone.swap(list_mzone[0]);
-		pduel->game_field->player[1].list_mzone.swap(list_mzone[1]);
+		for(auto p : pduel->game_field->seats()) {
+			pduel->game_field->player[p].used_location = used_location[p];
+			pduel->game_field->player[p].list_mzone.swap(list_mzone[p]);
+		}
 	}
 	if(use_temp_card) {
 		scard->current.location = 0;
@@ -1801,7 +1813,7 @@ LUA_STATIC_FUNCTION(GetLocationCountFromEx) {
 LUA_STATIC_FUNCTION(GetUsableMZoneCount) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto uplayer = lua_get<uint8_t>(L, 2, pduel->game_field->core.reason_player);
 	uint32_t zone = 0xff;
@@ -1819,7 +1831,7 @@ LUA_STATIC_FUNCTION(GetUsableMZoneCount) {
 LUA_STATIC_FUNCTION(GetLinkedGroup) {
 	check_param_count(L, 3);
 	auto rplayer = lua_get<uint8_t>(L, 1);
-	if(rplayer != 0 && rplayer != 1)
+	if(!pduel->game_field->is_seat(rplayer))
 		return 0;
 	auto location1 = lua_get<uint16_t>(L, 2);
 	if(location1 == 1)
@@ -1836,7 +1848,7 @@ LUA_STATIC_FUNCTION(GetLinkedGroup) {
 LUA_STATIC_FUNCTION(GetLinkedGroupCount) {
 	check_param_count(L, 3);
 	auto rplayer = lua_get<uint8_t>(L, 1);
-	if(rplayer != 0 && rplayer != 1)
+	if(!pduel->game_field->is_seat(rplayer))
 		return 0;
 	auto location1 = lua_get<uint16_t>(L, 2);
 	if(location1 == 1)
@@ -1852,7 +1864,7 @@ LUA_STATIC_FUNCTION(GetLinkedGroupCount) {
 LUA_STATIC_FUNCTION(GetLinkedZone) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	lua_pushinteger(L, pduel->game_field->get_linked_zone(playerid));
 	return 1;
@@ -1860,7 +1872,7 @@ LUA_STATIC_FUNCTION(GetLinkedZone) {
 LUA_STATIC_FUNCTION(GetFreeLinkedZone) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	lua_pushinteger(L, pduel->game_field->get_linked_zone(playerid, true));
 	return 1;
@@ -1870,7 +1882,7 @@ LUA_STATIC_FUNCTION(GetFieldCard) {
 	auto playerid = lua_get<uint8_t>(L, 1);
 	auto location = lua_get<uint16_t>(L, 2);
 	auto sequence = lua_get<uint32_t>(L, 3);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	card* pcard = pduel->game_field->get_field_card(playerid, location, sequence);
 	if(!pcard || pcard->get_status(STATUS_SUMMONING | STATUS_SPSUMMON_STEP))
@@ -1883,7 +1895,7 @@ LUA_STATIC_FUNCTION(CheckLocation) {
 	auto playerid = lua_get<uint8_t>(L, 1);
 	auto location = lua_get<uint16_t>(L, 2);
 	auto sequence = lua_get<uint32_t>(L, 3);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	lua_pushboolean(L, pduel->game_field->is_location_useable(playerid, location, sequence));
 	return 1;
@@ -2080,7 +2092,7 @@ LUA_STATIC_FUNCTION(IsPhase) {
 LUA_STATIC_FUNCTION(SkipPhase) {
 	check_param_count(L, 4);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto phase = lua_get<uint16_t>(L, 2);
 	auto reset = lua_get<uint32_t>(L, 3);
@@ -2147,7 +2159,7 @@ LUA_STATIC_FUNCTION(GetBattleMonster) {
 			interpreter::pushobject(L, defender);
 		else
 			lua_pushnil(L);
-		playerid = 1 - playerid;
+		playerid = pduel->game_field->battle_seat(playerid);
 	}
 	return 2;
 }
@@ -2363,7 +2375,7 @@ LUA_STATIC_FUNCTION(SelectMatchingCard) {
 		pexgroup = lua_get<group*>(L, lastarg);
 	uint32_t extraargs = lua_gettop(L) - lastarg;
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto self = lua_get<uint8_t>(L, 3);
 	auto location1 = lua_get<uint16_t>(L, 4);
@@ -2381,7 +2393,7 @@ LUA_STATIC_FUNCTION(SelectCardsFromCodes) {
 	check_param_count(L, 6);
 	pduel->game_field->core.select_cards_codes.clear();
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto min = lua_get<uint16_t>(L, 2);
 	auto max = lua_get<uint16_t>(L, 3);
@@ -2424,7 +2436,7 @@ LUA_STATIC_FUNCTION(SelectCardsFromCodes) {
 LUA_STATIC_FUNCTION(GetReleaseGroup) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	bool hand = lua_get<bool, false>(L, 2);
 	bool oppo = lua_get<bool, false>(L, 3);
@@ -2442,7 +2454,7 @@ LUA_STATIC_FUNCTION(GetReleaseGroup) {
 LUA_STATIC_FUNCTION(GetReleaseGroupCount) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	bool hand = lua_get<bool, false>(L, 2);
 	bool oppo = lua_get<bool, false>(L, 3);
@@ -2451,15 +2463,15 @@ LUA_STATIC_FUNCTION(GetReleaseGroupCount) {
 	return 1;
 }
 static int32_t check_release_group(lua_State* L, uint8_t use_hand) {
+	auto* const pduel = lua_get<duel*>(L);
 	check_param_count(L, 4);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	const auto findex = lua_get<function>(L, 2);
 	card* pexception = nullptr;
 	group* pexgroup = nullptr;
 	uint32_t lastarg = 4;
-	const auto pduel = lua_get<duel*>(L);
 	auto min = lua_get<uint16_t>(L, 3);
 	auto max = min;
 	bool check_field = false;
@@ -2499,10 +2511,11 @@ LUA_STATIC_FUNCTION(CheckReleaseGroupEx) {
 	return check_release_group(L, TRUE);
 }
 static int32_t select_release_group(lua_State* L, uint8_t use_hand) {
+	auto* const pduel = lua_get<duel*>(L);
 	check_action_permission(L);
 	check_param_count(L, 5);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	const auto findex = lua_get<function>(L, 2);
 	card* pexception = nullptr;
@@ -2533,7 +2546,6 @@ static int32_t select_release_group(lua_State* L, uint8_t use_hand) {
 	if((pexception = lua_get<card*>(L, lastarg)) == nullptr)
 		pexgroup = lua_get<group*>(L, lastarg);
 	uint32_t extraargs = lua_gettop(L) - lastarg;
-	const auto pduel = lua_get<duel*>(L);
 	auto min = lua_get<uint16_t>(L, 3);
 	auto max = lua_get<uint16_t>(L, 4);
 	pduel->game_field->core.release_cards.clear();
@@ -2595,7 +2607,7 @@ LUA_STATIC_FUNCTION(SelectTribute) {
 	check_param_count(L, 4);
 	auto target = lua_get<card*, true>(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto min = lua_get<uint16_t>(L, 3);
 	auto max = lua_get<uint16_t>(L, 4);
@@ -2603,7 +2615,7 @@ LUA_STATIC_FUNCTION(SelectTribute) {
 	if(!lua_isnoneornil(L, 5))
 		mg = lua_get<group*, true>(L, 5);
 	auto toplayer = lua_get<uint8_t>(L, 6, playerid);
-	if(toplayer != 0 && toplayer != 1)
+	if(!pduel->game_field->is_seat(toplayer))
 		return 0;
 	uint32_t ex = FALSE;
 	if(toplayer != playerid)
@@ -2680,7 +2692,7 @@ LUA_STATIC_FUNCTION(SelectTarget) {
 		pexgroup = lua_get<group*>(L, lastarg);
 	uint32_t extraargs = lua_gettop(L) - lastarg;
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto self = lua_get<uint8_t>(L, 3);
 	auto location1 = lua_get<uint16_t>(L, 4);
@@ -2728,7 +2740,7 @@ LUA_STATIC_FUNCTION(SelectFusionMaterial) {
 	check_action_permission(L);
 	check_param_count(L, 3);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto pcard = lua_get<card*, true>(L, 2);
 	auto pgroup = lua_get<group*, true>(L, 3);
@@ -2754,7 +2766,7 @@ LUA_STATIC_FUNCTION(SetFusionMaterial) {
 LUA_STATIC_FUNCTION(GetRitualMaterial) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	bool check_level = lua_get<bool, true>(L, 2);
 	auto pgroup = pduel->new_group();
@@ -2773,7 +2785,7 @@ LUA_STATIC_FUNCTION(ReleaseRitualMaterial) {
 LUA_STATIC_FUNCTION(GetFusionMaterial) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto pgroup = pduel->new_group();
 	pduel->game_field->get_fusion_material(playerid, &pgroup->container);
@@ -3002,7 +3014,7 @@ LUA_STATIC_FUNCTION(Overlay) {
 LUA_STATIC_FUNCTION(GetOverlayGroup) {
 	check_param_count(L, 3);
 	auto rplayer = lua_get<uint8_t>(L, 1);
-	if(rplayer != 0 && rplayer != 1)
+	if(!pduel->game_field->is_seat(rplayer))
 		return 0;
 	auto self = lua_get<uint8_t>(L, 2);
 	auto oppo = lua_get<uint8_t>(L, 3);
@@ -3015,7 +3027,7 @@ LUA_STATIC_FUNCTION(GetOverlayGroup) {
 LUA_STATIC_FUNCTION(GetOverlayCount) {
 	check_param_count(L, 3);
 	auto rplayer = lua_get<uint8_t>(L, 1);
-	if(rplayer != 0 && rplayer != 1)
+	if(!pduel->game_field->is_seat(rplayer))
 		return 0;
 	auto self = lua_get<uint8_t>(L, 2);
 	auto oppo = lua_get<uint8_t>(L, 3);
@@ -3026,7 +3038,7 @@ LUA_STATIC_FUNCTION(GetOverlayCount) {
 LUA_STATIC_FUNCTION(CheckRemoveOverlayCard) {
 	check_param_count(L, 5);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto self = lua_get<uint8_t>(L, 2);
 	auto oppo = lua_get<uint8_t>(L, 3);
@@ -3040,7 +3052,7 @@ LUA_STATIC_FUNCTION(RemoveOverlayCard) {
 	check_action_permission(L);
 	check_param_count(L, 6);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto self = lua_get<uint8_t>(L, 2);
 	auto oppo = lua_get<uint8_t>(L, 3);
@@ -3057,12 +3069,12 @@ LUA_STATIC_FUNCTION(RemoveOverlayCard) {
 LUA_STATIC_FUNCTION(Hint) {
 	check_param_count(L, 3);
 	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto htype = lua_get<uint8_t>(L, 1);
 	auto desc = lua_get<uint64_t>(L, 3);
 	if(htype == HINT_OPSELECTED)
-		playerid = 1 - playerid;
+		playerid = pduel->game_field->opponent_of(playerid);
 	auto message = pduel->new_message(MSG_HINT);
 	message->write<uint8_t>(htype);
 	message->write<uint8_t>(playerid);
@@ -3089,7 +3101,7 @@ LUA_STATIC_FUNCTION(SelectEffectYesNo) {
 	check_param_count(L, 2);
 	auto pcard = lua_get<card*, true>(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto desc = lua_get<uint64_t, 95>(L, 3);
 	pduel->game_field->emplace_process<Processors::SelectEffectYesNo>(playerid, desc, pcard);
@@ -3102,7 +3114,7 @@ LUA_STATIC_FUNCTION(SelectYesNo) {
 	check_action_permission(L);
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto desc = lua_get<uint64_t>(L, 2);
 	pduel->game_field->emplace_process<Processors::SelectYesNo>(playerid, desc);
@@ -3115,7 +3127,7 @@ LUA_STATIC_FUNCTION(SelectOption) {
 	check_action_permission(L);
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	pduel->game_field->core.select_options.clear();
 	lua_iterate_table_or_stack(L, 2 + lua_isboolean(L, 2), lua_gettop(L), [L, &select_options = pduel->game_field->core.select_options] {
@@ -3151,8 +3163,9 @@ LUA_STATIC_FUNCTION(SelectDisableField) {
 	check_action_permission(L);
 	check_param_count(L, 5);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
+	const uint8_t opponent = pduel->game_field->opponent_of(playerid);
 	auto count = lua_get<uint8_t>(L, 2);
 	auto location1 = lua_get<uint16_t>(L, 3);
 	auto location2 = lua_get<uint16_t>(L, 4);
@@ -3199,14 +3212,14 @@ LUA_STATIC_FUNCTION(SelectDisableField) {
 		flag = (flag & 0xffff00ff) | (plist << 8);
 	}
 	if(location2 & LOCATION_MZONE) {
-		ct3 = pduel->game_field->get_useable_count(nullptr, 1 - playerid, LOCATION_MZONE, PLAYER_NONE, 0, 0xff, &plist);
+		ct3 = pduel->game_field->get_useable_count(nullptr, opponent, LOCATION_MZONE, PLAYER_NONE, 0, 0xff, &plist);
 		if (all_field) {
 			plist &= ~0x60;
-			if (!pduel->game_field->is_location_useable(1 - playerid, LOCATION_MZONE, 5))
+			if (!pduel->game_field->is_location_useable(opponent, LOCATION_MZONE, 5))
 				plist |= 0x20;
 			else
 				++ct3;
-			if (!pduel->game_field->is_location_useable(1 - playerid, LOCATION_MZONE, 6))
+			if (!pduel->game_field->is_location_useable(opponent, LOCATION_MZONE, 6))
 				plist |= 0x40;
 			else
 				++ct3;
@@ -3214,18 +3227,18 @@ LUA_STATIC_FUNCTION(SelectDisableField) {
 		flag = (flag & 0xff00ffff) | (plist << 16);
 	}
 	if(location2 & LOCATION_SZONE) {
-		ct4 = pduel->game_field->get_useable_count(nullptr, 1 - playerid, LOCATION_SZONE, PLAYER_NONE, 0, 0xff, &plist);
+		ct4 = pduel->game_field->get_useable_count(nullptr, opponent, LOCATION_SZONE, PLAYER_NONE, 0, 0xff, &plist);
 		if (all_field) {
 			plist &= ~0xe0;
-			if (!pduel->game_field->is_location_useable(1 - playerid, LOCATION_SZONE, 5))
+			if (!pduel->game_field->is_location_useable(opponent, LOCATION_SZONE, 5))
 				plist |= 0x20;
 			else
 				++ct4;
-			if (!pduel->game_field->is_location_useable(1 - playerid, LOCATION_SZONE, 6))
+			if (!pduel->game_field->is_location_useable(opponent, LOCATION_SZONE, 6))
 				plist |= 0x40;
 			else
 				++ct4;
-			if (!pduel->game_field->is_location_useable(1 - playerid, LOCATION_SZONE, 7))
+			if (!pduel->game_field->is_location_useable(opponent, LOCATION_SZONE, 7))
 				plist |= 0x80;
 			else
 				++ct4;
@@ -3237,7 +3250,7 @@ LUA_STATIC_FUNCTION(SelectDisableField) {
 		count = ct1 + ct2 + ct3 + ct4;
 	if(count == 0)
 		return 0;
-	pduel->game_field->emplace_process<Processors::SelectDisField>(playerid, flag, count);
+	pduel->game_field->emplace_process<Processors::SelectDisField>(playerid, flag, count, opponent);
 	return yieldk({
 		auto playerid = lua_get<uint8_t>(L, 1);
 		auto count = lua_get<uint8_t>(L, 2);
@@ -3258,8 +3271,9 @@ LUA_STATIC_FUNCTION(SelectFieldZone) {
 	check_action_permission(L);
 	check_param_count(L, 4);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
+	const uint8_t opponent = pduel->game_field->opponent_of(playerid);
 	auto count = lua_get<uint8_t>(L, 2);
 	auto location1 = lua_get<uint16_t>(L, 3);
 	auto location2 = lua_get<uint16_t>(L, 4);
@@ -3278,7 +3292,7 @@ LUA_STATIC_FUNCTION(SelectFieldZone) {
 	flag |= filter;
 	if (flag == 0xffffffff)
 		return 0;
-	pduel->game_field->emplace_process<Processors::SelectDisField>(playerid, flag, count);
+	pduel->game_field->emplace_process<Processors::SelectDisField>(playerid, flag, count, opponent);
 	return yieldk({
 		auto playerid = lua_get<uint8_t>(L, 1);
 		auto count = lua_get<uint8_t>(L, 2);
@@ -3500,7 +3514,7 @@ LUA_STATIC_FUNCTION(TossCoin) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
 	auto count = lua_get<uint8_t>(L, 2);
-	if((playerid != 0 && playerid != 1) || count <= 0)
+	if((!pduel->game_field->is_seat(playerid)) || count <= 0)
 		return 0;
 	if(count > 5)
 		count = 5;
@@ -3518,7 +3532,7 @@ LUA_STATIC_FUNCTION(TossDice) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
 	auto count1 = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto count2 = lua_get<uint8_t, 0>(L, 3);
 	pduel->game_field->emplace_process<Processors::TossDice>(pduel->game_field->core.reason_effect, pduel->game_field->core.reason_player, playerid, count1, count2);
@@ -3581,7 +3595,7 @@ LUA_STATIC_FUNCTION(GetDuelType) {
 LUA_STATIC_FUNCTION(IsPlayerAffectedByEffect) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushnil(L);
 		return 1;
 	}
@@ -3593,7 +3607,7 @@ LUA_STATIC_FUNCTION(IsPlayerAffectedByEffect) {
 LUA_STATIC_FUNCTION(GetPlayerEffect) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushnil(L);
 		return 1;
 	}
@@ -3612,7 +3626,7 @@ LUA_STATIC_FUNCTION(GetPlayerEffect) {
 LUA_STATIC_FUNCTION(IsPlayerCanDraw) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3625,7 +3639,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanDiscardDeck) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
 	auto count = lua_get<uint32_t>(L, 2);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3636,7 +3650,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanDiscardDeckAsCost) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
 	auto count = lua_get<uint32_t>(L, 2);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3646,7 +3660,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanDiscardDeckAsCost) {
 LUA_STATIC_FUNCTION(IsPlayerCanSummon) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3663,7 +3677,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanSummon) {
 LUA_STATIC_FUNCTION(CanPlayerSetMonster) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3680,7 +3694,7 @@ LUA_STATIC_FUNCTION(CanPlayerSetMonster) {
 LUA_STATIC_FUNCTION(CanPlayerSetSpellTrap) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3696,7 +3710,7 @@ LUA_STATIC_FUNCTION(CanPlayerSetSpellTrap) {
 LUA_STATIC_FUNCTION(IsPlayerCanSpecialSummon) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3715,7 +3729,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanSpecialSummon) {
 LUA_STATIC_FUNCTION(IsPlayerCanFlipSummon) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3731,7 +3745,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanFlipSummon) {
 LUA_STATIC_FUNCTION(IsPlayerCanSpecialSummonMonster) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3766,7 +3780,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanSpecialSummonCount) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
 	auto count = lua_get<uint32_t>(L, 2);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3776,7 +3790,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanSpecialSummonCount) {
 LUA_STATIC_FUNCTION(IsPlayerCanRelease) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3793,7 +3807,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanRelease) {
 LUA_STATIC_FUNCTION(IsPlayerCanRemove) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3810,7 +3824,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanRemove) {
 LUA_STATIC_FUNCTION(IsPlayerCanSendtoHand) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3826,7 +3840,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanSendtoHand) {
 LUA_STATIC_FUNCTION(IsPlayerCanSendtoGrave) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3843,7 +3857,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanSendtoGrave) {
 LUA_STATIC_FUNCTION(IsPlayerCanSendtoDeck) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3859,7 +3873,7 @@ LUA_STATIC_FUNCTION(IsPlayerCanSendtoDeck) {
 LUA_STATIC_FUNCTION(IsPlayerCanAdditionalSummon) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -3952,7 +3966,7 @@ LUA_STATIC_FUNCTION(CheckChainUniqueness) {
 LUA_STATIC_FUNCTION(GetActivityCount) {
 	check_param_count(L, 2);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto top = lua_gettop(L);
 	int32_t retct = static_cast<int32_t>(lua_istable(L, 2) ? lua_rawlen(L, 2) : top - 1);
@@ -4022,7 +4036,7 @@ LUA_STATIC_FUNCTION(GetCustomActivityCount) {
 LUA_STATIC_FUNCTION(GetBattledCount) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	lua_pushinteger(L, pduel->game_field->core.battled_count[playerid]);
 	return 1;
@@ -4109,7 +4123,7 @@ LUA_STATIC_FUNCTION(TagSwap) {
 	check_action_permission(L);
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if (playerid != 0 && playerid != 1)
+	if (!pduel->game_field->is_seat(playerid))
 		return 0;
 	pduel->game_field->tag_swap(playerid);
 	return yield();
@@ -4117,7 +4131,7 @@ LUA_STATIC_FUNCTION(TagSwap) {
 LUA_STATIC_FUNCTION(GetPlayersCount) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	lua_pushinteger(L, pduel->game_field->get_player_count(playerid));
 	return 1;
@@ -4126,7 +4140,7 @@ LUA_STATIC_FUNCTION(SwapDeckAndGrave) {
 	check_action_permission(L);
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	pduel->game_field->swap_deck_and_grave(playerid);
 	return 0;
@@ -4178,7 +4192,7 @@ LUA_STATIC_FUNCTION(MajesticCopy) {
 LUA_STATIC_FUNCTION(GetStartingHand) {
 	check_param_count(L, 1);
 	auto playerid = lua_get<uint8_t>(L, 1);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	lua_pushinteger(L, pduel->game_field->player[playerid].start_count);
 	return 1;

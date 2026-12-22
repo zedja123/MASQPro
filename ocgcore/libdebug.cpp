@@ -39,9 +39,9 @@ LUA_STATIC_FUNCTION(AddCard) {
 	auto sequence = lua_get<uint16_t>(L, 5);
 	auto position = lua_get<uint8_t>(L, 6);
 	bool proc = lua_get<bool, false>(L, 7);
-	if(owner != 0 && owner != 1)
+	if(!pduel->game_field->is_seat(owner))
 		return 0;
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto& field = pduel->game_field;
 	if(!field->is_field_location_valid(location, sequence))
@@ -100,7 +100,7 @@ LUA_STATIC_FUNCTION(SetPlayerInfo) {
 	auto lp = lua_get<uint32_t>(L, 2);
 	auto startcount = lua_get<uint32_t>(L, 3);
 	auto drawcount = lua_get<uint32_t>(L, 4);
-	if(playerid != 0 && playerid != 1)
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto& player = pduel->game_field->player[playerid];
 	player.lp = lp;

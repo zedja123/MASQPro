@@ -12,7 +12,7 @@
 #include "field.h"
 #include "interpreter.h"
 
-duel::duel(const OCG_DuelOptions& options, bool& valid_lua_lib) :
+duel::duel(const OCG_DuelOptions& options, bool& valid_lua_lib, const OCG_MultiplayerOptions* extra) :
 	random({ options.seed[0], options.seed[1], options.seed[2], options.seed[3] }),
 	read_card_callback(options.cardReader), read_script_callback(options.scriptReader),
 	handle_message_callback(options.logHandler), read_card_done_callback(options.cardReaderDone),
@@ -22,7 +22,7 @@ duel::duel(const OCG_DuelOptions& options, bool& valid_lua_lib) :
 	lua = new interpreter(this, options, valid_lua_lib);
 	if(!valid_lua_lib)
 		return;
-	game_field = new field(this, options);
+	game_field = new field(this, options, extra);
 	game_field->temp_card = new_card(0);
 }
 duel::~duel() {
