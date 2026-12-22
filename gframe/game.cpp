@@ -3344,12 +3344,16 @@ int Game::GetMasterRule(uint64_t param, uint32_t forbidden, int* truerule) {
 	else
 		return 2;
 }
+// Layouts that use more than one row of phase buttons.
+bool Game::HasTallPhaseWindow() const {
+	return dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD | DUEL_EMZONE) || dInfo.HasFieldFlag(DUEL_DOMAIN);
+}
 void Game::ResizePhaseButtons() {
 	if(gGameConfig->alternative_phase_layout) {
 		wPhase->setRelativePosition(Resize(940, 80, 990, 340));
 		return;
 	} else if(!gGameConfig->keep_aspect_ratio) {
-		if(dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD | DUEL_EMZONE))
+		if(HasTallPhaseWindow())
 			wPhase->setRelativePosition(Resize(480, 290, 855, 350));
 		else
 			wPhase->setRelativePosition(Resize(480, 310, 855, 330));
@@ -3369,7 +3373,7 @@ void Game::ResizePhaseButtons() {
 	irr::s32 x1 = static_cast<irr::s32>(std::round(DEFAULT_X1 * window_scale.X - offx1));
 	irr::s32 x2 = static_cast<irr::s32>(std::round(DEFAULT_X2 * window_scale.X + offx2));
 	irr::s32 y1, y2;
-	if(dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD | DUEL_EMZONE)) {
+	if(HasTallPhaseWindow()) {
 		y1 = static_cast<irr::s32>(std::round(290 * window_scale.Y));
 		y2 = static_cast<irr::s32>(std::round(350 * window_scale.Y));
 	} else {
@@ -3392,7 +3396,7 @@ void Game::SetPhaseButtons(bool visibility) {
 	// work with the relative button positions by using non scaled values
 	if(gGameConfig->alternative_phase_layout)
 		wPhase->setRelativePosition({ 940, 80, 990, 340 });
-	else if(dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD | DUEL_EMZONE))
+	else if(HasTallPhaseWindow())
 		wPhase->setRelativePosition({ 480, 290, 855, 350 });
 	else
 		wPhase->setRelativePosition({ 480, 310, 855, 330 });
@@ -3406,6 +3410,18 @@ void Game::SetPhaseButtons(bool visibility) {
 			btnM2->setRelativePosition({ 0, 160, 50, 180 });
 			btnEP->setRelativePosition({ 0, 200, 50, 220 });
 			btnShuffle->setRelativePosition({ 0, 240, 50, 260 });
+			return;
+		}
+		// Domain: the Deck Master Zones are where the outer buttons usually
+		// are, stack them between the Extra Monster Zones instead.
+		if(dInfo.HasFieldFlag(DUEL_DOMAIN)) {
+			btnShuffle->setRelativePosition({ 160, 0, 210, 18 });
+			btnDP->setRelativePosition({ 160, 21, 210, 39 });
+			btnSP->setRelativePosition({ 160, 21, 210, 39 });
+			btnM1->setRelativePosition({ 160, 21, 210, 39 });
+			btnBP->setRelativePosition({ 160, 21, 210, 39 });
+			btnM2->setRelativePosition({ 160, 21, 210, 39 });
+			btnEP->setRelativePosition({ 160, 42, 210, 60 });
 			return;
 		}
 		// reset master rule 4 phase button position

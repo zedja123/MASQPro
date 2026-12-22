@@ -579,6 +579,7 @@ public:
 	void LockGenesysZones(bool lock);
 	void UpdateExtraRules(bool set = false);
 	int GetMasterRule(uint64_t param, uint32_t forbidden = 0, int* truerule = 0);
+	bool HasTallPhaseWindow() const;
 	void ResizePhaseButtons();
 	void SetPhaseButtons(bool visibility = false);
 	void SetMessageWindow();
