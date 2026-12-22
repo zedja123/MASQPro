@@ -416,7 +416,7 @@ LUA_STATIC_FUNCTION(CreateToken) {
 	check_action_permission(L);
 	check_param_count(L, 2);
 	auto playerid = lua_get_player(L, 1);
-	if(playerid >= PLAYER_NONE) {
+	if(!pduel->game_field->is_seat(playerid)) {
 		lua_pushboolean(L, 0);
 		return 1;
 	}
@@ -433,7 +433,7 @@ LUA_STATIC_FUNCTION(SpecialSummon) {
 	check_param_count(L, 7);
 	auto sumtype = lua_get<uint32_t>(L, 2);
 	auto sumplayer = lua_get_player(L, 3);
-	if(sumplayer >= PLAYER_NONE)
+	if(!pduel->game_field->is_seat(sumplayer))
 		return 0;
 	auto playerid = lua_get_player(L, 4);
 	auto nocheck = lua_get<bool>(L, 5);
@@ -455,7 +455,7 @@ LUA_STATIC_FUNCTION(SpecialSummonStep) {
 	auto pcard = lua_get<card*, true>(L, 1);
 	auto sumtype = lua_get<uint32_t>(L, 2);
 	auto sumplayer = lua_get_player(L, 3);
-	if(sumplayer >= PLAYER_NONE)
+	if(!pduel->game_field->is_seat(sumplayer))
 		return 0;
 	auto playerid = lua_get_player(L, 4);
 	auto nocheck = lua_get<bool>(L, 5);
@@ -486,7 +486,7 @@ LUA_STATIC_FUNCTION(SendtoHand) {
 	check_action_permission(L);
 	check_param_count(L, 3);
 	auto playerid = lua_get_player(L, 2, PLAYER_NONE);
-	if(playerid > PLAYER_NONE)
+	if(playerid != PLAYER_NONE && !pduel->game_field->is_seat(playerid))
 		return 0;
 	auto reason = lua_get<uint32_t>(L, 3);
 	const auto reasonplayer = lua_get_player(L, 4, pduel->game_field->core.reason_player);
@@ -503,7 +503,7 @@ LUA_STATIC_FUNCTION(SendtoDeck) {
 	check_action_permission(L);
 	check_param_count(L, 4);
 	auto playerid = lua_get_player(L, 2, PLAYER_NONE);
-	if(playerid > PLAYER_NONE)
+	if(playerid != PLAYER_NONE && !pduel->game_field->is_seat(playerid))
 		return 0;
 	auto sequence = lua_get<int32_t>(L, 3);
 	auto reason = lua_get<uint32_t>(L, 4);
@@ -522,7 +522,7 @@ LUA_STATIC_FUNCTION(SendtoExtraP) {
 	check_action_permission(L);
 	check_param_count(L, 3);
 	auto playerid = lua_get_player(L, 2, PLAYER_NONE);
-	if(playerid > PLAYER_NONE)
+	if(playerid != PLAYER_NONE && !pduel->game_field->is_seat(playerid))
 		return 0;
 	auto reason = lua_get<uint32_t>(L, 3);
 	const auto reasonplayer = lua_get_player(L, 4, pduel->game_field->core.reason_player);
@@ -542,7 +542,7 @@ LUA_STATIC_FUNCTION(Sendto) {
 	auto reason = lua_get<uint32_t>(L, 3);
 	auto pos = lua_get<uint8_t, POS_FACEUP>(L, 4);
 	auto playerid = lua_get_player(L, 5, PLAYER_NONE);
-	if(playerid > PLAYER_NONE)
+	if(playerid != PLAYER_NONE && !pduel->game_field->is_seat(playerid))
 		return 0;
 	auto sequence = lua_get<uint32_t, 0>(L, 6);
 	const auto reasonplayer = lua_get_player(L, 7, pduel->game_field->core.reason_player);
@@ -1220,7 +1220,7 @@ LUA_STATIC_FUNCTION(Damage) {
 	auto reason = lua_get<uint32_t>(L, 3);
 	bool is_step = lua_get<bool, false>(L, 4);
 	auto reason_player = lua_get_player(L, 5, pduel->game_field->core.reason_player);
-	if (reason_player > PLAYER_NONE)
+	if(reason_player != PLAYER_NONE && !pduel->game_field->is_seat(reason_player))
 		reason_player = pduel->game_field->core.reason_player;
 	pduel->game_field->damage(pduel->game_field->core.reason_effect, reason, reason_player, nullptr, playerid, actual_amount, is_step);
 	return yieldk({
@@ -1241,7 +1241,7 @@ LUA_STATIC_FUNCTION(Recover) {
 	auto reason = lua_get<uint32_t>(L, 3);
 	bool is_step = lua_get<bool, false>(L, 4);
 	auto reason_player = lua_get_player(L, 5, pduel->game_field->core.reason_player);
-	if (reason_player > PLAYER_NONE)
+	if(reason_player != PLAYER_NONE && !pduel->game_field->is_seat(reason_player))
 		reason_player = pduel->game_field->core.reason_player;
 	pduel->game_field->recover(pduel->game_field->core.reason_effect, reason, reason_player, playerid, actual_amount, is_step);
 	return yieldk({
@@ -1443,7 +1443,7 @@ LUA_STATIC_FUNCTION(ShuffleSetCard) {
 	if(loc != LOCATION_MZONE && loc != LOCATION_SZONE)
 		return 0;
 	uint8_t tp = ms[ct]->current.controler;
-	if(tp > 1)
+	if(!pduel->game_field->is_seat(tp))
 		return 0;
 	if(ms[ct]->current.position & POS_FACEUP)
 		return 0;

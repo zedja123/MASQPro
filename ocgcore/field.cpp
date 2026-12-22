@@ -1660,7 +1660,7 @@ void field::filter_player_effect(uint8_t playerid, uint32_t code, effect_set* es
 		std::sort(eset->begin(), eset->end(), effect_sort_id);
 }
 int32_t field::filter_matching_card(int32_t findex, uint8_t self, uint32_t location1, uint32_t location2, group* pgroup, card* pexception, group* pexgroup, uint32_t extraargs, card** pret, int32_t fcount, bool is_target) {
-	if(self != 0 && self != 1)
+	if(!is_seat(self))
 		return FALSE;
 	int32_t count = 0;
 	auto accept = [&](card* pcard)->bool {

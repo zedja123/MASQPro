@@ -4344,7 +4344,7 @@ bool field::process(Processors::SolveChain& arg) {
 					&& !pcard->is_status(STATUS_LEAVE_CONFIRMED) && pcard->is_has_relation(*cait)) {
 				card* fscard = player[facing_seat(pcard->current.controler)].list_szone[5];
 				if(fscard && fscard->is_position(POS_FACEUP))
-					destroy(fscard, nullptr, REASON_RULE, 1 - pcard->current.controler);
+					destroy(fscard, nullptr, REASON_RULE, facing_seat(pcard->current.controler));
 			}
 		}
 		peffect->active_type = 0;

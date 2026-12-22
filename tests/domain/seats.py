@@ -19,6 +19,7 @@ from duelsim import (DUEL_MODE_MR5, DUEL_PSEUDO_SHUFFLE, LOC, MSG, MSG_NAME, PRO
                      RandomPolicy, i32, lib, resp_cards, resp_idle)
 
 SEATS = {2: (0, 1), 3: (0, 1, 6), 4: (0, 1, 6, 7)}
+SEATS_LUA = Path(__file__).resolve().parents[2] / "ocgcore/seats.lua"
 DUEL_DOMAIN = 0x2000000000
 QUERY_CODE, QUERY_POSITION, QUERY_OWNER = 0x1, 0x2, 0x40000
 MSG_SELECT_OPPONENT = 212
@@ -79,6 +80,12 @@ class SeatDuel(Duel):
 			super().__init__(seed=seed, flags=flags, lp=lp)
 		finally:
 			lib.OCG_CreateDuel = plain
+
+	def _read_script(self, payload, duel, name):
+		if name.decode() == "seats.lua":
+			data = SEATS_LUA.read_bytes()
+			return 1 if lib.OCG_LoadScript(duel, data, len(data), name) > 0 else 0
+		return super()._read_script(payload, duel, name)
 
 	def cards(self, seat, loc):
 		"""[(sequence, code, position, owner)] of the cards in one location."""

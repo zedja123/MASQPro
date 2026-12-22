@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""Card tests of the multiplayer Domain engine: official scripts, unchanged, with 4 seats.
+
+`rulebook` tests are the 24 cards traced from the rulebook; `heldout` tests are the separate set of
+heldout_cards.md.
+
+  python3 tests/domain/seat_cards.py [rulebook|heldout|test ...]
+"""
+import sys
+import traceback
+
+from seats import LOC, MSG, i32, resp_cards, resp_idle
+from seat_scenarios import FILLER, JAR, WARWOLF, Script, eq, finish, table
+
+SEATS = (0, 1, 6, 7)
+MSG_CONFIRM_CARDS, MSG_CHAIN_SOLVING, MSG_TOSS_DICE = 31, 72, 131
+TESTS = []
+
+
+def rulebook(f):
+	TESTS.append(("rulebook", f))
+	return f
+
+
+def heldout(f):
+	TESTS.append(("heldout", f))
+	return f
+
+
+class Play(Script):
+	"""Seat `turn` uses `actions` (passcodes) in order in its Main Phase; `answers` {seat: passcode}
+	respond in a chain when they can. `opponent` is the seat picked when asked for an opponent."""
+
+	def __init__(self, actions=(), answers=None, opponent=None, turn=0, yes=True, battle=False, attack=None, **handlers):
+		super().__init__(**handlers)
+		self.actions, self.answers, self.opponent, self.turn = list(actions), dict(answers or {}), opponent, turn
+		self.yes, self.battle, self.attack = yes, battle, attack
+		self.asked, self.used, self.done, self.picks = [], [], False, []
+
+	def on_select_idlecmd(self, duel, m):
+		if m.player != self.turn or (self.battle and not m.data["bp"] and not self.actions):
+			return resp_idle(7) if m.data["ep"] else resp_idle(6)
+		if self.actions:
+			for kind, key in ((5, "activate"), (1, "spsummon"), (0, "summon")):
+				for i, c in enumerate(m.data[key]):
+					if c["code"] == self.actions[0]:
+						self.used.append(self.actions.pop(0))
+						return resp_idle(kind, i)
+			raise AssertionError(f"{self.actions[0]} can't be used: {[c['code'] for c in m.data['activate']]}")
+		if self.battle:
+			self.battle = False
+			return resp_idle(6)
+		self.done = True
+		return resp_idle(7)
+
+	def on_select_battlecmd(self, duel, m):
+		if m.player == self.turn and self.attack:
+			for i, c in enumerate(m.data["attack"]):
+				if c["code"] == self.attack:
+					self.attack = None
+					return resp_idle(1, i)
+		return resp_idle(2) if m.data["m2"] else resp_idle(3)
+
+	def on_select_chain(self, duel, m):
+		want = self.answers.get(m.player)
+		for i, c in enumerate(m.data["chains"]):
+			if c["code"] == want:
+				self.used.append(self.answers.pop(m.player))
+				return i32(i)
+		return super().on_select_chain(duel, m)
+
+	def on_select_opponent(self, duel, m):
+		self.asked.append((m.player, m.data["seats"]))
+		return i32(m.data["seats"].index(self.opponent) if self.opponent in m.data["seats"] else 0)
+
+	def on_select_card(self, duel, m):
+		self.picks.append((m.player, [(c["code"], c["con"], c["loc"]) for c in m.data["cards"]]))
+		return super().on_select_card(duel, m)
+
+
+def scene(*cards, players=4):
+	"""cards: (passcode, seat, location[, zone[, position]])"""
+	d = table(players)
+	for code, seat, loc, *rest in cards:
+		d.add(code, seat, loc, rest[0] if rest else 0, pos=rest[1] if len(rest) > 1 else None)
+	return d
+
+
+def play(d, p, prompts=80, allow=()):
+	d.start()
+	d.run(p, max_prompts=prompts, until=lambda duel, m: p.done)
+	finish(d, allow)
+	assert not p.actions and not p.answers, f"not used: {p.actions} {p.answers}"
+	return p
+
+
+def monsters(d):
+	return {s: len(d.cards(s, "mzone")) for s in SEATS}
+
+
+def one_each(code=WARWOLF, seats=SEATS):
+	return [(code, s, "mzone", 0) for s in seats]
+
+
+@rulebook
+def raigeki_asks_which_opponent():
+	d = scene((12580477, 0, "hand"), *one_each(seats=(0, 1, 6)))
+	p = play(d, Play([12580477], opponent=6))
+	eq(p.asked, [(0, [1, 6])], "asked")
+	eq(monsters(d), {0: 1, 1: 1, 6: 0, 7: 0}, "monsters")
+
+
+@rulebook
+def dark_hole_everyone():
+	d = scene((53129443, 0, "hand"), *one_each())
+	p = play(d, Play([53129443]))
+	eq(p.asked, [], "asked")
+	eq(monsters(d), {0: 0, 1: 0, 6: 0, 7: 0}, "monsters")
+
+
+@rulebook
+def heavy_storm_everyone():
+	d = scene((19613556, 0, "hand"), *[(83968380, s, "szone", 0, 8) for s in SEATS])
+	p = play(d, Play([19613556]))
+	eq(p.asked, [], "asked")
+	eq([len(d.cards(s, "szone")) for s in SEATS], [0] * 4, "Spells and Traps")
+
+
+@rulebook
+def torrential_tribute_everyone():
+	d = scene((WARWOLF, 0, "hand"), (53582587, 6, "szone", 0, 8), *one_each(seats=(1, 6, 7)))
+	p = play(d, Play([WARWOLF], {6: 53582587}))
+	eq(p.asked, [], "asked")
+	eq(monsters(d), {0: 0, 1: 0, 6: 0, 7: 0}, "monsters")
+
+
+def battle_scene(attacker_seat, *cards, **kw):
+	d = scene(*cards)
+	p = Play([], turn=attacker_seat, battle=True, **kw)
+	return d, p
+
+
+@rulebook
+def mirror_force_hits_the_attacking_player():
+	d, p = battle_scene(7, (44095762, 1, "szone", 0, 8), *one_each(), attack=WARWOLF, answers={1: 44095762}, opponent=1)
+	play(d, p, 200)
+	eq(monsters(d), {0: 1, 1: 1, 6: 1, 7: 0}, "monsters")
+
+
+@rulebook
+def nibiru_token_goes_to_the_player_who_summoned():
+	summons = [(WARWOLF, 0, "hand")] * 1
+	d = scene((27204311, 6, "hand"), (WARWOLF, 1, "mzone"), *summons)
+	d.start()
+	d.lua("""local ge=Effect.GlobalEffect() ge:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+	ge:SetCode(EVENT_SUMMON_SUCCESS) ge:SetOperation(function(e,tp,eg,ep) for i=1,4 do Duel.RegisterFlagEffect(ep,27204311,RESET_PHASE|PHASE_END,0,1) end end)
+	Duel.RegisterEffect(ge,0)""", "count.lua")
+	p = Play([WARWOLF], {6: 27204311})
+	d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+	finish(d)
+	eq(p.asked, [], "asked")
+	eq({s: d.codes(s, "mzone") for s in SEATS}, {0: [27204312], 1: [], 6: [27204311], 7: []}, "monsters")
+
+
+@rulebook
+def lazion_returns_the_graveyard_of_the_opponent_it_battled():
+	d, p = battle_scene(7, (92435533, 7, "hand"), (WARWOLF, 1, "mzone"), *[(FILLER, s, "grave") for s in SEATS],
+	                    attack=92435533, opponent=1)
+	p.actions = [92435533]
+	play(d, p, 200)
+	eq({s: len(d.cards(s, "grave")) for s in SEATS}, {0: 1, 1: 0, 6: 1, 7: 1}, "Graveyards")
+
+
+@rulebook
+def trishula_banishes_from_one_opponent():
+	tuner, other = 97268402, WARWOLF
+	d = scene((tuner, 0, "mzone", 0), (other, 0, "mzone", 1), (other, 0, "mzone", 2), (52687916, 0, "extra"),
+	          *[(FILLER, s, "grave") for s in (1, 6, 7)], *one_each(seats=(1, 6, 7)), *[(FILLER, s, "hand") for s in (1, 6, 7)])
+	d.start()
+	d.lua("for c in Duel.GetFieldGroup(0,LOCATION_MZONE,0):Iter() do local e=Effect.CreateEffect(c) e:SetType(EFFECT_TYPE_SINGLE)"
+	      " e:SetCode(EFFECT_CHANGE_LEVEL) e:SetValue(3) c:RegisterEffect(e) end", "levels.lua")
+	p = Play([52687916], opponent=6)
+	d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+	finish(d)
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq({s: len(d.cards(s, "removed")) for s in SEATS}, {0: 0, 1: 0, 6: 3, 7: 0}, "banished")
+
+
+@rulebook
+def dangerous_machine_targets_an_opponent_before_the_roll():
+	d = scene((76895648, 0, "szone"), *[(FILLER, s, "hand") for s in SEATS])
+	p = Play([], turn=0, opponent=6)
+	d.start()
+	d.lua("local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_TOSS_DICE_NEGATE)"
+	      " e:SetOperation(function() Duel.SetDiceResult(4) end) Duel.RegisterEffect(e,0)", "dice.lua")
+	d.run(p, max_prompts=30, until=lambda duel, m: p.done)
+	finish(d)
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	order = [m.type for m in d.messages if m.type in (MSG["SELECT_OPPONENT"], MSG_TOSS_DICE)]
+	eq(order, [MSG["SELECT_OPPONENT"], MSG_TOSS_DICE], "order")
+	eq({s: len(d.cards(s, "hand")) for s in SEATS}, {0: 2, 1: 1, 6: 2, 7: 1}, "hands")
+
+
+@rulebook
+def cyber_dragon_one_opponent_is_enough():
+	d = scene((70095154, 0, "hand"), (WARWOLF, 6, "mzone"))
+	p = play(d, Play([70095154]))
+	eq(p.asked, [], "asked")
+	eq(d.codes(0, "mzone"), [70095154], "summoned")
+
+
+@rulebook
+def odd_eyes_advent_needs_two_monsters_of_the_same_opponent():
+	ritual, extra = 23851033, 53262004
+	for zones, usable in (((1, 1), True), ((1, 6), False)):
+		d = scene((16494704, 0, "hand"), (ritual, 0, "hand"), (extra, 0, "extra"),
+		          *[(WARWOLF, s, "mzone", i) for i, s in enumerate(zones)])
+		seen = []
+		p = Play([])
+		p.handlers["select_idlecmd"] = lambda duel, m: seen.append([c["code"] for c in m.data["activate"]])
+		d.start()
+		d.run(p, max_prompts=10, until=lambda duel, m: bool(seen))
+		eq(16494704 in seen[0], usable, f"usable with monsters at {zones}")
+
+
+@rulebook
+def summonite_opponent_chosen_on_resolution():
+	d = scene((91592030, 0, "szone", 0, 8), *[(WARWOLF, 0, "grave")] * 3)
+	p = play(d, Play([91592030], opponent=7))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq([m.player for m in d.messages if m.type == MSG["SELECT_OPTION"]], [7], "who decides")
+	names = [m.type for m in d.messages if m.type in (MSG_CHAIN_SOLVING, MSG["SELECT_OPPONENT"])]
+	eq(names, [MSG_CHAIN_SOLVING, MSG["SELECT_OPPONENT"]], "chosen on resolution")
+
+
+@rulebook
+def painful_choice_opponent_chosen_on_resolution():
+	d = scene((74191942, 0, "hand"))
+	p = play(d, Play([74191942], opponent=6))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq(p.picks[-1][0], 6, "who picks")
+	eq(sorted(m.raw[0] for m in d.messages if m.type == MSG_CONFIRM_CARDS), [1, 6, 7], "shown to")
+	eq((len(d.cards(0, "hand")), len(d.cards(0, "grave"))), (2, 5), "hand and Graveyard")
+
+
+@rulebook
+def dragged_down_goes_around_the_table():
+	marks = {0: 46986414, 1: 74677422, 6: 71625222, 7: 40640057}
+	d = scene((16435215, 0, "hand"), *[(c, s, "hand") for s, c in marks.items()])
+	p = Play([16435215])
+
+	def pick(duel, m):
+		codes = [c["code"] for c in m.data["cards"]]
+		p.picks.append((m.player, m.data["cards"][0]["con"]))
+		own = [i for i, c in enumerate(codes) if c in marks.values()]
+		return resp_cards([own[0]])
+	p.handlers["select_card"] = pick
+	play(d, p)
+	eq(sorted(p.picks), [(0, 1), (1, 6), (6, 7), (7, 0)], "who picks from whom")
+	eq({s: d.codes(s, "grave") for s in SEATS}, {0: [marks[0], 16435215], 1: [marks[1]], 6: [marks[6]], 7: [marks[7]]}, "Graveyards")
+	eq({s: len(d.cards(s, "hand")) for s in SEATS}, {0: 2, 1: 1, 6: 1, 7: 1}, "hands")
+
+
+@rulebook
+def creature_swap_goes_around_the_table():
+	marks = {0: 46986414, 1: 74677422, 6: 71625222, 7: 40640057}
+	d = scene((31036355, 0, "hand"), *[(c, s, "mzone") for s, c in marks.items()])
+	p = play(d, Play([31036355]))
+	eq(p.asked, [], "asked")
+	eq({s: d.codes(s, "mzone") for s in SEATS}, {1: [marks[0]], 6: [marks[1]], 7: [marks[6]], 0: [marks[7]]}, "monsters")
+
+
+@rulebook
+def creature_swap_needs_a_monster_on_every_field():
+	d = scene((31036355, 0, "hand"), *one_each(seats=(0, 1, 6)))
+	seen = []
+	p = Play([])
+	p.handlers["select_idlecmd"] = lambda duel, m: seen.append([c["code"] for c in m.data["activate"]])
+	d.start()
+	d.run(p, max_prompts=10, until=lambda duel, m: bool(seen))
+	eq(31036355 in seen[0], False, "usable")
+
+
+@rulebook
+def kaiju_slumber_one_for_you_one_for_a_chosen_opponent():
+	d = scene((99330325, 0, "hand"), (55063751, 0, "deck"), (28674152, 0, "deck"), *one_each())
+	p = play(d, Play([99330325], opponent=6))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq(monsters(d), {0: 1, 1: 0, 6: 1, 7: 0}, "monsters")
+
+
+def disabled(d, seat):
+	d.lua(f"for c in Duel.GetFieldGroup({seat},LOCATION_MZONE,0):Iter() do Debug.Message(tostring(c:IsDisabled())) end")
+	return d.script_log[-1] == "true"
+
+
+@rulebook
+def skill_drain_every_field():
+	d = scene((82732705, 6, "szone", 0, 1), *one_each(code=70095154))
+	play(d, Play([]))
+	eq([disabled(d, s) for s in SEATS], [True] * 4, "negated")
+
+
+@rulebook
+def plasma_all_opponents():
+	d = scene((83965310, 6, "mzone"), *one_each(code=70095154, seats=(0, 1, 7)))
+	play(d, Play([]))
+	eq([disabled(d, s) for s in SEATS], [True, True, False, True], "negated")
+
+
+@rulebook
+def tyranno_attacks_every_monster_of_every_opponent():
+	d = scene((18940556, 7, "mzone"), *one_each(seats=(0, 1, 6)), (WARWOLF, 0, "mzone", 1))
+	p = Play([], turn=7, battle=True)
+
+	def battle(duel, m):
+		return resp_idle(1, 0) if m.data["attack"] else None
+	p.handlers["select_battlecmd"] = battle
+	play(d, p, 300)
+	eq(monsters(d), {0: 0, 1: 0, 6: 0, 7: 1}, "monsters")
+	eq(d.lp()[7], 8000, "LP")
+
+
+@rulebook
+def relay_soul_its_user_loses():
+	d = scene((42776960, 0, "szone", 0, 8), (WARWOLF, 0, "hand"), (53129443, 0, "hand"))
+	d.start()
+	p = Play([42776960, 53129443])
+	d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+	finish(d)
+	eq(d.lost(), [0], "lost")
+
+
+@rulebook
+def kristya_nobody_special_summons():
+	d = scene((59509952, 6, "mzone"), (70095154, 0, "hand"), (WARWOLF, 1, "mzone"))
+	seen = []
+	p = Play([])
+	p.handlers["select_idlecmd"] = lambda duel, m: seen.append([c["code"] for c in m.data["spsummon"]])
+	d.start()
+	d.run(p, max_prompts=10, until=lambda duel, m: bool(seen))
+	eq(seen[0], [], "Special Summons")
+
+
+@rulebook
+def dark_world_dealings_every_player():
+	d = scene((74117290, 0, "hand"))
+	p = play(d, Play([74117290]))
+	eq(p.asked, [], "asked")
+	eq({s: (len(d.cards(s, "hand")), len(d.cards(s, "grave"))) for s in SEATS}, {0: (1, 2), 1: (0, 1), 6: (0, 1), 7: (0, 1)}, "hand, Graveyard")
+
+
+@rulebook
+def hyperion_targets_any_field():
+	d = scene((63101468, 0, "mzone"), (55794644, 0, "grave"), *[(JAR, s, "szone", 0, 8) for s in SEATS], (74117290, 1, "szone", 1, 8))
+	p = Play([], {1: JAR, 0: 63101468})
+	play(d, p)
+	eq(sorted({c[1] for c in p.picks[-1][1]}), [0, 1, 6, 7], "fields offered")
+
+
+@rulebook
+def exciton_knight_chosen_opponent_takes_no_damage():
+	d = scene((46772449, 0, "mzone"), *[(FILLER, s, "hand") for s in (1, 1, 6, 6, 6)], *one_each(seats=(1, 6, 7)))
+	d.start()
+	d.lua("local c=Duel.GetFieldGroup(0,LOCATION_MZONE,0):GetFirst() Duel.Overlay(c,Duel.GetFieldGroup(0,LOCATION_DECK,0):GetFirst())")
+	p = Play([46772449], opponent=6)
+	d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+	finish(d)
+	eq(p.asked, [(0, [1, 6])], "asked")
+	eq(monsters(d), {0: 1, 1: 0, 6: 0, 7: 0}, "monsters")
+	d.lua("for _,s in ipairs{1,6,7} do Debug.Message(tostring(Duel.IsPlayerAffectedByEffect(s,EFFECT_NO_EFFECT_DAMAGE)~=nil)) end")
+	eq(d.script_log[-3:], ["false", "true", "false"], "no damage")
+
+
+@rulebook
+def psychic_end_punisher_by_opponent():
+	d = scene((60465049, 0, "mzone"), (12580477, 1, "hand"))
+	d.start()
+	d.lua("local c=Duel.GetFieldGroup(0,LOCATION_MZONE,0):GetFirst() local e=Effect.CreateEffect(c) e:SetType(EFFECT_TYPE_SINGLE)"
+	      " e:SetCode(EFFECT_CHANGE_SUMMON_TYPE) c:SetStatus(STATUS_PROC_COMPLETE,true)"
+	      " Duel.SetLP(0,4000) Duel.SetLP(1,3000) Duel.SetLP(6,5000) Duel.SetLP(7,4000)")
+	raise AssertionError("not written")
+
+
+def main():
+	names = sys.argv[1:]
+	failed = 0
+	for group, f in TESTS:
+		if names and f.__name__ not in names and group not in names:
+			continue
+		try:
+			f()
+			print("PASS ", f.__name__)
+		except Exception as e:  # noqa: BLE001
+			failed += 1
+			print("FAIL ", f.__name__, "|", e if isinstance(e, AssertionError) else traceback.format_exc())
+	print("failed:", failed)
+	return 1 if failed else 0
+
+
+if __name__ == "__main__":
+	sys.exit(main())
