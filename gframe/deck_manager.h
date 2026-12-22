@@ -59,6 +59,23 @@ enum class DuelAllowedCards {
 	ALLOWED_CARDS_PRERELEASE_CUSTOM
 	
 };
+// Domain and Genesys are played with official cards only: returns the same
+// setting without custom or other unofficial cards.
+constexpr DuelAllowedCards OfficialCardsOnly(DuelAllowedCards allowed) {
+	switch(allowed) {
+	case DuelAllowedCards::ALLOWED_CARDS_OCG_ONLY:
+	case DuelAllowedCards::ALLOWED_CARDS_OCG_CUSTOM:
+		return DuelAllowedCards::ALLOWED_CARDS_OCG_ONLY;
+	case DuelAllowedCards::ALLOWED_CARDS_TCG_ONLY:
+	case DuelAllowedCards::ALLOWED_CARDS_TCG_CUSTOM:
+		return DuelAllowedCards::ALLOWED_CARDS_TCG_ONLY;
+	case DuelAllowedCards::ALLOWED_CARDS_OCG_TCG:
+	case DuelAllowedCards::ALLOWED_CARDS_OCG_TCG_CUSTOM:
+		return DuelAllowedCards::ALLOWED_CARDS_OCG_TCG;
+	default:
+		return DuelAllowedCards::ALLOWED_CARDS_WITH_PRERELEASE;
+	}
+}
 class DeckManager {
 private:
 	size_t null_lflist_index = ~size_t();

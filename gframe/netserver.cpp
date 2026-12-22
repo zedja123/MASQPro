@@ -368,6 +368,9 @@ void NetServer::HandleCTOSPacket(DuelPlayer* dp, uint8_t* data, uint32_t len) {
 		if(hash == 1)
 			pkt.info.lflist = gdeckManager->_lfList[0].hash;
 		const auto* lflist = gdeckManager->GetLFList(pkt.info.lflist);
+		// Domain and Genesys: official cards only.
+		if(lflist && (lflist->genesys || lflist->domain))
+			pkt.info.rule = static_cast<uint8_t>(OfficialCardsOnly(static_cast<DuelAllowedCards>(pkt.info.rule)));
 		// Genesys lists force the Genesys field: no Pendulum Zones, no Extra
 		// Monster Zones, no Link or Pendulum Monsters.
 		if(lflist && lflist->genesys) {
