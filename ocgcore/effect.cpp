@@ -20,6 +20,9 @@ bool effect_sort_by_id::operator()(effect* e1, effect* e2) const {
 bool effect_sort_by_initial_id::operator()(effect* e1, effect* e2) const {
 	return e1->initial_id < e2->initial_id;
 }
+bool effect_sort_by_creation::operator()(const effect* e1, const effect* e2) const {
+	return e1->serial < e2->serial;
+}
 int32_t effect::is_disable_related() {
 	if (code == EFFECT_IMMUNE_EFFECT || code == EFFECT_DISABLE || code == EFFECT_CANNOT_DISABLE || code == EFFECT_FORBIDDEN)
 		return TRUE;
@@ -889,8 +892,10 @@ int32_t effect::get_speed() {
 effect* effect::clone(int32_t majestic) {
 	effect* ceffect = pduel->new_effect();
 	int32_t ref = ceffect->ref_handle;
+	const auto serial_ = ceffect->serial;
 	*ceffect = *this;
 	ceffect->ref_handle = ref;
+	ceffect->serial = serial_;
 	ceffect->handler = nullptr;
 	if(condition)
 		ceffect->condition = pduel->lua->clone_lua_ref(condition);

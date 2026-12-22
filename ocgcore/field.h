@@ -190,7 +190,7 @@ struct player_info {
 };
 struct field_effect {
 	using oath_effects = std::unordered_map<effect*, effect*>;
-	using effect_collection = std::unordered_set<effect*>;
+	using effect_collection = std::set<effect*, effect_sort_by_creation>;
 	using gain_effects = std::unordered_map<card*, effect*>;
 	struct grant_effect_container {
 		std::unordered_map<effect*, gain_effects> unsorted;
@@ -301,7 +301,14 @@ using return_card_code = return_card_generic<std::pair<uint32_t, uint32_t>>;
 struct processor {
 	using option_vector = std::vector<uint64_t>;
 	using processor_list = std::list<processor_unit>;
-	using delayed_effect_collection = std::set<std::pair<effect*, tevent>>;
+	struct delayed_effect_sort {
+		using value = std::pair<effect*, tevent>;
+		bool operator()(const value& a, const value& b) const {
+			const effect_sort_by_creation before;
+			return before(a.first, b.first) || (!before(b.first, a.first) && a.second < b.second);
+		}
+	};
+	using delayed_effect_collection = std::set<std::pair<effect*, tevent>, delayed_effect_sort>;
 	using effect_count_map = std::unordered_map<uint64_t, uint32_t>;
 	struct chain_limit_t {
 		chain_limit_t(int32_t f, int32_t p): function(f), player(p) {}
@@ -386,9 +393,9 @@ struct processor {
 	effect_set_v disfield_effects;
 	effect_set_v extra_mzone_effects;
 	effect_set_v extra_szone_effects;
-	std::set<effect*> reseted_effects;
+	std::set<effect*, effect_sort_by_creation> reseted_effects;
 	std::unordered_map<card*, uint32_t> readjust_map;
-	std::unordered_set<card*> unique_cards[SEAT_SLOTS];
+	card_set unique_cards[SEAT_SLOTS];
 	effect_count_map effect_count_code;
 	effect_count_map effect_count_code_duel;
 	effect_count_map effect_count_code_chain;

@@ -47,6 +47,7 @@ public:
 	uint32_t flag[2]{};
 	uint32_t id{};
 	uint32_t initial_id{};
+	uint64_t serial{}; // order of creation
 	uint32_t reset_flag{};
 	uint32_t count_code{};
 	uint32_t hint_timing[2]{};

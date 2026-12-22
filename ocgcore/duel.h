@@ -68,6 +68,7 @@ public:
 	std::unordered_set<card*> assumes;
 	std::unordered_set<group*> groups;
 	std::unordered_set<effect*> effects;
+	uint64_t effects_created{};
 	std::unordered_set<effect*> uncopy;
 
 	std::unordered_map<uint32_t, card_data> data_cache;

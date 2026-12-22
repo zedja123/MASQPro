@@ -22,7 +22,7 @@ LIB = CACHE / "libocgcore.so"
 LUA = ROOT / "lua" / "src"
 LUA_EXCLUDE = {"lbitlib", "lcorolib", "ldblib", "linit", "loadlib", "loslib", "ltests", "lua", "luac",
                "lutf8lib", "onelua"}
-JOBS = 2
+JOBS = os.cpu_count() or 2
 
 
 def jobs(clean):

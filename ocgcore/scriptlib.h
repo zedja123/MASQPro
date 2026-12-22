@@ -211,6 +211,12 @@ namespace scriptlib {
 			return def;
 		return lua_get_player(L, idx);
 	}
+	// a player in the lowest byte and flags above it (the last parameter of the fusion functions)
+	inline uint32_t lua_get_player_flags(lua_State* L, int idx) {
+		const auto value = lua_get<uint32_t, PLAYER_NONE>(L, idx);
+		const uint8_t player = value & 0xff;
+		return (value & ~0xffu) | (player == PLAYER_NONE ? player : decode_player(lua_get<duel*>(L), player));
+	}
 	inline void lua_push_player(lua_State* L, uint32_t seat) {
 		lua_pushinteger(L, encode_player(lua_get<duel*>(L), seat));
 	}

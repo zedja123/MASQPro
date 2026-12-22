@@ -1964,7 +1964,7 @@ LUA_FUNCTION(CheckFusionMaterial) {
 		cg = pduel->new_group(_pcard);
 	else
 		cg = lua_get<group*>(L, 3);
-	auto chkf = lua_get_player(L, 4, PLAYER_NONE);
+	auto chkf = lua_get_player_flags(L, 4);
 	lua_pushboolean(L, self->fusion_check(pgroup, cg, chkf));
 	return 1;
 }

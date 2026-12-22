@@ -464,7 +464,8 @@ void interpreter::push_param(lua_State* L, bool is_coroutine) {
 				lua_pushinteger(L, param.integer);
 			break;
 		case LuaParam::PLAYER:
-			lua_pushinteger(L, scriptlib::encode_player(pduel, static_cast<uint32_t>(param.integer)));
+			// flags may come above the player
+			lua_pushinteger(L, scriptlib::encode_player(pduel, static_cast<uint32_t>(param.integer) & 0xff) | (static_cast<uint32_t>(param.integer) & ~0xffu));
 			break;
 		case LuaParam::STRING:
 			lua_pushstring(L, static_cast<const char*>(param.ptr));

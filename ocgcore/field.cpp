@@ -57,6 +57,13 @@ void chain::set_triggering_state(card* pcard) {
 	pcard->get_set_card(setcode);
 }
 bool tevent::operator< (const tevent& rhs) const {
+	// addresses only where nothing else tells two events apart: their order would not be the same in a replay
+	const auto order = [](const tevent& e) {
+		return std::make_tuple(e.global_id, e.event_code, e.trigger_card ? e.trigger_card->cardid : 0,
+							   e.reason_effect ? e.reason_effect->serial : 0);
+	};
+	if(const auto a = order(*this), b = order(rhs); a != b)
+		return a < b;
 	return std::tie(trigger_card, event_cards, reason_effect,
 					event_code, event_value, reason,
 					event_player, reason_player, global_id) <

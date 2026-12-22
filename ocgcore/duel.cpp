@@ -85,6 +85,7 @@ card* duel::new_card(uint32_t code) {
 }
 effect* duel::new_effect() {
 	effect* peffect = new effect(this);
+	peffect->serial = ++effects_created;
 	effects.insert(peffect);
 	lua->register_effect(peffect);
 	return peffect;

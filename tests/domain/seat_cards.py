@@ -716,6 +716,22 @@ def effects_that_only_check_the_opponent_dont_ask():
 
 
 @heldout
+def contact_fusion_uses_only_cards_of_its_player():
+	# the last parameter of the fusion functions is a player with flags above it
+	d = scene((15661378, 0, "extra"), (WARWOLF, 0, "mzone", 0), (FILLER, 0, "mzone", 1), (34022970, 0, "mzone", 2), *one_each(seats=(1, 6, 7)))
+	asked = []
+
+	def materials(duel, m):
+		asked.append((m.raw[1], m.raw[2]))
+		return None
+	p = play(d, Play([15661378], select_unselect_card=materials))
+	eq(d.codes(0, "mzone"), [15661378], "field")
+	eq(len(d.codes(0, "removed")), 3, "banished")
+	eq(asked[0], (0, 1), "the first choice can be cancelled")
+	eq(monsters(d), {0: 1, 1: 1, 6: 1, 7: 1}, "monsters")
+
+
+@heldout
 def reasoning():
 	d = scene((58577036, 0, "hand"))
 	p = play(d, Play([58577036], opponent=7))
