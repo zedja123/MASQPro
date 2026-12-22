@@ -1459,8 +1459,7 @@ int GenericDuel::Analyze(CoreUtils::Packet packet) {
 	return return_value;
 }
 void GenericDuel::GetResponse(DuelPlayer* dp, void* pdata, uint32_t len) {
-	last_replay.Write<uint8_t>(len, false);
-	last_replay.WriteData(pdata, len);
+	last_replay.WriteResponse(pdata, len);
 	OCG_DuelSetResponse(pduel, pdata, len);
 	GetAtPos(dp->type).player->state = 0xff;
 	/*if(host_info.time_limit) {

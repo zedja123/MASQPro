@@ -78,6 +78,7 @@ RandomPolicy.on_select_opponent = lambda self, duel, m: i32(self.rng.randrange(l
 class SeatDuel(Duel):
 	def __init__(self, players=4, seed=1, flags=DUEL_MODE_MR5 | DUEL_PSEUDO_SHUFFLE | DUEL_DOMAIN, lp=8000):
 		self.seats = SEATS[players]
+		self.log = []
 		extra = MultiplayerOptions(players, Player(lp, 0, 1), Player(lp, 0, 1))
 		plain = lib.OCG_CreateDuel
 		try:
@@ -122,13 +123,30 @@ class SeatDuel(Duel):
 	def leave(self, seat, reason=0):
 		"""The player surrenders or disconnects. Returns how many players are left."""
 		self._answered = self._last_prompt.player == seat
+		self.log.append((seat, reason))
 		return lib.OCG_DuelRemovePlayer(self.ptr, seat, reason)
 
 	def respond(self, data):
 		if getattr(self, "_answered", False):
 			self._answered = False
 			return
+		self.log.append(data)
 		super().respond(data)
+
+	def replay(self, log):
+		"""Repeat a duel from its log, as a replay file holds it: responses (bytes) and players who left (seat, reason)."""
+		log = iter(log)
+		while (m := self.step()) is not None:
+			for entry in log:
+				if isinstance(entry, bytes):
+					self.respond(entry)
+					break
+				self.leave(*entry)
+				if self._answered:
+					self._answered = False
+					break
+			else:
+				return
 
 	def eliminated(self):
 		"""{seat: reason} of the players who were taken out of the duel."""

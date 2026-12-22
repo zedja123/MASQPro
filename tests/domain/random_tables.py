@@ -6,8 +6,10 @@ functions that got "your opponent" without one chosen, prompts that can't be ans
 
 With low LP players are eliminated early; --leave makes players surrender at random moments. After an
 elimination: no card of that player is left, they are not asked anything and have no further turn.
+Every duel is repeated from its responses and the players who left, like a replay: same messages.
 """
 import argparse
+import hashlib
 import os
 import random
 import re
@@ -54,17 +56,21 @@ def child(seed, players, prompts, lp, leave):
 					duel.ended = True
 			return super().respond(duel, m)
 	main_deck, extra, monsters = card_pool()
-	rng = random.Random(seed)
-	d = SeatDuel(players, seed=seed)
-	d.lua("".join(f"Debug.SetPlayerInfo({s},{lp},5,1) " for s in d.seats), "hands.lua")
-	for s in d.seats:
-		m, e = deck(rng, main_deck, extra)
-		for c in m:
-			d.add(c, s, "deck")
-		for c in e:
-			d.add(c, s, "extra")
-		d.add(rng.choice(monsters), s, LOCATION_DECK_MASTER, pos=0x0A)
-	d.start()
+
+	def table():
+		rng = random.Random(seed)
+		d = SeatDuel(players, seed=seed)
+		d.lua("".join(f"Debug.SetPlayerInfo({s},{lp},5,1) " for s in d.seats), "hands.lua")
+		for s in d.seats:
+			m, e = deck(rng, main_deck, extra)
+			for c in m:
+				d.add(c, s, "deck")
+			for c in e:
+				d.add(c, s, "extra")
+			d.add(rng.choice(monsters), s, LOCATION_DECK_MASTER, pos=0x0A)
+		d.start()
+		return d
+	d = table()
 	try:
 		d.run(Leaver(seed), max_prompts=prompts)
 	except Exception as ex:  # noqa: BLE001
@@ -72,6 +78,14 @@ def child(seed, players, prompts, lp, leave):
 			print("PROBLEM", f"{type(ex).__name__}: {str(ex)[:200]}".replace("\n", " "))
 	for e in check_eliminated(d):
 		print("PROBLEM", e)
+	print("DIGEST", hashlib.sha1(repr([(m.type, m.raw) for m in d.messages]).encode()).hexdigest()[:16])
+	again = table()
+	again.replay(d.log)
+	a, b = [[(m.type, m.raw) for m in x.messages] for x in (d, again)]
+	if b[:len(a)] != a:  # the repeated duel also shows what the last response did
+		n = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+		print("PROBLEM", "the replay differs")
+		print("DIFF", n, len(a), len(b), a[n:n + 2], b[n:n + 2])
 	print("OUT", len(d.eliminated()))
 	for e in d.errors:
 		print("PROBLEM", e[:300].replace("\n", " "))
