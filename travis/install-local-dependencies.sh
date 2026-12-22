@@ -13,7 +13,7 @@ if [[ ! -z $USE_IRRKLANG ]]; then
     curl --retry 5 --connect-timeout 30 --location --remote-header-name --remote-name http://www.ambiera.at/downloads/irrKlang-64bit-1.6.0.zip
     echo Extracting irrKlang64...
     if [[ "$TRAVIS_OS_NAME" == "windows" ]]; then
-        unzip -uo irrKlang-64bit-1.6.0.zip > /dev/null
+        ./travis/extract-zip.sh irrKlang-64bit-1.6.0.zip
     else
         7z x irrKlang-64bit-1.6.0.zip
     fi
@@ -42,7 +42,7 @@ if [[ "$TARGET_OS" == "windows" ]]; then
         # We wrap irrKlang32's extract because its zip has a hidden macOS directory that we don't want
         curl --retry 5 --connect-timeout 30 --location --remote-header-name --remote-name https://www.ambiera.at/downloads/irrKlang-32bit-1.6.0.zip
         echo Extracting irrKlang32...
-        unzip -uo irrKlang-32bit-1.6.0.zip -d irrKlang-tmp > /dev/null
+        ./travis/extract-zip.sh irrKlang-32bit-1.6.0.zip irrKlang-tmp
         # Merge 32-bit binaries into folder
         mv irrKlang-tmp/irrKlang-1.6.0/bin/win32-gcc irrKlang/bin/win32-gcc
         mv irrKlang-tmp/irrKlang-1.6.0/bin/win32-visualStudio irrKlang/bin/win32-visualStudio
@@ -57,7 +57,7 @@ if [[ "$TARGET_OS" == "windows" ]]; then
     IRRLICHT_REV=7071bec37b1aa1a663f662dc1372f9e476aae009
     curl --retry 5 --connect-timeout 30 --location --output irrlicht1-8-4-$IRRLICHT_REV.zip https://github.com/edo9300/irrlicht1-8-4/archive/$IRRLICHT_REV.zip
     echo Extracting irrlicht... this may take some time.
-    unzip -uo irrlicht1-8-4-$IRRLICHT_REV.zip > /dev/null
+    ./travis/extract-zip.sh irrlicht1-8-4-$IRRLICHT_REV.zip
     mv irrlicht1-8-4-$IRRLICHT_REV/include irrlicht/include
     # Technically, only code files need to be moved, and code files in lzma and aesGladman, but this is easier
     mv irrlicht1-8-4-$IRRLICHT_REV/source/Irrlicht irrlicht/src
@@ -71,7 +71,7 @@ fi
 if [[ "$TRAVIS_OS_NAME" == "windows" ]]; then
 	# install UPX
 	curl --retry 5 --connect-timeout 30 --location --remote-header-name --remote-name https://github.com/upx/upx/releases/download/v3.96/upx-3.96-win64.zip
-    unzip -uo upx-3.96-win64.zip > /dev/null
+    ./travis/extract-zip.sh upx-3.96-win64.zip
     mv upx-3.96-win64/upx.exe upx.exe
     rm -rf upx-3.96-win64
     rm upx-3.96-win64.zip

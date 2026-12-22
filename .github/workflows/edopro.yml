@@ -189,7 +189,7 @@ jobs:
       shell: bash
       run: |
         curl -L https://github.com/rainers/cv2pdb/releases/download/v0.54/cv2pdb-0.54.zip -o cv2pdb.zip
-        unzip -o cv2pdb.zip
+        ./travis/extract-zip.sh cv2pdb.zip
     - name: Generate pdb
       shell: bash
       run: |
