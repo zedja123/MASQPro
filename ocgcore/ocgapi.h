@@ -39,6 +39,9 @@ OCGAPI void OCG_StartDuel(OCG_Duel ocg_duel);
 OCGAPI int OCG_DuelProcess(OCG_Duel ocg_duel);
 OCGAPI void* OCG_DuelGetMessage(OCG_Duel ocg_duel, uint32_t* length);
 OCGAPI void OCG_DuelSetResponse(OCG_Duel ocg_duel, const void* buffer, uint32_t length);
+/* A player surrendered or left: from now on nobody is asked for them, and they are taken out of the duel
+   as soon as nothing is resolving. Returns how many players are left; the duel is over with 1 or 0. */
+OCGAPI int OCG_DuelRemovePlayer(OCG_Duel ocg_duel, uint8_t team, uint8_t reason);
 OCGAPI int OCG_LoadScript(OCG_Duel ocg_duel, const char* buffer, uint32_t length, const char* name);
 
 OCGAPI uint32_t OCG_DuelQueryCount(OCG_Duel ocg_duel, uint8_t team, uint32_t loc);

@@ -505,6 +505,27 @@ def swords_of_revealing_light():
 
 
 @heldout
+def heat_wave_until_the_own_turn():
+	# "until your next Draw Phase", written as "until the end of the next turn"
+	d = scene((45141013, 0, "hand"), *[(71413901, s, "hand") for s in SEATS])
+	seen = []
+
+	def look(duel, m):
+		if len(seen) < 5 and duel.turn > len(seen):
+			seen.append(71413901 in [c["code"] for c in m.data["summon"]])
+	p = Play([45141013])
+	d.turn = 0
+	stage(d, p)
+	for s in (1, 6, 7, 0):
+		d.turn += 1
+		q = Play([], turn=s)
+		q.handlers["select_idlecmd"] = look
+		d.run(q, max_prompts=100, until=lambda duel, m: q.done)
+	eq(seen, [False, False, False, True], "Normal Summon in the turns of the others and the own next turn")
+	finish(d)
+
+
+@heldout
 def burden_of_the_mighty():
 	d = scene((44947065, 6, "szone", 0, 1), *one_each())
 	play(d, Play([]))

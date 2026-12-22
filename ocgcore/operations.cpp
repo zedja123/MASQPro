@@ -424,7 +424,7 @@ bool field::process(Processors::Draw& arg) {
 			returns.set<int32_t>(0, 0);
 			return TRUE;
 		}
-		if(count == 0) {
+		if(count == 0 || !is_playing(playerid)) {
 			returns.set<int32_t>(0, 0);
 			return TRUE;
 		}
@@ -540,8 +540,8 @@ bool field::process(Processors::Damage& arg) {
 	switch(arg.step) {
 	case 0: {
 		effect_set eset;
-		returns.set<uint32_t>(0, amount);
-		if(amount == 0)
+		returns.set<uint32_t>(0, is_playing(playerid) ? amount : 0);
+		if(amount == 0 || !is_playing(playerid))
 			return TRUE;
 		if(!(reason & REASON_RDAMAGE)) {
 			filter_player_effect(playerid, EFFECT_REVERSE_DAMAGE, &eset);
@@ -644,8 +644,8 @@ bool field::process(Processors::Recover& arg) {
 	switch(arg.step) {
 	case 0: {
 		effect_set eset;
-		returns.set<uint32_t>(0, amount);
-		if(amount == 0)
+		returns.set<uint32_t>(0, is_playing(playerid) ? amount : 0);
+		if(amount == 0 || !is_playing(playerid))
 			return TRUE;
 		if(!(reason & REASON_RRECOVER)) {
 			filter_player_effect(playerid, EFFECT_REVERSE_RECOVER, &eset);
@@ -1643,13 +1643,13 @@ bool field::process(Processors::TrapMonsterAdjust& arg) {
 		[[fallthrough]];
 	}
 	case 3: {
-		if(++seat_offset < seats().size())
+		if(++seat_offset < seats_from(infos.turn_player))
 			arg.step = 0;
 		return FALSE;
 	}
 	case 4: {
 		uint8_t tp = infos.turn_player;
-		for(uint8_t i = 0; i < seats().size(); ++i) {
+		for(uint8_t i = 0; i < seats_from(infos.turn_player); ++i) {
 			for(auto& pcard : core.trap_monster_adjust_set[tp]) {
 				pcard->reset(RESET_TURN_SET, RESET_EVENT);
 				if(!is_flag(DUEL_TRAP_MONSTERS_NOT_USE_ZONE))

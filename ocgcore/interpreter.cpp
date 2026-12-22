@@ -141,6 +141,60 @@ uint8_t interpreter::seat_rule(int32_t operation) {
 	lua_pop(L, 3);
 	return res;
 }
+uint16_t interpreter::own_turn_count(uint32_t reset, uint16_t count) {
+	const auto* field = pduel->game_field;
+	constexpr uint32_t any_turn = RESET_PHASE | RESET_SELF_TURN | RESET_OPPO_TURN;
+	if(!field || !field->table.multi || count < 2 || (reset & any_turn) != any_turn || !view.source || !view.source->owner || !field->is_seat(view.self))
+		return count;
+	auto* L = current_state;
+	luaL_checkstack(L, 4, nullptr);
+	bool own = false;
+	const auto& data = view.source->owner->data;
+	lua_getglobal(L, "Seat");								//+1
+	lua_getfield(L, -1, "Rules");							//+1
+	for(uint32_t code : { data.code, data.alias }) {
+		if(own || !code)
+			continue;
+		if(lua_rawgeti(L, -1, code) == LUA_TTABLE) {		//+1
+			own = lua_getfield(L, -1, "turns") != LUA_TNIL;	//+1
+			lua_pop(L, 1);
+		}
+		lua_pop(L, 1);
+	}
+	lua_pop(L, 2);
+	if(!own)
+		return count;
+	// with two players: how many of those phases are in the player's own turns, and if the last one is
+	const bool passed = (reset & 0x3ff) < field->infos.phase;
+	bool mine = (field->infos.turn_player == view.self) != passed;
+	uint16_t own_turns = 0;
+	for(uint16_t i = 0; i < count; ++i, mine = !mine)
+		own_turns += mine;
+	const bool ends_in_mine = !mine;
+	// the same with everyone, up to that turn or to the one before the next
+	const auto& ring = field->table.ring;
+	auto next = [&](uint8_t p) {
+		uint8_t i = 0;
+		while(ring.seat[i] != p)
+			++i;
+		return ring.seat[(i + 1) % ring.size()];
+	};
+	auto seat = field->infos.turn_player;
+	if(passed)
+		seat = next(seat);
+	uint16_t res = 0;
+	while(true) {
+		if(seat == view.self) {
+			if(own_turns == 0)
+				return res;
+			--own_turns;
+		}
+		++res;
+		if(ends_in_mine && own_turns == 0)
+			return res;
+		seat = next(seat);
+	}
+}
 // The view of the function about to be called, from its parameters:
 // - "me" is the player given right after the effect, else the player of the effect;
 // - "my opponent" is the one bound by the caller, else the one the effect was made for, else the

@@ -98,21 +98,36 @@ struct seat_list {
 	}
 };
 struct seat_table {
-	seat_list all;
+	seat_list all;	// players still in the duel
+	seat_list ring;	// every seat that had a player: an eliminated one keeps its number and its place
 	bool multi{ false };
 	explicit seat_table(uint32_t players) : multi(players > 2) {
 		constexpr uint8_t order[4] = { 0, 1, SEAT_THIRD, SEAT_FOURTH };
 		all.count = static_cast<uint8_t>(players);
 		for(uint8_t i = 0; i < all.count; ++i)
 			all.seat[i] = order[i];
+		ring = all;
+	}
+	void remove(uint8_t p) {
+		uint8_t n = 0;
+		for(uint8_t i = 0; i < all.count; ++i) {
+			if(all.seat[i] != p)
+				all.seat[n++] = all.seat[i];
+		}
+		all.count = n;
 	}
 	// next player in turn order
 	uint8_t next(uint8_t p) const {
 		if(!multi)
 			return 1 - p;
-		for(uint8_t i = 0; i < all.count; ++i) {
-			if(all.seat[i] == p)
-				return all.seat[(i + 1) % all.count];
+		for(uint8_t i = 0; i < ring.count; ++i) {
+			if(ring.seat[i] != p)
+				continue;
+			for(uint8_t k = 1; k <= ring.count; ++k) {
+				const auto seat = ring.seat[(i + k) % ring.count];
+				if(all.has(seat))
+					return seat;
+			}
 		}
 		return all.seat[0];
 	}
@@ -434,6 +449,8 @@ struct processor {
 	uint32_t direct_attack_seats{};
 	bool selfdes_disabled;
 	bool overdraw[SEAT_SLOTS];
+	bool left[SEAT_SLOTS]{};	// surrendered or disconnected
+	uint8_t lost_reason[SEAT_SLOTS]{};
 	bool lost[SEAT_SLOTS]{};	// duels with more than two players: lost by the effect of a card
 	int32_t check_level;
 	bool shuffle_check_disabled;
@@ -507,7 +524,18 @@ public:
 	tevent nil_event;
 
 	const seat_list& seats() const { return table.all; }
-	bool is_seat(uint32_t p) const { return table.all.has(p); }
+	// an eliminated player's number stays valid: scripts see a player with no cards
+	bool is_seat(uint32_t p) const { return table.ring.has(p); }
+	bool is_playing(uint32_t p) const { return table.all.has(p); }
+	// seats to go through when starting from p with next_seat(): p counts even if eliminated
+	uint8_t seats_from(uint8_t p) const { return static_cast<uint8_t>(seats().size() + !is_playing(p)); }
+	// nobody can answer for this player
+	bool is_absent(uint8_t p) const { return table.multi && is_seat(p) && (!is_playing(p) || core.left[p]); }
+	bool auto_answer();
+	bool before_first_battle() const;
+	uint32_t find_losses();
+	void pass_skipped_turns(uint8_t from, uint8_t to);
+	void take_out_of_duel(card* pcard);
 	uint8_t next_seat(uint8_t p) const { return table.next(p); }
 	uint8_t facing_seat(uint8_t p) const { return table.facing(p); }
 	uint8_t battle_seat(uint8_t p) const;
@@ -528,7 +556,7 @@ public:
 	void bind_opponent(effect* peffect, uint8_t playerid, const tevent& e);
 	void choose_continuous_opponent(chain& ch);
 	card_vector opponent_monsters(uint8_t p) const;
-	void check_multi_win();
+	void check_multi_win(bool eliminate);
 	void insert_opponent_monsters(uint8_t playerid, std::set<uint32_t>* ids) const;
 	void shuffle_checked();
 	void clear_shuffle_checks();
@@ -735,6 +763,7 @@ public:
 	bool process(Processors::SolveChain& arg);
 	bool process(Processors::RefreshLoc& arg);
 	bool process(Processors::Adjust& arg);
+	bool process(Processors::Eliminate& arg);
 	bool process(Processors::Startup& arg);
 	bool process(Processors::RefreshRelay& arg);
 	bool process(Processors::DomainReturn& arg);
@@ -856,6 +885,7 @@ public:
 #define CHAIN_CONTINUOUS_CARD	0x08
 #define CHAIN_ACTIVATING		0x10
 #define CHAIN_HAND_TRIGGER		0x20
+#define CHAIN_ELIMINATED		0x80	// its player lost: it does not resolve
 //#define CHAIN_DECK_EFFECT		0x40
 
 enum class CHAININFO {

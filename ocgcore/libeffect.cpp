@@ -144,6 +144,7 @@ LUA_FUNCTION(SetReset) {
 		c = 1;
 	if(v & (RESET_PHASE) && !(v & (RESET_SELF_TURN | RESET_OPPO_TURN)))
 		v |= (RESET_SELF_TURN | RESET_OPPO_TURN);
+	c = pduel->lua->own_turn_count(v, c);
 	self->reset_flag = v;
 	self->reset_count = c;
 	return 0;

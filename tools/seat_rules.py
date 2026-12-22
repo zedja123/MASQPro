@@ -14,6 +14,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
               next one in turn order
   battled     about the opponent that the monster battled
 
+"turns" marks "until your next turn" written as a number of phases of anyone's turn.
 "shared" marks scripts that keep one counter for the whole duel where others keep one per player.
 
 Effects where text and script don't agree are listed in the report, for a person to look at.
@@ -43,6 +44,7 @@ ACTIONS = ("Draw", "DiscardHand", "DiscardDeck", "Damage", "Recover", "SendtoGra
            "Remove", "Destroy", "Release", "SpecialSummon", "SpecialSummonStep", "SelectMatchingCard", "Select",
            "GetControl", "SetLP", "SwapDeckAndGrave", "PayLPCost", "SSet", "MoveToField")
 EACH = re.compile(r"\b(each player|both players|each of you|all players|each duelist|both duelists)\b", re.I)
+OWN_TURN = re.compile(r"\byour next (?:turn|(?:\d )?(?:draw|standby|main|battle|end) phase)", re.I)
 YOURS = re.compile(r"\b(your|the) opponents?\b|\bopponent's\b", re.I)
 
 
@@ -172,6 +174,14 @@ def goes_around(op):
 	return each_picks and given == {"tp", "1-tp"}
 
 
+def any_turn_count(source):
+	"""Whether an effect lasts more than one phase, not counted in the turns of one player."""
+	for reset, count in re.findall(r"\b((?:RESET\w*\|?)[\w|+]*PHASE\w*[\w|+]*)\)?,(?:0,|EFFECT_\w+,)?(\w+)", source):
+		if not re.search(r"RESET_(SELF|OPPO)_TURN", reset) and count not in ("0", "1"):
+			return True
+	return False
+
+
 def classify(card):
 	"""({operation name: rule}, [notes])"""
 	rules, notes = {}, []
@@ -211,6 +221,8 @@ def classify(card):
 			notes.append(f"{name}: {rules[name]} or {rule}, depending on the effect")
 	if re.search(r"\bev[=~]=(1-)?tp\b|\{0,1,PLAYER_ALL\}|SetLabel\((1-tp|tp|ep|rp|[^()]*Controler\(\))\)", card.source) and not wins:
 		notes.append("script: a player number is kept inside a value, which can point to the wrong player")
+	if OWN_TURN.search(card.text) and any_turn_count(card.source):
+		rules["turns"] = "own"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))
 	if keys == {"0"}:
 		rules["shared"] = "shared"

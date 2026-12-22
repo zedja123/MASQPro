@@ -127,6 +127,7 @@ LUA_STATIC_FUNCTION(RegisterFlagEffect) {
 		count = 1;
 	if(reset & (RESET_PHASE) && !(reset & (RESET_SELF_TURN | RESET_OPPO_TURN)))
 		reset |= (RESET_SELF_TURN | RESET_OPPO_TURN);
+	count = pduel->lua->own_turn_count(reset, count);
 	effect* peffect = pduel->new_effect();
 	peffect->effect_owner = playerid;
 	peffect->owner = pduel->game_field->temp_card;
@@ -1168,7 +1169,7 @@ LUA_STATIC_FUNCTION(Win) {
 		if(playerid != PLAYER_NONE && pduel->game_field->is_seat(self) && playerid != self) {
 			if(!pduel->game_field->is_player_affected_by_effect(self, EFFECT_CANNOT_LOSE_EFFECT)) {
 				core.lost[self] = true;
-				core.win_reason = reason;
+				core.lost_reason[self] = static_cast<uint8_t>(reason);
 			}
 		} else if(core.win_player == 5) {
 			core.win_player = playerid;
@@ -3590,7 +3591,10 @@ LUA_STATIC_FUNCTION(TossDice) {
 }
 LUA_STATIC_FUNCTION(RockPaperScissors) {
 	uint8_t repeat = lua_get<bool, true>(L, 1);
-	pduel->game_field->emplace_process<Processors::RockPaperScissors>(repeat);
+	if(const auto& view = pduel->lua->view; pduel->game_field->table.multi && pduel->game_field->is_seat(view.self))
+		pduel->game_field->emplace_process<Processors::RockPaperScissors>(repeat, view.self, view.bound() ? view.opponent : pduel->game_field->next_seat(view.self));
+	else
+		pduel->game_field->emplace_process<Processors::RockPaperScissors>(repeat);
 	return yieldk({
 		lua_pushinteger(L, pduel->game_field->returns.at<int32_t>(0));
 		return 1;

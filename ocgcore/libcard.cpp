@@ -1189,6 +1189,7 @@ LUA_FUNCTION(RegisterFlagEffect) {
 		count = 1;
 	if(reset & (RESET_PHASE) && !(reset & (RESET_SELF_TURN | RESET_OPPO_TURN)))
 		reset |= (RESET_SELF_TURN | RESET_OPPO_TURN);
+	count = pduel->lua->own_turn_count(reset, count);
 	effect* peffect = pduel->new_effect();
 	peffect->owner = self;
 	peffect->handler = nullptr;

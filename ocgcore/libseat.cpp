@@ -64,7 +64,7 @@ int32_t push_seats(lua_State* L, const field* game_field, uint8_t first, bool in
 	lua_createtable(L, 4, 0);
 	int32_t n = 0;
 	uint8_t seat = first;
-	for(uint8_t i = 0; i < game_field->seats().size(); ++i, seat = game_field->next_seat(seat)) {
+	for(uint8_t i = 0, count = game_field->seats_from(first); i < count; ++i, seat = game_field->next_seat(seat)) {
 		if(i == 0 && !include_first)
 			continue;
 		lua_pushinteger(L, seat);
@@ -112,7 +112,7 @@ LUA_STATIC_FUNCTION(Players) {
 LUA_STATIC_FUNCTION(Lost) {
 	lua_createtable(L, 4, 0);
 	int32_t n = 0;
-	for(auto seat : pduel->game_field->seats()) {
+	for(auto seat : pduel->game_field->table.ring) {
 		if(pduel->game_field->core.lost[seat]) {
 			lua_pushinteger(L, seat);
 			lua_rawseti(L, -2, ++n);

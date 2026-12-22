@@ -101,6 +101,7 @@ public:
 	void clear_buffer();
 	void set_response(const void* resp, size_t len);
 	int32_t get_next_integer(int32_t l, int32_t h);
+	void discard_message() { messages.pop_back(); }
 	duel_message* new_message(uint8_t message);
 	const card_data& read_card(uint32_t code);
 	inline void handle_message(const char* message, OCG_LogTypes type) {

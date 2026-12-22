@@ -17,6 +17,7 @@ ocgcore_src = files([
 	'effect.cpp',
 	'field.cpp',
 	'group.cpp',
+	'elimination.cpp',
 	'interpreter.cpp',
 	'libcard.cpp',
 	'libdebug.cpp',

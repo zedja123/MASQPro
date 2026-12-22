@@ -26,6 +26,9 @@ MSG_SELECT_OPPONENT = 212
 MSG["SELECT_OPPONENT"] = MSG_SELECT_OPPONENT
 MSG_NAME[MSG_SELECT_OPPONENT] = "SELECT_OPPONENT"
 PROMPTS.add(MSG_SELECT_OPPONENT)
+MSG_ELIMINATED = 213
+MSG["ELIMINATED"] = MSG_ELIMINATED
+MSG_NAME[MSG_ELIMINATED] = "ELIMINATED"
 
 
 class MultiplayerOptions(C.Structure):
@@ -39,6 +42,8 @@ class QueryInfo(C.Structure):
 
 lib.OCG_CreateMultiplayerDuel.argtypes = [C.POINTER(C.c_void_p), C.POINTER(duelsim.DuelOptions),
                                           C.POINTER(MultiplayerOptions)]
+lib.OCG_DuelRemovePlayer.argtypes = [C.c_void_p, C.c_uint8, C.c_uint8]
+lib.OCG_DuelRemovePlayer.restype = C.c_int
 lib.OCG_DuelQueryLocation.argtypes = [C.c_void_p, C.POINTER(C.c_uint32), C.POINTER(QueryInfo)]
 lib.OCG_DuelQueryLocation.restype = C.c_void_p
 lib.OCG_DuelQueryField.argtypes = [C.c_void_p, C.POINTER(C.c_uint32)]
@@ -109,6 +114,25 @@ class SeatDuel(Duel):
 			else:
 				cur[flag] = int.from_bytes(body, "little")
 		return out
+
+	def step(self):
+		m = super().step()
+		return None if self.ended else m
+
+	def leave(self, seat, reason=0):
+		"""The player surrenders or disconnects. Returns how many players are left."""
+		self._answered = self._last_prompt.player == seat
+		return lib.OCG_DuelRemovePlayer(self.ptr, seat, reason)
+
+	def respond(self, data):
+		if getattr(self, "_answered", False):
+			self._answered = False
+			return
+		super().respond(data)
+
+	def eliminated(self):
+		"""{seat: reason} of the players who were taken out of the duel."""
+		return {m.raw[0]: m.raw[1] for m in self.messages if m.type == MSG_ELIMINATED}
 
 	def lost(self):
 		"""Seats that lost by the effect of a card."""

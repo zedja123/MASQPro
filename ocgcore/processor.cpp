@@ -307,6 +307,8 @@ bool field::process(Processors::PhaseEvent& arg) {
 		nil_event.event_code = phase_event;
 		nil_event.event_player = infos.turn_player;
 		int32_t check_player = table.at_offset(infos.turn_player, arg.seat_offset);
+		// what an eliminated player's effects still do is carried out when the turn player acts
+		auto acts_now = [&](uint8_t p) { return p == check_player || (table.multi && !is_playing(p) && check_player == infos.turn_player); };
 		core.select_chains.clear();
 		int32_t tf_count = 0, to_count = 0, fc_count = 0, cn_count = 0;
 		auto pr = effects.trigger_f_effect.equal_range(phase_event);
@@ -325,7 +327,7 @@ bool field::process(Processors::PhaseEvent& arg) {
 			effect* peffect = eit->second;
 			++eit;
 			//effects.continuous_effect may be changed in is_activateable (e.g. Rescue Cat)
-			if(peffect->get_handler_player() != check_player || !peffect->is_activateable(check_player, nil_event))
+			if(!acts_now(peffect->get_handler_player()) || !peffect->is_activateable(peffect->get_handler_player(), nil_event))
 				continue;
 			peffect->id = infos.field_id++;
 			core.select_chains.emplace_back().triggering_effect = peffect;
@@ -338,7 +340,7 @@ bool field::process(Processors::PhaseEvent& arg) {
 			if(!(peffect->reset_flag & phase))
 				continue;
 			uint8_t pid = peffect->get_handler_player();
-			if(pid != check_player)
+			if(!acts_now(pid))
 				continue;
 			uint8_t tp = infos.turn_player;
 			if(!(((peffect->reset_flag & RESET_SELF_TURN) && pid == tp) || ((peffect->reset_flag & RESET_OPPO_TURN) && pid != tp)))
@@ -451,11 +453,11 @@ bool field::process(Processors::PhaseEvent& arg) {
 	}
 	case 2: {
 		if(returns.at<int32_t>(0) == -1) {
-			if(arg.passes + 1 >= seats().size())
+			if(arg.passes + 1 >= seats_from(infos.turn_player))
 				arg.step = 19;
 			else {
 				++arg.passes;
-				arg.seat_offset = (arg.seat_offset + 1) % seats().size();
+				arg.seat_offset = (arg.seat_offset + 1) % seats_from(infos.turn_player);
 				arg.step = Processors::restart;
 			}
 			return FALSE;
@@ -964,7 +966,7 @@ bool field::process(Processors::QuickEffect& arg) {
 	case 1: {
 		if(returns.at<int32_t>(0) == -1) {
 			if(core.quick_f_chain.size()) {
-				arg.seat_offset = table.multi ? (arg.seat_offset + 1) % seats().size() : 1;
+				arg.seat_offset = table.multi ? (arg.seat_offset + 1) % seats_from(infos.turn_player) : 1;
 				arg.step = Processors::restart;
 			} else if(core.new_chains.size()) {
 				emplace_process<Processors::AddChain>();
@@ -1458,7 +1460,7 @@ bool field::process(Processors::IdleCommand& arg) {
 		}
 		core.to_bp = true;
 		core.to_ep = true;
-		if((!is_flag(DUEL_ATTACK_FIRST_TURN) && infos.turn_id < seats().size() && !(is_player_affected_by_effect(infos.turn_player, EFFECT_BP_FIRST_TURN))) || infos.phase == PHASE_MAIN2 || is_player_affected_by_effect(infos.turn_player, EFFECT_CANNOT_BP) || core.force_turn_end)
+		if((!is_flag(DUEL_ATTACK_FIRST_TURN) && before_first_battle() && !(is_player_affected_by_effect(infos.turn_player, EFFECT_BP_FIRST_TURN))) || infos.phase == PHASE_MAIN2 || is_player_affected_by_effect(infos.turn_player, EFFECT_CANNOT_BP) || core.force_turn_end)
 			core.to_bp = false;
 		if(infos.phase == PHASE_MAIN1) {
 			for(auto& pcard : player[infos.turn_player].list_mzone) {
@@ -3662,6 +3664,7 @@ bool field::process(Processors::Turn& arg) {
 		core.quick_f_chain.clear();
 		core.delayed_quick_tmp.clear();
 		arg.step = Processors::restart;
+		pass_skipped_turns(arg.turn_player, next_seat(arg.turn_player));
 		arg.turn_player = next_seat(arg.turn_player);
 		return FALSE;
 	}
@@ -4186,6 +4189,11 @@ bool field::process(Processors::SolveChain& arg) {
 		}
 		auto message = pduel->new_message(MSG_CHAIN_SOLVING);
 		message->write<uint8_t>(cait->chain_count);
+		if(cait->flag & CHAIN_ELIMINATED) {
+			delete std::exchange(cait->applied_chain_counters, nullptr);
+			arg.step = 9;
+			return FALSE;
+		}
 		add_to_disable_check_list(cait->triggering_effect->get_handler());
 		adjust_instant();
 		raise_event(nullptr, EVENT_CHAIN_ACTIVATING, cait->triggering_effect, 0, cait->triggering_player, cait->triggering_player, cait->chain_count);
@@ -4456,7 +4464,7 @@ int32_t field::break_effect(bool clear_sent) {
 	adjust_instant();
 	if(table.multi) {
 		if(!core.force_turn_end)
-			check_multi_win();
+			check_multi_win(false);
 	} else if(!is_flag(DUEL_RELAY) && !core.force_turn_end) {
 		uint32_t winp = 5, rea = 1;
 		if(player[0].lp <= 0 && player[1].lp > 0 && !is_player_affected_by_effect(0, EFFECT_CANNOT_LOSE_LP)) {
@@ -4727,7 +4735,7 @@ bool field::process(Processors::Adjust& arg) {
 		//win check(deck=0 or lp=0)
 		if(table.multi) {
 			if(!core.force_turn_end)
-				check_multi_win();
+				check_multi_win(true);
 		} else if(!core.force_turn_end) {
 			uint32_t winp = 5, rea = 1;
 			if (player[0].lp <= 0 && player[1].lp > 0 && !is_player_affected_by_effect(0, EFFECT_CANNOT_LOSE_LP)) {
@@ -4803,7 +4811,7 @@ bool field::process(Processors::Adjust& arg) {
 	case 2: {
 		//disable check
 		uint8_t tp = infos.turn_player;
-		for(uint8_t i = 0; i < seats().size(); ++i) {
+		for(uint8_t i = 0; i < seats_from(infos.turn_player); ++i) {
 			for(auto& pcard : player[tp].list_mzone) {
 				if(pcard)
 					add_to_disable_check_list(pcard);
@@ -4916,7 +4924,7 @@ bool field::process(Processors::Adjust& arg) {
 		//equip check
 		uint8_t tp = infos.turn_player;
 		card_set destroy_set;
-		for(uint8_t p = 0; p < seats().size(); ++p) {
+		for(uint8_t p = 0; p < seats_from(infos.turn_player); ++p) {
 			for(uint8_t i = 0; i < 5; ++i) {
 				card* pcard = player[tp].list_szone[i];
 				if(pcard && pcard->equiping_target && !pcard->is_affected_by_effect(EFFECT_EQUIP_LIMIT, pcard->equiping_target))
@@ -4935,7 +4943,7 @@ bool field::process(Processors::Adjust& arg) {
 		uint32_t tp = infos.turn_player, pos;
 		card_set pos_adjust;
 		effect_set eset;
-		for(uint8_t i = 0; i < seats().size(); ++i) {
+		for(uint8_t i = 0; i < seats_from(infos.turn_player); ++i) {
 			for(auto& pcard : player[tp].list_mzone) {
 				if(!pcard || ((pcard->data.type & TYPE_LINK) && (pcard->data.type & TYPE_MONSTER)) || pcard->is_affected_by_effect(EFFECT_CANNOT_CHANGE_POS_E))
 					continue;
@@ -4976,7 +4984,7 @@ bool field::process(Processors::Adjust& arg) {
 				pcard->current.position = pub ? POS_FACEUP : POS_FACEDOWN;
 			}
 		}
-		for(uint8_t i = 0, p = infos.turn_player; i < seats().size(); ++i, p = next_seat(p)) {
+		for(uint8_t i = 0, p = infos.turn_player; i < seats_from(infos.turn_player); ++i, p = next_seat(p)) {
 			if(core.shuffle_hand_check[p])
 				shuffle(p, LOCATION_HAND);
 		}
@@ -5279,7 +5287,7 @@ bool field::process(Processors::DomainReturn& arg) {
 	const uint8_t playerid = table.at_offset(infos.turn_player, arg.check_index);
 	switch(arg.step) {
 	case 0: {
-		if(arg.check_index >= seats().size()) {
+		if(arg.check_index >= seats_from(infos.turn_player)) {
 			if(arg.returned)
 				emplace_process<Processors::PointEvent>(false, true, false);
 			return TRUE;

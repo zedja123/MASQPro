@@ -32,6 +32,15 @@ protected:
 struct Adjust : public Process<false> {
 	Adjust(uint16_t step_) : Process(step_) {}
 };
+// multiplayer: takes the players in the bit mask out of the duel
+struct Eliminate : public Process<false> {
+	uint32_t losers;
+	size_t index;
+	card_vector returning;
+	card_vector leaving;
+	card_set to_grave;
+	Eliminate(uint16_t step_, uint32_t losers_) : Process(step_), losers(losers_), index(0) {}
+};
 struct Turn : public Process<false> {
 	uint8_t turn_player;
 	bool has_performed_second_battle_phase;
@@ -692,8 +701,10 @@ struct TossDice : public Process<false> {
 struct RockPaperScissors : public Process<true> {
 	bool repeat;
 	uint8_t hand0;
-	RockPaperScissors(uint16_t step_, bool repeat_) :
-		Process(step_), repeat(repeat_), hand0(0) {}
+	uint8_t first;
+	uint8_t second;
+	RockPaperScissors(uint16_t step_, bool repeat_, uint8_t first_ = 0, uint8_t second_ = 1) :
+		Process(step_), repeat(repeat_), hand0(0), first(first_), second(second_) {}
 };
 struct SelectFusion : public Process<false> {
 	uint8_t playerid;
@@ -779,7 +790,7 @@ using processors = std::variant<Adjust, Turn, RefreshLoc, Startup,
 	SpSummon, FlipSummon, MonsterSet, SpellSet, SpSummonStep, SpellSetGroup,
 	SpSummonRuleGroup, Draw, Damage, Recover, Equip, GetControl, SwapControl,
 	ControlAdjust, SelfDestroyUnique, SelfDestroy, SelfToGrave, TrapMonsterAdjust,
-	PayLPCost, RemoveCounter, AttackDisable, AnnounceRace, AnnounceAttribute,
+	PayLPCost, RemoveCounter, AttackDisable, Eliminate, AnnounceRace, AnnounceAttribute,
 	AnnounceCard, AnnounceNumber, TossCoin, TossDice, RockPaperScissors,
 	SelectFusion, DiscardHand, DiscardDeck, SortDeck, RemoveOverlay, XyzOverlay,
 	RefreshRelay, DomainReturn>;

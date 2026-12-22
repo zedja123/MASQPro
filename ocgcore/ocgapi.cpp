@@ -163,6 +163,25 @@ void OCG_DuelSetResponse(OCG_Duel ocg_duel, const void* buffer, uint32_t length)
 	pduel->set_response(buffer, length);
 }
 
+int OCG_DuelRemovePlayer(OCG_Duel ocg_duel, uint8_t team, uint8_t reason) {
+	auto& game_field = *static_cast<duel*>(ocg_duel)->game_field;
+	auto& core = game_field.core;
+	if(game_field.table.multi && game_field.is_playing(team) && !core.left[team]) {
+		core.left[team] = true;
+		if(!core.lost[team]) {
+			core.lost[team] = true;
+			core.lost_reason[team] = reason;
+		}
+		// the duel was waiting for this player
+		if(!core.units.empty() && game_field.auto_answer())
+			core.units.pop_front();
+	}
+	int left = 0;
+	for(auto seat : game_field.seats())
+		left += !core.lost[seat];
+	return left;
+}
+
 int OCG_LoadScript(OCG_Duel ocg_duel, const char* buffer, uint32_t length, const char* name) {
 	auto* pduel = static_cast<duel*>(ocg_duel);
 	return pduel->lua->load_script(buffer, length, name);
@@ -284,7 +303,7 @@ void* OCG_DuelQueryField(OCG_Duel ocg_duel, uint32_t* length) {
 	query.clear();
 	//insert_value<int8_t>(query, MSG_RELOAD_FIELD);
 	insert_value<uint32_t>(query, pduel->game_field->core.duel_options);
-	for(uint8_t playerid : pduel->game_field->seats()) {
+	for(uint8_t playerid : pduel->game_field->table.ring) {
 		auto& player = pduel->game_field->player[playerid];
 		insert_value<uint32_t>(query, player.lp);
 		for(auto& pcard : player.list_mzone) {

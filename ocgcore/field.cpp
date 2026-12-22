@@ -638,6 +638,8 @@ int32_t field::is_field_location_valid(uint32_t location, uint32_t sequence) {
 }
 // return: the given slot in LOCATION_MZONE or all LOCATION_SZONE is available or not
 int32_t field::is_location_useable(uint32_t playerid, uint32_t location, uint32_t sequence) {
+	if(!is_playing(playerid))
+		return FALSE;
 	uint32_t flag = player[playerid].disabled_location | player[playerid].used_location;
 	if(location == LOCATION_EMZONE) {
 		sequence += 5;
@@ -677,12 +679,22 @@ int32_t field::is_location_useable(uint32_t playerid, uint32_t location, uint32_
 // list: store local flag in list
 // return: usable count of LOCATION_MZONE or real LOCATION_SZONE of playerid requested by uplayer (may be negative)
 int32_t field::get_useable_count(card* pcard, uint8_t playerid, uint8_t location, uint8_t uplayer, uint32_t reason, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	if(location == LOCATION_MZONE && pcard && pcard->effective_location() == LOCATION_EXTRA)
 		return get_useable_count_fromex(pcard, playerid, uplayer, zone, list);
 	else
 		return get_useable_count_other(pcard, playerid, location, uplayer, reason, zone, list);
 }
 int32_t field::get_useable_count_fromex(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	bool use_temp_card = false;
 	if(!pcard) {
 		use_temp_card = true;
@@ -699,12 +711,22 @@ int32_t field::get_useable_count_fromex(card* pcard, uint8_t playerid, uint8_t u
 	return useable_count;
 }
 int32_t field::get_spsummonable_count(card* pcard, uint8_t playerid, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	if(pcard->effective_location() == LOCATION_EXTRA)
 		return get_spsummonable_count_fromex(pcard, playerid, playerid, zone, list);
 	else
 		return get_tofield_count(pcard, playerid, LOCATION_MZONE, playerid, LOCATION_REASON_TOFIELD, zone, list);
 }
 int32_t field::get_spsummonable_count_fromex(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	bool use_temp_card = false;
 	if(!pcard) {
 		use_temp_card = true;
@@ -721,6 +743,11 @@ int32_t field::get_spsummonable_count_fromex(card* pcard, uint8_t playerid, uint
 	return spsummonable_count;
 }
 int32_t field::get_useable_count_other(card* pcard, uint8_t playerid, uint8_t location, uint8_t uplayer, uint32_t reason, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	int32_t count = get_tofield_count(pcard, playerid, location, uplayer, reason, zone, list);
 	int32_t limit;
 	if(location == LOCATION_MZONE)
@@ -748,6 +775,11 @@ int32_t field::get_tofield_count(card* pcard, uint8_t playerid, uint8_t location
 	return count;
 }
 int32_t field::get_useable_count_fromex_rule4(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	int32_t count = get_spsummonable_count_fromex_rule4(pcard, playerid, uplayer, zone, list);
 	int32_t limit = get_mzone_limit(playerid, uplayer, LOCATION_REASON_TOFIELD);
 	if(count > limit)
@@ -755,6 +787,11 @@ int32_t field::get_useable_count_fromex_rule4(card* pcard, uint8_t playerid, uin
 	return count;
 }
 int32_t field::get_spsummonable_count_fromex_rule4(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	uint32_t flag = player[playerid].disabled_location | player[playerid].used_location;
 	flag |= ~get_forced_zones(pcard, playerid, LOCATION_MZONE, uplayer, LOCATION_REASON_TOFIELD);
 	if(player[playerid].list_mzone[5] && is_location_useable(playerid, LOCATION_MZONE, 6)
@@ -1591,7 +1628,7 @@ void field::filter_affected_cards(effect* peffect, card_set* cset) {
 		return;
 	std::vector<card_vector*> cvec;
 	uint16_t range = peffect->s_range;
-	for(uint8_t i = 0; i < seats().size(); ++i) {
+	for(uint8_t i = 0, n = seats_from(self); i < n; ++i) {
 		if(range & LOCATION_MZONE)
 			cvec.push_back(&player[self].list_mzone);
 		if(range & LOCATION_SZONE)
@@ -1624,7 +1661,7 @@ void field::filter_inrange_cards(effect* peffect, card_set* cset) {
 		return;
 	uint16_t range = peffect->s_range;
 	std::vector<card_vector*> cvec;
-	for(uint8_t i = 0; i < seats().size(); ++i) {
+	for(uint8_t i = 0, n = seats_from(self); i < n; ++i) {
 		if(range & LOCATION_MZONE)
 			cvec.push_back(&player[self].list_mzone);
 		if(range & LOCATION_SZONE)
@@ -1708,7 +1745,7 @@ int32_t field::filter_matching_card(int32_t findex, uint8_t self, uint32_t locat
 		return std::find_if(list.begin(), list.end(), func) != list.end();
 	};
 	const uint8_t viewer = self;
-	for(uint32_t p = 0, location = location1; p < seats().size(); ++p, location = location2, self = next_seat(self)) {
+	for(uint32_t p = 0, n = seats_from(self), location = location1; p < n; ++p, location = location2, self = next_seat(self)) {
 		if(p != 0 && !is_in_view(viewer, self, location1, location2))
 			continue;
 		if(location & LOCATION_MZONE) {
@@ -1776,7 +1813,7 @@ int32_t field::filter_field_card(uint8_t self, uint32_t location1, uint32_t loca
 	uint32_t location = location1;
 	size_t count = 0;
 	const uint8_t viewer = self;
-	for(uint32_t p = 0; p < seats().size(); ++p, location = location2, self = next_seat(self)) {
+	for(uint32_t p = 0, n = seats_from(self); p < n; ++p, location = location2, self = next_seat(self)) {
 		if(p != 0 && !is_in_view(viewer, self, location1, location2))
 			continue;
 		if(location & LOCATION_MZONE) {
@@ -2246,7 +2283,7 @@ void field::adjust_self_destroy_set() {
 	if(core.selfdes_disabled || !core.unique_destroy_set.empty() || !core.self_destroy_set.empty() || !core.self_tograve_set.empty())
 		return;
 	int32_t p = infos.turn_player;
-	for(uint8_t p1 = 0; p1 < seats().size(); ++p1) {
+	for(uint8_t p1 = 0; p1 < seats_from(infos.turn_player); ++p1) {
 		std::vector<card*> uniq_set;
 		for(auto& ucard : core.unique_cards[p]) {
 			if(ucard->is_position(POS_FACEUP) && ucard->get_status(STATUS_EFFECT_ENABLED)
@@ -2544,7 +2581,7 @@ void field::restore_lp_cost() {
 uint32_t field::get_field_counter(uint8_t playerid, uint8_t self, uint8_t oppo, uint16_t countertype) {
 	uint32_t count = 0;
 	const uint8_t viewer = playerid;
-	for(uint8_t p = 0; p < seats().size(); ++p, playerid = next_seat(playerid)) {
+	for(uint8_t p = 0, n = seats_from(viewer); p < n; ++p, playerid = next_seat(playerid)) {
 		if((playerid == viewer && self) || is_in_view(viewer, playerid, self, oppo)) {
 			for(auto& pcard : player[playerid].list_mzone) {
 				if(pcard)
@@ -3426,7 +3463,7 @@ int32_t field::check_spself_from_hand_trigger(const chain& ch) const {
 	return TRUE;
 }
 int32_t field::is_able_to_enter_bp() {
-	return (is_flag(DUEL_ATTACK_FIRST_TURN) || infos.turn_id != 1 || is_player_affected_by_effect(infos.turn_player, EFFECT_BP_FIRST_TURN))
+	return (is_flag(DUEL_ATTACK_FIRST_TURN) || !before_first_battle() || is_player_affected_by_effect(infos.turn_player, EFFECT_BP_FIRST_TURN))
 	        && infos.phase < PHASE_BATTLE_START
 	        && !is_player_affected_by_effect(infos.turn_player, EFFECT_CANNOT_BP);
 }
@@ -3456,7 +3493,7 @@ uint8_t field::opponent_of(uint8_t p, effect* peffect) const {
 }
 card_vector field::opponent_monsters(uint8_t p) const {
 	card_vector res;
-	for(uint8_t i = 1, seat = next_seat(p); i < seats().size(); ++i, seat = next_seat(seat))
+	for(uint8_t i = 1, seat = next_seat(p); i < seats_from(p); ++i, seat = next_seat(seat))
 		res.insert(res.end(), player[seat].list_mzone.begin(), player[seat].list_mzone.end());
 	return res;
 }
@@ -3496,30 +3533,46 @@ void field::sort_by_seat(chain_list& chains) const {
 		return table.distance(infos.turn_player, c1.triggering_player) < table.distance(infos.turn_player, c2.triggering_player);
 	});
 }
-void field::check_multi_win() {
-	// Domain with 3-4 players, engine trial: the duel ends when a single player is left.
-	// Eliminating players and playing on is not implemented yet.
-	uint8_t lost = 0, survivor = PLAYER_NONE, reason = 1;
+// Domain with 3-4 players: who has lost and is still in the duel
+uint32_t field::find_losses() {
+	uint32_t mask = 0;
 	for(auto p : seats()) {
-		const bool no_lp = player[p].lp <= 0 && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_LP);
-		const bool no_deck = core.overdraw[p] && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_DECK);
-		if(no_lp || no_deck || core.lost[p]) {
-			++lost;
-			reason = no_lp ? 1 : no_deck ? 2 : static_cast<uint8_t>(core.win_reason);
+		if(!core.lost[p]) {
+			const bool no_lp = player[p].lp <= 0 && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_LP);
+			const bool no_deck = core.overdraw[p] && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_DECK);
+			if(!no_lp && !no_deck)
+				continue;
+			core.lost[p] = true;
+			core.lost_reason[p] = no_lp ? 1 : 2;
+		}
+		mask |= 1u << p;
+	}
+	return mask;
+}
+// The duel ends when a single player is left. Otherwise the losers are only taken out of it
+// when nothing is resolving (`eliminate`).
+void field::check_multi_win(bool eliminate) {
+	const auto losers = find_losses();
+	uint8_t count = 0, survivor = PLAYER_NONE, winner = 5, reason = 1;
+	for(auto p : seats()) {
+		if(losers >> p & 1) {
+			++count;
+			reason = core.lost_reason[p];
 		} else
 			survivor = p;
 	}
-	uint8_t winner = 5;
-	if(lost == seats().size())
-		winner = PLAYER_NONE;
-	else if(lost == seats().size() - 1)
-		winner = survivor;
-	else if(core.win_player != 5) {
+	if(core.win_player != 5) {
 		winner = core.win_player;
 		reason = static_cast<uint8_t>(core.win_reason);
-	}
-	if(winner == 5)
+	} else if(count == seats().size())
+		winner = PLAYER_NONE;
+	else if(count == seats().size() - 1)
+		winner = survivor;
+	if(winner == 5) {
+		if(losers && eliminate)
+			emplace_process<Processors::Eliminate>(losers);
 		return;
+	}
 	auto message = pduel->new_message(MSG_WIN);
 	message->write<uint8_t>(winner);
 	message->write<uint8_t>(reason);
@@ -3527,13 +3580,38 @@ void field::check_multi_win() {
 	core.win_player = 5;
 	core.win_reason = 0;
 }
+// The last player of the first rotation has the first Battle Phase.
+bool field::before_first_battle() const {
+	if(!table.multi)
+		return infos.turn_id == 1;
+	return infos.turn_id_by_player[infos.turn_player] <= 1 && seats().size() && infos.turn_player != seats().seat[seats().size() - 1];
+}
+// An eliminated player's later turns are skipped, but what lasts until one of them still ends then.
+void field::pass_skipped_turns(uint8_t from, uint8_t to) {
+	if(!table.multi)
+		return;
+	const auto& ring = table.ring;
+	uint8_t i = 0;
+	while(ring.seat[i] != from)
+		++i;
+	const auto turn_player = infos.turn_player;
+	for(uint8_t k = 1; k < ring.size(); ++k) {
+		const auto seat = ring.seat[(i + k) % ring.size()];
+		if(seat == to)
+			break;
+		infos.turn_player = seat;
+		for(uint32_t phase : { PHASE_DRAW, PHASE_STANDBY, PHASE_MAIN1, PHASE_BATTLE_START, PHASE_BATTLE_STEP, PHASE_BATTLE, PHASE_MAIN2, PHASE_END })
+			reset_phase(phase);
+	}
+	infos.turn_player = turn_player;
+}
 void field::adjust_control(bool to_owner) {
 	if(!table.multi) {
 		get_control(core.control_adjust_set[1 - infos.turn_player], nullptr, PLAYER_NONE, infos.turn_player, 0, 0, 0xff);
 		get_control(core.control_adjust_set[infos.turn_player], nullptr, PLAYER_NONE, 1 - infos.turn_player, 0, 0, 0xff);
 		return;
 	}
-	for(uint8_t i = 0, dest = infos.turn_player; i < seats().size(); ++i, dest = next_seat(dest)) {
+	for(uint8_t i = 0, dest = infos.turn_player; i < seats_from(infos.turn_player); ++i, dest = next_seat(dest)) {
 		card_set moving;
 		for(auto p : seats()) {
 			for(auto& pcard : core.control_adjust_set[p]) {
@@ -3549,8 +3627,9 @@ void field::adjust_control(bool to_owner) {
 uint64_t field::get_disabled_locations() const {
 	uint64_t res = 0;
 	uint8_t shift = 0;
-	for(auto p : seats()) {
-		res |= static_cast<uint64_t>(player[p].disabled_location & 0xffff) << shift;
+	for(auto p : table.ring) {
+		if(is_playing(p))
+			res |= static_cast<uint64_t>(player[p].disabled_location & 0xffff) << shift;
 		shift += 16;
 	}
 	return res;
@@ -3599,7 +3678,7 @@ uint32_t field::opponents_mask(uint8_t p) const {
 	return res;
 }
 uint8_t field::acting_opponent(uint8_t p, const tevent& e) const {
-	auto opponent = [&](uint8_t seat) { return is_seat(seat) && seat != p; };
+	auto opponent = [&](uint8_t seat) { return is_playing(seat) && seat != p; };
 	switch(e.event_code) {
 	case EVENT_ATTACK_ANNOUNCE:
 	case EVENT_BE_BATTLE_TARGET:
