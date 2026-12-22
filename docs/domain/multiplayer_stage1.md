@@ -1,7 +1,8 @@
 # Multiplayer Domain, stage 1: result of the engine trial
 
 Date: 2026-12-22. Rules: Domain rulebook 1.4 and `multiplayer_rules.md`. Everything was tested without a
-screen; server and client are not part of this stage.
+screen; server and client are not part of this stage. The limits below are as they were then; see
+`multiplayer_stage2.md` for the current state.
 
 ## Result: passed
 

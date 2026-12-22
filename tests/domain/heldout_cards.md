@@ -45,7 +45,7 @@ Expected results follow the table "How your opponent is read" of the approved de
 | Hand Destruction | Asked for an opponent | The tool reads "turn player and the other player" as both players |
 | Card Destruction | Each opponent drew the sum of the cards of all opponents | Effects that do the same for both players run once for each player |
 | Gameciel | Summoned to the field of the next player, not of the chosen one | The player chooses the opponent whose field gets the monster |
-| Droll & Lock Bird | Can't answer players 3 and 4 | None yet: the script keeps a player number inside the value of an event (about 12 scripts do this) |
+| Droll & Lock Bird | Can't answer players 3 and 4 | Fixed in stage 2, for every script that keeps a player number inside another value |
 | Snatch Steal | Each opponent gains 1000 LP in their own Standby Phase | None: this is what the text says, "each of your opponent's Standby Phases". The expected result above was a guess, not a ruling |
 
 After those fixes: 22 of 24.
