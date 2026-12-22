@@ -6,6 +6,7 @@ heldout_cards.md.
 
   python3 tests/domain/seat_cards.py [rulebook|heldout|test ...]
 """
+import struct
 import sys
 import traceback
 
@@ -1013,6 +1014,140 @@ def dark_end_dragon():
 	p = stage(d, Play([88643579], opponent=7))
 	eq(p.asked, [(0, [1, 6, 7])], "asked")
 	eq(monsters(d), {0: 1, 1: 1, 6: 1, 7: 0}, "monsters")
+
+
+def ground(f):
+	"""Faults found by the testing ground (ground.py, scopes.py)."""
+	TESTS.append(("ground", f))
+	return f
+
+
+@ground
+def armed_dragon_opponent_declared_before_the_cost():
+	d = scene((73879377, 0, "mzone"), (WARWOLF, 0, "hand"), (WARRIOR, 1, "mzone"), (WARRIOR, 6, "mzone"))
+	p = stage(d, Play([73879377], opponent=6))
+	eq(p.asked, [(0, [1, 6])], "asked")
+	eq(monsters(d), {0: 1, 1: 1, 6: 0, 7: 0}, "monsters")
+
+
+SUMMON_XYZ = """local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE+PHASE_STANDBY) e:SetCountLimit(1)
+e:SetOperation(function(e,tp) local c=Duel.GetFieldGroup(tp,LOCATION_EXTRA,0):GetFirst() if not c then return end
+Duel.SpecialSummon(c,SUMMON_TYPE_XYZ,tp,tp,true,true,POS_FACEUP_ATTACK) Duel.Overlay(c,Duel.GetFieldGroup(tp,LOCATION_GRAVE,0)) end) Duel.RegisterEffect(e,0)"""
+
+
+def laplacian(opponent):
+	d = scene((88021907, 0, "extra"), *[(WARWOLF, 0, "grave")] * 3, (WARWOLF, 1, "hand"), (WARWOLF, 6, "hand"), (WARWOLF, 6, "mzone"), (JAR, 6, "szone", 0, 8))
+	return stage(d, Play([], opponent=opponent, select_card=lambda duel, m: resp_cards(list(range(m.data["max"])))), lua=SUMMON_XYZ), d
+
+
+@ground
+def laplacian_materials_counted_for_one_opponent():
+	p, d = laplacian(6)
+	eq(p.asked, [(0, [1, 6])], "asked")
+	eq([len(d.cards(6, x)) for x in ("mzone", "szone")], [0, 0], "cards of player 3")
+	eq(len(d.cards(1, "hand")), 1, "hand of player 2")
+
+
+@ground
+def spatha_moves_a_monster_on_the_field_of_its_controller():
+	summon = SUMMON_XYZ.replace("SUMMON_TYPE_XYZ,tp,tp,true,true,POS_FACEUP_ATTACK)", "0,tp,tp,true,true,POS_FACEUP_ATTACK,2)").replace(" Duel.Overlay(c,Duel.GetFieldGroup(tp,LOCATION_GRAVE,0))", "").replace("LOCATION_EXTRA", "LOCATION_GRAVE")
+	d = scene((39528955, 0, "mzone", 5), (40640057, 0, "grave"), (WARWOLF, 6, "mzone", 2), (WARWOLF, 1, "mzone", 2))
+
+	def target(duel, m):
+		return resp_cards([next(i for i, c in enumerate(m.data["cards"]) if c["con"] == 6)])
+	stage(d, Play([], opponent=1, select_card=target), lua=summon)
+	eq([[c[0] for c in d.cards(s, "mzone")] for s in (1, 6)][0], [2], "monster of player 2")
+	assert d.cards(6, "mzone")[0][0] != 2, "the monster didn't move"
+
+
+def pick_controllers(*wanted):
+	"""Chooses a card of each of these players in order, one by one; keeps whose cards were offered."""
+	left, offers = list(wanted), []
+
+	def pick(duel, m):
+		cards = m.data["select"]
+		offers.append(sorted({c["con"] for c in cards}))
+		if not left:
+			return i32(-1)
+		seat = left.pop(0)
+		return struct.pack("<ii", 1, next(i for i, c in enumerate(cards) if c["con"] == seat))
+	return pick, offers
+
+
+WYRM, EVACUATION = 93490856, 94192409
+
+
+@ground
+def swordsoul_blackout_two_cards_of_the_same_opponent():
+	# "1 Wyrm monster you control and 2 cards your opponent controls", chosen from a single group
+	pick, offers = pick_controllers(6, 0, 6)
+	d = scene((14821890, 0, "szone", 0, 8), (WYRM, 0, "mzone"), (WARWOLF, 1, "mzone"),
+	          *[(WARWOLF, s, "mzone", i) for s in (6, 7) for i in (0, 1)])
+	p = stage(d, Play([14821890], opponent=6, select_unselect_card=pick))
+	eq(p.asked, [(0, [6, 7])], "asked")
+	eq(offers, [[0, 6], [0, 6], [6]], "players whose cards were offered")
+	eq(monsters(d), {0: 0, 1: 1, 6: 0, 7: 2}, "monsters")
+
+
+@ground
+def goblin_biker_grand_crisis_one_card_of_each():
+	# "1 "Goblin" monster you control and 1 monster your opponent controls": the first card chosen says which opponent
+	goblin = 24079759
+	d = scene((15094540, 0, "szone", 0, 1), (goblin, 0, "mzone"), *one_each(seats=(1, 6, 7)))
+	pick, offers = pick_controllers(6, 0)
+	stage(d, Play([15094540], opponent=6, select_unselect_card=pick))
+	eq(offers, [[0, 6], [0]], "players whose cards were offered")
+	eq(monsters(d), {0: 0, 1: 1, 6: 0, 7: 1}, "monsters")
+
+
+@ground
+def fire_king_sky_burn_when_everyone_has_fire_kings():
+	# the script counts every monster that isn't "mine" as "my opponent's"
+	d = scene((91703676, 0, "szone", 0, 8), *[(18621798, s, "mzone", i) for s in SEATS for i in (0, 1)])
+	pick, offers = pick_controllers(0, 6, 0, 6)
+	stage(d, Play([91703676], opponent=6, select_unselect_card=pick))
+	eq({x for o in offers for x in o}, {0, 6}, "players whose cards were offered")
+
+
+@ground
+def amabie_every_player_gains():
+	# its operation is written inside the call, without a name
+	d = scene((2139640, 0, "hand"))
+	stage(d, Play([2139640]))
+	eq(d.lp(), {0: 8300, 1: 8300, 6: 8300, 7: 8300}, "LP")
+
+
+@ground
+def lycoris_only_the_opponent_who_drew_takes_damage():
+	# "Each time a card(s) is added to your opponent's hand, inflict 200 damage to them for each", noted during the chain
+	d = scene((35199656, 0, "mzone"), (EVACUATION, 0, "szone", 0, 8), *one_each(seats=(1, 6, 7)))
+
+	def target(duel, m):
+		return resp_cards([next(i for i, c in enumerate(m.data["cards"]) if c["con"] == 6)])
+	stage(d, Play([EVACUATION], select_card=target))
+	eq(WARWOLF in d.codes(6, "hand"), True, "returned")
+	eq(d.lp(), {0: 8000, 1: 8000, 6: 7800, 7: 8000}, "LP")
+
+
+@ground
+def soul_levy_only_the_deck_of_the_opponent_who_summoned():
+	# done after the chain in which the monster was Special Summoned
+	d = scene((87844926, 0, "szone", 0, 1), (97077563, 6, "szone", 0, 8), (WARWOLF, 6, "grave"), (WARWOLF, 0, "grave"))
+	stage(d, Play([], {6: 97077563}))
+	eq({s: sum(c == FILLER for c in d.codes(s, "grave")) for s in SEATS}, {0: 0, 1: 0, 6: 3, 7: 0}, "sent to the GY")
+
+
+@ground
+def master_ogre_limit_only_for_the_player_with_face_up_monsters():
+	d, p = battle_scene(0, (30286474, 0, "mzone"), (WARWOLF, 1, "mzone", 0, 8), (WARWOLF, 6, "mzone", 0), (WARRIOR, 6, "mzone", 1), attack=30286474)
+	offers = []
+
+	def choose(duel, m):
+		offers.append(sorted((c["con"], c["code"]) for c in m.data["cards"]))
+		return resp_cards([0])
+	p.handlers["select_card"] = choose
+	stage(d, p)
+	eq(offers[:1], [[(1, WARWOLF), (6, WARWOLF)]], "monsters that can be attacked")
 
 
 def main():

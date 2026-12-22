@@ -271,10 +271,34 @@ local function is_set(value)
 	return value and value~=0
 end
 
+-- "Move that monster to another of its controller's zones": the zones are those of the opponent who controls it
+local function target_controller()
+	local targets=Duel.GetCurrentChain()>0 and Duel.GetChainInfo(0,CHAININFO_TARGET_CARDS)
+	if not targets or #targets==0 then return nil end
+	local seat
+	for card in targets:Iter() do
+		local cur=Seat.Decode(card:GetControler())
+		if seat and seat~=cur then return nil end
+		seat=cur
+	end
+	return seat~=Seat.Self() and seat or nil
+end
+
+local zones={
+	["Duel.SelectDisableField"]=true,
+	["Duel.SelectFieldZone"]=true,
+}
+
 -- The opponents for whom a call finds something: only those are offered
 local function fitting(name,f,...)
 	local check,args=f,pack(...)
-	if name=="Duel.SelectTarget" or name=="Duel.SelectMatchingCard" then
+	if zones[name] then
+		local controller=target_controller()
+		if controller then return {controller} end
+		local place=args[4]&LOCATION_ONFIELD
+		if place~=LOCATION_MZONE and place~=LOCATION_SZONE then return nil end
+		check,args=function() return Duel.GetLocationCount(1,place) end,{n=0}
+	elseif name=="Duel.SelectTarget" or name=="Duel.SelectMatchingCard" then
 		check=name=="Duel.SelectTarget" and Duel.IsExistingTarget or Duel.IsExistingMatchingCard
 		args=pack(args[2],args[3],args[4],args[5],math.max(args[6] or 1,1),unpack(args,8,math.max(args.n,8)))
 	elseif not name:find("^Duel%.Get.*Group") and not name:find("^Duel%.IsExisting") then
@@ -606,7 +630,142 @@ function Seat.EachAlone(f,is_condition,is_mask)
 	end
 end
 
+-- "Each time your opponent ...", when several opponents did it at once: the operation of an effect that
+-- isn't activated runs for each of those that meet its condition
+function Seat.Apart(f)
+	return function(e,tp,eg,ep,ev,re,r,rp,...)
+		if not Seat.Self() or Seat.Get()~=ALL then return f(e,tp,eg,ep,ev,re,r,rp,...) end
+		local condition=e:GetCondition()
+		local ep_seat,rp_seat=ep and Seat.Decode(ep),rp and Seat.Decode(rp)
+		for _,seat in ipairs(Seat.Opponents()) do
+			Seat.Set(seat)
+			local args=pack(e,tp,eg,ep_seat and Seat.Encode(ep_seat),ev,re,r,rp_seat and Seat.Encode(rp_seat),...)
+			if not condition or condition(unpack(args,1,args.n)) then f(unpack(args,1,args.n)) end
+		end
+		Seat.Set(ALL)
+	end
+end
+-- What such an effect notes on its card (flags) while a chain resolves is about that opponent. The
+-- operation that uses the notes afterwards runs for each opponent, with the notes about that one.
+local notes=setmetatable({},{__mode="k"})
+local noting
+local register_flag,get_flag,has_flag,reset_flag=Card.RegisterFlagEffect,Card.GetFlagEffect,Card.HasFlagEffect,Card.ResetFlagEffect
+function Card.RegisterFlagEffect(c,code,...)
+	local seat=Seat.Self() and Seat.Get()
+	local card_rules=seat and seat<ALL and Seat.Rules[c:GetOriginalCode()]
+	if card_rules and card_rules.notes then
+		local cur=notes[c] or {}
+		notes[c]=cur
+		cur[code]=cur[code] or {}
+		cur[code][seat]=(cur[code][seat] or 0)+1
+	end
+	return register_flag(c,code,...)
+end
+local function noted(c,code)
+	return noting and noting.card==c and notes[c] and notes[c][code] and (notes[c][code][noting.seat] or 0)
+end
+function Card.GetFlagEffect(c,code,...)
+	return noted(c,code) or get_flag(c,code,...)
+end
+function Card.HasFlagEffect(c,code,count,...)
+	local cur=noted(c,code)
+	if cur then return cur>=(count or 1) end
+	return has_flag(c,code,count,...)
+end
+function Card.ResetFlagEffect(c,code,...)
+	if noted(c,code) then
+		noting.reset[code]=true
+		return
+	end
+	if notes[c] then notes[c][code]=nil end
+	return reset_flag(c,code,...)
+end
+function Seat.Noted(f)
+	return function(e,...)
+		local c=e:GetHandler()
+		if not Seat.Self() or Seat.Get()~=ALL or not notes[c] then return f(e,...) end
+		-- notes that the engine has removed since then
+		for code,seats in pairs(notes[c]) do
+			local count=0
+			for _,n in pairs(seats) do count=count+n end
+			if count~=get_flag(c,code) then notes[c][code]=nil end
+		end
+		noting={card=c,reset={}}
+		for _,seat in ipairs(Seat.Opponents()) do
+			Seat.Set(seat)
+			noting.seat=seat
+			f(e,...)
+		end
+		local reset=noting.reset
+		noting=nil
+		Seat.Set(ALL)
+		for code in pairs(reset) do c:ResetFlagEffect(code) end
+		notes[c]=nil
+	end
+end
+
+-- The function with the rule of its card
+local function with_rule(f,rule,card_rules)
+	if rule=="condition_alone" or rule=="alone" then f=Seat.EachAlone(f,rule=="condition_alone",card_rules.masks) end
+	if rule=="around" or rule=="together" then f=Seat.Together(f,rule=="around") end
+	if rule=="apart" then f=Seat.Apart(f) end
+	if rule=="noted" then f=Seat.Noted(f) end
+	if rules[rule] then Seat.ByFunction[f]=rules[rule] end
+	return f
+end
+-- Functions written inside the call have no name: their rules go by the line of the script
+for _,name in ipairs{"SetCondition","SetOperation","SetTarget","SetValue"} do
+	local set=Effect[name]
+	Effect[name]=function(e,f,...)
+		if type(f)=="function" and not Seat.ByFunction[f] then
+			local file,line=Seat.Line(f)
+			local card_rules=Seat.Rules[math.tointeger(tonumber(file:match("c(%d+)%.lua")))]
+			local rule=card_rules and card_rules["line_"..line]
+			if rule then f=with_rule(f,rule,card_rules) end
+		end
+		return set(e,f,...)
+	end
+end
+
+-- "1 card you control and 1 card your opponent controls", chosen from a single group: the cards of
+-- the opponents have to be of the same one, who becomes "my opponent"
+local function one_opponent(rescon)
+	local declared=Seat.Get()<ALL and Seat.Get() or nil
+	return function(sg,...)
+		local seat=declared
+		for card in sg:Iter() do
+			local cur=Seat.Decode(card:GetControler())
+			if cur~=Seat.Self() then
+				if seat and seat~=cur then return false,true end
+				seat=cur
+			end
+		end
+		if rescon then return rescon(sg,...) end
+		return true
+	end
+end
+local mixed_groups_limited=false
+local function limit_mixed_groups()
+	if mixed_groups_limited then return end
+	local select_group=Auxiliary and Auxiliary.SelectUnselectGroup
+	if not select_group then return end
+	mixed_groups_limited=true
+	function Auxiliary.SelectUnselectGroup(g,e,tp,minc,maxc,rescon,chk,...)
+		local card_rules=e and Seat.Self() and Seat.Rules[e:GetHandler():GetOriginalCode()]
+		if not card_rules or not card_rules.mixed then return select_group(g,e,tp,minc,maxc,rescon,chk,...) end
+		local sg=select_group(g,e,tp,minc,maxc,one_opponent(rescon),chk,...)
+		if chk~=0 and Seat.Get()>=ALL and Seat.CanAsk() then
+			for card in sg:Iter() do
+				local seat=Seat.Decode(card:GetControler())
+				if seat~=Seat.Self() then Seat.Ask{seat} break end
+			end
+		end
+		return sg
+	end
+end
+
 function Seat.Prepare(script)
+	limit_mixed_groups()
 	local values={}
 	local card_rules=Seat.Rules[self_code]
 	-- the numbered value of the script that is a player
@@ -634,11 +793,7 @@ function Seat.Prepare(script)
 			if slot and key==slot then values[slot]=value and Seat.Self() and Seat.Decode(value) or value return end
 			if not is_player(key) then
 				local rule=card_rules and type(value)=="function" and card_rules[key]
-				if rule then
-					if rule=="condition_alone" or rule=="alone" then value=Seat.EachAlone(value,rule=="condition_alone",card_rules.masks) end
-					if rule=="around" or rule=="together" then value=Seat.Together(value,rule=="around") end
-					if rules[rule] then Seat.ByFunction[value]=rules[rule] end
-				end
+				if rule then value=with_rule(value,rule,card_rules) end
 				rawset(t,key,value)
 			elseif not Seat.Self() then
 				-- while the script loads, s[0] and s[1] stand for all the players

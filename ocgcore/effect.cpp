@@ -480,12 +480,13 @@ int32_t effect::is_activate_ready_for(effect* reason_effect, uint8_t playerid, c
 		pduel->lua->add_param<LuaParam::INT>(e.reason);
 		pduel->lua->add_param<LuaParam::PLAYER>(e.reason_player);
 		pduel->lua->add_param<LuaParam::INT>(0);
-		// a payable cost doesn't make the effect about an opponent
+		// a payable cost doesn't make the effect about an opponent, unless the opponent is declared for it
 		const auto before = touched;
 		if(!check(cost, 9)) {
 			return FALSE;
 		}
-		touched = before;
+		if(pduel->lua->seat_rule(operation) != seat_rule::ON_ACTIVATION)
+			touched = before;
 	}
 	if(!neglect_target && target) {
 		pduel->lua->add_param<LuaParam::EFFECT>(reason_effect);

@@ -211,6 +211,8 @@ seat_view interpreter::make_view() {
 	if(!field || !field->table.multi || params.empty() || params.front().second != LuaParam::EFFECT || !params.front().first.ptr) {
 		seat_view res = view;
 		res.touched = 0;
+		if(bound != PLAYER_NONE)
+			res.opponent = bound;
 		return res;
 	}
 	seat_view res;

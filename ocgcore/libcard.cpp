@@ -1109,6 +1109,11 @@ LUA_FUNCTION(RegisterEffect) {
 		pduel->game_field->core.reseted_effects.insert(peffect);
 		return 0;
 	}
+	if(pduel->game_field->table.multi && pduel->lua->view.bound() && (peffect->type & EFFECT_TYPE_FIELD)
+	   && (peffect->type & EFFECT_TYPE_CONTINUOUS) && (peffect->reset_flag & RESET_CHAIN)) {
+		// what is left to be done after the chain concerns the same opponent
+		peffect->bound_opponent = pduel->lua->view.opponent;
+	}
 	int32_t id = -1;
 	if (!peffect->handler)
 		id = self->add_effect(peffect);

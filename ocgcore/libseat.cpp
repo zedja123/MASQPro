@@ -223,6 +223,17 @@ LUA_STATIC_FUNCTION(AskFor) {
 	});
 }
 
+// Seat.Line(function): name of the script file and line where the function starts
+LUA_STATIC_FUNCTION(Line) {
+	luaL_checktype(L, 1, LUA_TFUNCTION);
+	lua_Debug info{};
+	lua_pushvalue(L, 1);
+	lua_getinfo(L, ">S", &info);
+	lua_pushstring(L, info.short_src);
+	lua_pushinteger(L, info.linedefined);
+	return 2;
+}
+
 // Seat.Running(): the thread of the function being run
 LUA_STATIC_FUNCTION(Running) {
 	lua_pushthread(L);

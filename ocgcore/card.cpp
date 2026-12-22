@@ -2915,9 +2915,13 @@ effect* card::is_affected_by_effect(int32_t code) {
 effect* card::is_affected_by_effect(int32_t code, card* target) {
 	effect* peffect;
 	const auto applies = [&](effect* checked) {
-		if(code == EFFECT_CANNOT_SELECT_BATTLE_TARGET && pduel->game_field->table.multi && checked->is_flag(EFFECT_FLAG_FUNC_VALUE)
-		   && target->current.controler != checked->get_handler_player() && pduel->lua->seat_rule(checked->value) == seat_rule::OWN_MONSTERS)
-			return false;
+		if(code == EFFECT_CANNOT_SELECT_BATTLE_TARGET && pduel->game_field->table.multi && target->current.controler != checked->get_handler_player()) {
+			if(checked->is_flag(EFFECT_FLAG_FUNC_VALUE) && pduel->lua->seat_rule(checked->value) == seat_rule::OWN_MONSTERS)
+				return false;
+			// "while your opponent controls ...": met by the player who would be attacked, not by another opponent
+			if(checked->condition && pduel->game_field->is_seat(target->current.controler) && !checked->is_available(target->current.controler))
+				return false;
+		}
 		return checked->get_value(target) != 0;
 	};
 	auto rg = single_effect.equal_range(code);

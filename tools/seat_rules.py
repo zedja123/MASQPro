@@ -15,11 +15,17 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   all         the text doesn't mention an opponent: the script only looks at whose turn it is or who
               controls a card, so nobody is chosen
   battled     about the opponent that the monster battled
+  apart       an effect that isn't activated ("each time your opponent ...") and does something to
+              the opponent: it runs for each opponent that meets the condition
+  noted       the same, when it is done after the chain, from flags left on the card ("notes")
 
 "players" marks scripts that keep a player in the label of an effect or in the value of an event.
 ("masks": as 1 for one player and 2 for the other.) Where such a script looks at both players and keeps 0, 1 or PLAYER_ALL, its condition is
 "condition_alone" and the functions that use the result are "alone": they run for each player.
 "turns" marks "until your next turn" written as a number of phases of anyone's turn.
+"mixed" marks "1 card you control and 1 card your opponent controls" chosen from a single group: the
+cards of the opponents are of the same one.
+"line_N" is a function without a name, written on line N of the script inside the call that uses it.
 "shared" marks scripts that keep one counter for the whole duel where others keep one per player.
 
 Effects where text and script don't agree are listed in the report, for a person to look at.
@@ -58,17 +64,45 @@ CORRECTIONS = {
 	79106360: {"operation": "together"},	# Morphing Jar #2
 	9627468: {"spop": "together"},			# Humongous Hive Hegemon - Zexstagger
 	73443672: {"spop": "together"},			# Underworld Circle
+	5141117: {"mixed": "one"},				# "1 card in the Field Zone and 1 monster your opponent controls or in their GY"
 }
 OWN_TURN = re.compile(r"\byour next (?:turn|(?:\d )?(?:draw|standby|main|battle|end) phase)", re.I)
 # "cannot target monsters you control for attacks", not "while you control ..., cannot target monsters for attacks"
 WHILE = re.compile(r"\b(?:while|if|as long as|when) [^,.;]*,", re.I)
 OWN_MONSTERS = re.compile(r"\b(?:target|attack|select)\b.*\b(?:monsters?\b.*\byou control\b|your monster)|\bmonsters?\b.*\byou control cannot be targeted", re.I | re.S)
+# "1 card you control and 1 card your opponent controls"
+MINE = re.compile(r"\byou control\b|\byour (?!opponent)[^,]*?\b(?:hand|field|GY|Graveyard|Zone)\b", re.I)
+AND_THEIRS = re.compile(r"\bopponents? controls\b|\bopponent's (?:field|GY|Graveyard)\b", re.I)
+BOTH_FIELDS = re.compile(r"\bfrom both players' fields\b", re.I)
 YOURS = re.compile(r"\b(your|the) opponents?\b|\bopponent's\b", re.I)
 
 
 def strip_comments(source):
-	source = re.sub(r"--\[\[.*?\]\]", "", source, flags=re.S)
+	source = re.sub(r"--\[\[.*?\]\]", lambda m: "\n" * m.group().count("\n"), source, flags=re.S)
 	return re.sub(r"--[^\n]*", "", source)
+
+
+def name_inline_functions(source):
+	"""Moves the functions written inside a call to the end of the script, as s.line_N."""
+	out, functions, names, at = [], [], set(), 0
+	for m in re.finditer(r":Set(?:Operation|Target|Condition|Cost|Value)\((?=function\s*\()", source):
+		if m.start() < at:
+			continue
+		depth, end = 1, m.end()
+		while end < len(source):
+			depth += (source[end] in "([{") - (source[end] in ")]}")
+			if depth == 0:
+				break
+			end += 1
+		f = re.fullmatch(r"function\s*\(([^)]*)\)(.*)\bend\s*", source[m.end():end], re.S)
+		name = f"line_{source.count(chr(10), 0, m.end()) + 1}"
+		if not f or name in names:
+			continue
+		names.add(name)
+		out += [source[at:m.end()], "s." + name]
+		functions.append(f"\nfunction s.{name}({f.group(1)})\n{f.group(2)}\nend\n")
+		at = end
+	return "".join(out) + source[at:] + "".join(functions)
 
 
 def calls(body):
@@ -93,7 +127,7 @@ def calls(body):
 class Card:
 	def __init__(self, code, source, text):
 		self.code, self.text = code, text or ""
-		self.source = strip_comments(source.replace("\r", ""))
+		self.source = name_inline_functions(strip_comments(source.replace("\r", "")))
 		self.functions = {m.group(1): m.group(3) for m in FUNCTION.finditer(self.source)}
 		self.effects = self.read_effects()
 
@@ -200,6 +234,48 @@ def any_turn_count(source):
 	return False
 
 
+def is_mixed(card):
+	"""Whether cards of the player and of one opponent are chosen from a single group."""
+	places = r"[\w|]*LOCATIONS?_[\w|]*"
+	groups = re.findall(rf"(\w+)\s*=\s*Duel\.Get\w*Group\([^\n]*?\btp,{places},{places}", card.source)
+	if not any(re.search(rf"SelectUnselectGroup\({g}\b", card.source) for g in groups):
+		return False
+	text = re.sub(r'"[^"]*"', "X", card.text)
+	return any((MINE.search(c) and AND_THEIRS.search(c) and re.search(r"\band\b", c)) or BOTH_FIELDS.search(c)
+	           for c in re.split(r"[.;:●]", text))
+
+
+FLAG = re.compile(r"(?<!Duel)[.:](Register|Get|Has)FlagEffect\((id(?:\+\d+)?)\b")
+
+
+def opponent_by_name(body):
+	"""The same with "1-tp" in place of the variables that hold it."""
+	for v in set(re.findall(r"local (\w+)=1-tp\b", body)):
+		body = re.sub(rf"(?<!local )\b{v}\b", "1-tp", body)
+	return body
+
+
+def continuous_rule(card, effect, name):
+	"""{operation name: rule} of an effect that applies without being activated."""
+	op, condition = opponent_by_name(card.body(name)), card.of(effect, "Condition")
+	if is_symmetric(op):
+		return {}
+	acts = bool(sides(op)[1])
+	about_opponent = opponent_uses(condition) or ("Condition" not in effect and re.search(r"\beg\b", op) and "affects" in opponent_uses(op))
+	# what it leaves for the end of the chain
+	later = "".join(card.body(n) for n in re.findall(r":SetOperation\(s\.(\w+)", card.functions[name] if name in card.functions else ""))
+	if about_opponent and (acts or sides(opponent_by_name(later))[1]):
+		return {name: "apart"}
+	used = {n for kind, n in FLAG.findall(op) if kind != "Register"}
+	if acts and used and not re.search(r"\b[er]p\b", re.sub(r"\bfunction\b.*", "", condition + op)):
+		for other in card.effects:
+			m = re.fullmatch(r"s\.(\w+)", other.get("Operation", ""))
+			if m and m.group(1) != name and "CONTINUOUS" in other.get("Type", "") and opponent_uses(card.of(other, "Condition")):
+				if used & {n for kind, n in FLAG.findall(card.body(m.group(1))) if kind == "Register"}:
+					return {name: "noted", "notes": "flags"}
+	return {}
+
+
 def classify(card):
 	"""({operation name: rule}, [notes])"""
 	rules, notes = {}, []
@@ -209,9 +285,12 @@ def classify(card):
 	for effect in card.effects:
 		kind = effect.get("Type", "")
 		m = re.fullmatch(r"s\.(\w+)", effect.get("Operation", ""))
-		if not m or "CONTINUOUS" in kind:
+		if not m:
 			continue
 		name = m.group(1)
+		if "CONTINUOUS" in kind:
+			rules.update(continuous_rule(card, effect, name))
+			continue
 		op = card.body(name)
 		if wins:
 			op = op.replace("SetLabel(1-tp)", "")
@@ -220,6 +299,10 @@ def classify(card):
 		rule = None
 		uses = opponent_uses(op)
 		declared = opponent_uses(target) or opponent_uses(condition)
+		if "affects" in opponent_uses(card.of(effect, "Cost")) and not opponent_uses(condition):
+			# the cost depends on the opponent, so the opponent is declared before paying
+			check = re.search(r"\bif chk==0 then(.*?)\bend\b", target, re.S)
+			declared = opponent_uses(check.group(1)) if check else declared
 		symmetric = is_symmetric(op)
 		if symmetric and goes_around(op) and each_text:
 			rule = "around"
@@ -266,6 +349,8 @@ def classify(card):
 		rules["shared"] = "shared"
 		if m := re.search(r"\bs\[(\d)\]=(?:ep|rp|tp|1-tp)\b", card.source):
 			rules["player_slot"] = m.group(1)
+	if is_mixed(card):
+		rules["mixed"] = "one"
 	if fixed := CORRECTIONS.get(card.code):
 		rules.update(fixed)
 		notes = [n for n in notes if n.split(":")[0] not in fixed]

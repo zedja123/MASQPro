@@ -77,6 +77,7 @@ RandomPolicy.on_select_opponent = lambda self, duel, m: i32(self.rng.randrange(l
 
 class SeatDuel(Duel):
 	def __init__(self, players=4, seed=1, flags=DUEL_MODE_MR5 | DUEL_PSEUDO_SHUFFLE | DUEL_DOMAIN, lp=8000):
+		_opponent.clear()
 		self.seats = SEATS[players]
 		self.log = []
 		extra = MultiplayerOptions(players, Player(lp, 0, 1), Player(lp, 0, 1))
@@ -93,12 +94,16 @@ class SeatDuel(Duel):
 			return 1 if lib.OCG_LoadScript(duel, data, len(data), name) > 0 else 0
 		return super()._read_script(payload, duel, name)
 
-	def cards(self, seat, loc):
-		"""[(sequence, code, position, owner)] of the cards in one location."""
+	def cards_raw(self, seat, loc):
+		"""The answer of the engine for one location, as bytes."""
 		n = C.c_uint32()
 		info = QueryInfo(QUERY_CODE | QUERY_POSITION | QUERY_OWNER, seat, LOC[loc], 0, 0)
 		ptr = lib.OCG_DuelQueryLocation(self.ptr, C.byref(n), C.byref(info))
-		raw = C.string_at(ptr, n.value)[4:]
+		return C.string_at(ptr, n.value)
+
+	def cards(self, seat, loc):
+		"""[(sequence, code, position, owner)] of the cards in one location."""
+		raw = self.cards_raw(seat, loc)[4:]
 		out, i, seq, cur = [], 0, 0, {}
 		while i + 2 <= len(raw):
 			size = struct.unpack_from("<H", raw, i)[0]
