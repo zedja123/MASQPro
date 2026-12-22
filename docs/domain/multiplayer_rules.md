@@ -18,8 +18,10 @@ Master Zone; this file covers what only matters with 3+ players. The PDF itself 
 - Cards they own leave the game, wherever they are, except Tokens (a Token they gave stays).
 - Cards they control but others own go back to the owner's corresponding zone, or to the GY if there is no
   room. This cannot be responded to.
-- They have no more turns: the turn order skips them (decided by Miguel on 2026-12-22; it matches the Team Battle
-  turn order below and page 13 of the 1.3 PDF).
+- "You still go through that player's turn as if they were only passing priority and moving to their next phases"
+  (page 13); others can activate effects in it. The example is a player who loses during their own Battle Phase:
+  Main Phase 2, End Phase, then the next player's turn. Whether their LATER turns also happen is not clear (the
+  Team Battle order below skips them); question open with Miguel since 2026-12-22.
 - Effects that already resolved keep applying (Eradicator Epidemic Virus). Lingering durations tied to their
   turn last as if they were still playing (Heat Wave).
 
