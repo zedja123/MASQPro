@@ -44,7 +44,12 @@ struct seat_view {
 	static constexpr uint8_t LAZY = 0xff;	// opponent: one, chosen when the script first needs it
 	static constexpr uint8_t SOFT = 0x1;	// touched: a comparison may depend on the opponent
 	static constexpr uint8_t HARD = 0x2;	// touched: the script acted on, or looked at, the opponent
+	static constexpr uint8_t NOBODY = 0x1f;	// opponent: none, the script only looks at "me"
 	static constexpr int32_t SEAT_NUMBER_BASE = 32;
+	// a label or event value that is a player, for the cards marked in seat_rules.lua: kept as this plus
+	// the seat, and shown to scripts as a player number
+	static constexpr uint32_t PLAYER_VALUE = 0x5ea70000;
+	static bool is_player_value(lua_Integer v) { return v >= 0 && (static_cast<uint64_t>(v) & ~uint64_t(7)) == PLAYER_VALUE; }
 	uint8_t self{ RAW };
 	uint8_t opponent{ ALL };
 	uint8_t touched{ 0 };
@@ -121,6 +126,8 @@ public:
 	uint8_t seat_rule(int32_t operation);
 	// "until your next turn", written for two players as a number of phases of anyone's turn: how many
 	// they are with more players. Only for the cards marked in seat_rules.lua.
+	// whether seat_rules.lua has this mark for the card of the running effect
+	bool has_card_rule(const char* rule);
 	uint16_t own_turn_count(uint32_t reset, uint16_t count);
 	bool call_function(int32_t f, uint32_t param_count, int32_t ret_count);
 	bool call_card_function(card* pcard, const char* f, uint32_t param_count, int32_t ret_count, bool forced = true);

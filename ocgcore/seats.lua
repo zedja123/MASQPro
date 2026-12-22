@@ -403,7 +403,6 @@ end
 together("SwapControl")
 together("BreakEffect")
 
-local swap=Duel.SwapControl
 local function is_group(value)
 	return type(value)=="userdata" and getmetatable(value)==Group
 end
@@ -474,13 +473,12 @@ function Seat.Together(f,around)
 				if run.name~=first.name or #moving<#runs then advance(first) return true end
 			end
 			if first.name=="Duel.SwapControl" then
-				-- a to B, b to C, c to A: a with b, then b with c
 				local cards={}
-				for i,run in ipairs(runs) do cards[i]=run.args[1] end
-				local res=true
-				for i=1,#cards-1 do
-					res=swap(cards[i],cards[i+1],unpack(first.args,3,first.args.n)) and res
+				for i,run in ipairs(runs) do
+					local card=run.args[1]
+					cards[i]=is_group(card) and card:GetFirst() or card
 				end
+				local res=Seat.PassControl(cards,first.args[3] or 0,first.args[4] or 0)
 				for _,run in ipairs(runs) do advance(run,{n=1,res}) end
 			elseif first.name=="Duel.BreakEffect" then
 				advance(first)
@@ -548,6 +546,40 @@ end
 Seat.Rules={}
 local rules={activation=1,everyone=2,together=2,around=2,battled=3}
 setmetatable(Seat.ByFunction,{__mode="k"})
+-- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
+-- condition runs for each player alone ("me", with no opponent), and the target and the operation run
+-- for each player for whom it was true.
+local found=setmetatable({},{__mode="k"})
+local labelled
+local set_label=Effect.SetLabel
+function Effect.SetLabel(e,...)
+	-- nothing found for the player being looked at
+	if labelled==false and select("#",...)==1 and (...)==nil then return end
+	if labelled==false then labelled=true end
+	set_label(e,...)
+end
+function Seat.EachAlone(f,is_condition)
+	return function(e,tp,eg,ep,ev,re,r,rp,...)
+		if not Seat.Self() then return f(e,tp,eg,ep,ev,re,r,rp,...) end
+		local opponent,me=Seat.Get(),Seat.Self()
+		local ep_seat,rp_seat=ep and Seat.Decode(ep),rp and Seat.Decode(rp)
+		local seats,res=is_condition and Seat.Players() or found[e] or {},nil
+		local matching={}
+		for _,seat in ipairs(seats) do
+			Seat.Set(Seat.NOBODY,seat)
+			if not is_condition then e:SetLabel(0) end
+			if is_condition then labelled=false end
+			local cur=f(e,0,eg,ep_seat and Seat.Encode(ep_seat),ev,re,r,rp_seat and Seat.Encode(rp_seat),...)
+			if is_condition then cur,labelled=cur and labelled,nil end
+			if cur then matching[#matching+1]=seat end
+			res=res or cur
+		end
+		if is_condition then found[e]=matching end
+		Seat.Set(opponent,me)
+		return res
+	end
+end
+
 function Seat.Prepare(script)
 	local values={}
 	local card_rules=Seat.Rules[self_code]
@@ -570,8 +602,9 @@ function Seat.Prepare(script)
 			if not is_player(key) then
 				local rule=card_rules and type(value)=="function" and card_rules[key]
 				if rule then
+					if rule=="condition_alone" or rule=="alone" then value=Seat.EachAlone(value,rule=="condition_alone") end
 					if rule=="around" or rule=="together" then value=Seat.Together(value,rule=="around") end
-					Seat.ByFunction[value]=rules[rule]
+					if rules[rule] then Seat.ByFunction[value]=rules[rule] end
 				end
 				rawset(t,key,value)
 			elseif not Seat.Self() then

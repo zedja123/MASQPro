@@ -55,6 +55,20 @@ lua_Integer scriptlib::encode_player(duel* pduel, uint32_t seat) {
 	return seat_view::SEAT_NUMBER_BASE + static_cast<lua_Integer>(seat);
 }
 
+lua_Integer scriptlib::player_value(duel* pduel, bool is_player, lua_Integer value) {
+	const auto& view = pduel->lua->view;
+	if(!is_player)
+		return value;
+	if(value == 0)
+		return seat_view::PLAYER_VALUE + static_cast<lua_Integer>(view.self);
+	if(value == 1)
+		return view.bound() && view.opponent < SEAT_SLOTS ? seat_view::PLAYER_VALUE + static_cast<lua_Integer>(view.opponent) : value;
+	const auto seat = value - seat_view::SEAT_NUMBER_BASE;
+	if(seat >= 0 && pduel->game_field->is_seat(static_cast<uint32_t>(seat)))
+		return seat_view::PLAYER_VALUE + seat;
+	return value;
+}
+
 namespace {
 namespace LUA_NAMESPACE {
 
@@ -213,6 +227,22 @@ LUA_STATIC_FUNCTION(Resume) {
 	lua_xmove(thread, L, nresults);
 	return nresults + 1;
 }
+// Seat.PassControl({card, ...}, reset_phase, reset_count): the controller of each card gives it to the
+// controller of the next one
+LUA_STATIC_FUNCTION(PassControl) {
+	check_action_permission(L);
+	std::vector<card*> cards;
+	lua_iterate_table_or_stack(L, 1, lua_gettop(L), [&] {
+		cards.push_back(lua_get<card*, true>(L, -1));
+	});
+	auto& field = *pduel->game_field;
+	field.emplace_process<Processors::PassControl>(field.core.reason_effect, field.core.reason_player, std::move(cards),
+		static_cast<uint16_t>(lua_get<uint16_t, 0>(L, 2) & 0x3ff), lua_get<uint8_t, 0>(L, 3));
+	return yieldk({
+		lua_pushboolean(L, pduel->game_field->returns.at<int32_t>(0));
+		return 1;
+	});
+}
 // Seat.Pause(...): returns what is given to the next Seat.Resume
 LUA_STATIC_FUNCTION(Pause) {
 	return lua_yield(L, lua_gettop(L));
@@ -230,6 +260,8 @@ void scriptlib::push_seat_lib(lua_State* L) {
 	lua_setfield(L, -2, "ALL");
 	lua_pushinteger(L, seat_view::LAZY);
 	lua_setfield(L, -2, "LAZY");
+	lua_pushinteger(L, seat_view::NOBODY);
+	lua_setfield(L, -2, "NOBODY");
 	lua_createtable(L, 0, 0);
 	lua_setfield(L, -2, "ByFunction");
 	lua_setglobal(L, "Seat");

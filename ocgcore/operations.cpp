@@ -1337,6 +1337,95 @@ bool field::process(Processors::SwapControl& arg) {
 	}
 	return TRUE;
 }
+bool field::process(Processors::PassControl& arg) {
+	auto& cards = arg.cards;
+	const auto count = cards.size();
+	switch(arg.step) {
+	case 0: {
+		uint32_t players = 0;
+		for(auto& pcard : cards) {
+			const auto p = pcard->current.controler;
+			if(pcard->overlay_target || pcard->current.location != LOCATION_MZONE || !is_playing(p) || (players >> p & 1)
+				|| !pcard->is_capable_change_control() || (arg.reason_effect && !pcard->is_affect_by_effect(arg.reason_effect))) {
+				players = 0;
+				break;
+			}
+			players |= 1u << p;
+			// a monster leaving an Extra Monster Zone makes no room for the one that comes
+			if(pcard->current.sequence >= 5 && get_useable_count(nullptr, p, LOCATION_MZONE, arg.reason_player, LOCATION_REASON_CONTROL) < 1) {
+				players = 0;
+				break;
+			}
+		}
+		if(!players || count < 2) {
+			core.operated_set.clear();
+			returns.set<int32_t>(0, 0);
+			return TRUE;
+		}
+		for(auto& pcard : cards) {
+			pcard->filter_disable_related_cards();
+			if(pcard->unique_code && (pcard->unique_location & LOCATION_MZONE))
+				remove_unique_card(pcard);
+		}
+		return FALSE;
+	}
+	case 1: {
+		// where the card goes that this player gets
+		const auto i = arg.places.size();
+		const auto p = cards[i]->current.controler;
+		uint32_t flag;
+		get_useable_count(nullptr, p, LOCATION_MZONE, arg.reason_player, LOCATION_REASON_CONTROL, 0xff, &flag);
+		flag = (flag & ~(1 << cards[i]->current.sequence) & 0xff) | ~0x1f;
+		auto message = pduel->new_message(MSG_HINT);
+		message->write<uint8_t>(HINT_SELECTMSG);
+		message->write<uint8_t>(p);
+		message->write<uint64_t>(cards[(i + count - 1) % count]->data.code);
+		emplace_process<Processors::SelectPlace>(p, flag, 1);
+		return FALSE;
+	}
+	case 2: {
+		arg.places.push_back(returns.at<int8_t>(2));
+		if(arg.places.size() < count) {
+			arg.step = 0;
+			return FALSE;
+		}
+		std::vector<std::pair<uint8_t, uint8_t>> from;
+		for(auto& pcard : cards)
+			from.emplace_back(pcard->current.controler, pcard->current.sequence);
+		// the card on the field of the first player changes places with the next one, until everyone has theirs
+		card* waiting = cards[0];
+		for(size_t i = 1; i < count; ++i) {
+			swap_card(waiting, cards[i], arg.places[0], arg.places[i]);
+			waiting = cards[i];
+		}
+		for(size_t i = 0; i < count; ++i) {
+			cards[i]->previous.controler = from[i].first;
+			cards[i]->previous.sequence = from[i].second;
+			cards[i]->reset(RESET_CONTROL, RESET_EVENT);
+			set_control(cards[i], from[(i + 1) % count].first, arg.reset_phase, arg.reset_count);
+			cards[i]->set_status(STATUS_ATTACK_CANCELED, TRUE);
+		}
+		card_set moved{ cards.begin(), cards.end() };
+		for(auto& pcard : moved) {
+			pcard->filter_disable_related_cards();
+			if(pcard->unique_code && (pcard->unique_location & LOCATION_MZONE))
+				add_unique_card(pcard);
+			raise_single_event(pcard, nullptr, EVENT_CONTROL_CHANGED, arg.reason_effect, REASON_EFFECT, arg.reason_player, pcard->current.controler, 0);
+			raise_single_event(pcard, nullptr, EVENT_MOVE, arg.reason_effect, REASON_EFFECT, arg.reason_player, pcard->current.controler, 0);
+		}
+		raise_event(moved, EVENT_CONTROL_CHANGED, arg.reason_effect, REASON_EFFECT, arg.reason_player, 0, 0);
+		raise_event(moved, EVENT_MOVE, arg.reason_effect, REASON_EFFECT, arg.reason_player, 0, 0);
+		process_single_event();
+		process_instant_event();
+		return FALSE;
+	}
+	default: {
+		core.operated_set = card_set{ cards.begin(), cards.end() };
+		returns.set<int32_t>(0, 1);
+		return TRUE;
+	}
+	}
+}
 bool field::process(Processors::ControlAdjust& arg) {
 	switch(arg.step) {
 	case 0: {
@@ -1828,6 +1917,19 @@ bool field::process(Processors::SummonRule& arg) {
 		return FALSE;
 	}
 	case 1: {
+		// which opponent gets the monster
+		if(std::exchange(arg.opponent_asked, false))
+			summon_procedure_effect->bound_opponent = returns.at<uint8_t>(0);
+		else if(table.multi && target->current.location != LOCATION_MZONE) {
+			effect* proc = summon_procedure_effect ? summon_procedure_effect : core.select_effects[returns.at<int32_t>(0)];
+			if(proc && proc->is_procedure_for_opponent()) {
+				arg.summon_procedure_effect = proc;
+				arg.opponent_asked = true;
+				emplace_process<Processors::SelectOpponent>(sumplayer, target->summon_procedure_opponents(proc, sumplayer, ignore_count, min_tribute, zone));
+				arg.step = 0;
+				return FALSE;
+			}
+		}
 		effect_set eset;
 		target->filter_effect(EFFECT_EXTRA_SUMMON_COUNT, &eset);
 		if(target->current.location == LOCATION_MZONE) {

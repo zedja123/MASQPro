@@ -897,7 +897,7 @@ bool field::process(Processors::PointEvent& arg) {
 		return FALSE;
 	}
 	case 32: {
-		int32_t check_player = next_seat(infos.turn_player);
+		int32_t check_player = table.at_offset(infos.turn_player, arg.seat_offset);
 		nil_event.event_code = EVENT_FREE_CHAIN;
 		core.select_chains.clear();
 		core.spe_effect[check_player] = 0;
@@ -913,12 +913,12 @@ bool field::process(Processors::PointEvent& arg) {
 		if(!core.select_chains.empty())
 			emplace_process<Processors::SelectChain>(check_player, core.spe_effect[check_player], false);
 		else
-			arg.step = Processors::restart;
+			arg.step = ++arg.seat_offset < seats_from(infos.turn_player) ? 31 : Processors::restart;
 		return FALSE;
 	}
 	case 33: {
 		if(returns.at<int32_t>(0) == -1) {
-			arg.step = Processors::restart;
+			arg.step = ++arg.seat_offset < seats_from(infos.turn_player) ? 31 : Processors::restart;
 			return FALSE;
 		}
 		auto newchain = std::next(core.select_chains.begin(), returns.at<int32_t>(0));

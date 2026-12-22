@@ -315,6 +315,8 @@ public:
 	int32_t filter_set_procedure(uint8_t playerid, effect_set* eset, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone);
 	int32_t check_set_procedure(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone);
 	bool is_spsummon_procedure_usable(effect* peffect, uint8_t playerid, uint32_t summon_type);
+	uint32_t summon_procedure_opponents(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone);
+	int32_t check_summon_procedure_for(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone);
 	uint32_t spsummon_procedure_opponents(effect* peffect, uint8_t playerid, uint32_t summon_type);
 	void filter_spsummon_procedure(uint8_t playerid, effect_set* eset, uint32_t summon_type);
 	void filter_spsummon_procedure_g(uint8_t playerid, effect_set* eset);

@@ -179,8 +179,9 @@ LUA_FUNCTION(SetProperty) {
 LUA_FUNCTION(SetLabel) {
 	check_param_count(L, 2);
 	self->label.clear();
+	const bool players = pduel->lua->has_card_rule("players");
 	lua_iterate_table_or_stack(L, 2, lua_gettop(L), [&] {
-		self->label.push_back(lua_get<lua_Integer>(L, -1));
+		self->label.push_back(player_value(pduel, players, lua_get<lua_Integer>(L, -1)));
 	});
 	return 0;
 }
@@ -328,8 +329,12 @@ LUA_FUNCTION(GetLabel) {
 		return 1;
 	}
 	luaL_checkstack(L, static_cast<int>(label.size()), nullptr);
-	for(const auto& lab : label)
-		lua_pushinteger(L, lab);
+	for(const auto& lab : label) {
+		if(seat_view::is_player_value(lab) && pduel->lua->view.self != seat_view::RAW)
+			lua_pushinteger(L, encode_player(pduel, static_cast<uint32_t>(lab) & 7));
+		else
+			lua_pushinteger(L, lab);
+	}
 	return static_cast<int32_t>(label.size());
 }
 LUA_FUNCTION(GetLabelObject) {

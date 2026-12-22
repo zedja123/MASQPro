@@ -14,6 +14,9 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
               next one in turn order
   battled     about the opponent that the monster battled
 
+"players" marks scripts that keep a player in the label of an effect or in the value of an event.
+Where such a script looks at both players and keeps 0, 1 or PLAYER_ALL, its condition is
+"condition_alone" and the functions that use the result are "alone": they run for each player.
 "turns" marks "until your next turn" written as a number of phases of anyone's turn.
 "shared" marks scripts that keep one counter for the whole duel where others keep one per player.
 
@@ -220,7 +223,14 @@ def classify(card):
 		if rule and rules.setdefault(name, rule) != rule:
 			notes.append(f"{name}: {rules[name]} or {rule}, depending on the effect")
 	if re.search(r"\bev[=~]=(1-)?tp\b|\{0,1,PLAYER_ALL\}|SetLabel\((1-tp|tp|ep|rp|[^()]*Controler\(\))\)", card.source) and not wins:
-		notes.append("script: a player number is kept inside a value, which can point to the wrong player")
+		rules["players"] = "label"
+	for effect in card.effects:
+		m = re.fullmatch(r"s\.(\w+)", effect.get("Condition", ""))
+		if m and "{0,1,PLAYER_ALL}" in card.functions.get(m.group(1), ""):
+			rules[m.group(1)] = "condition_alone"
+			for part in ("Target", "Operation"):
+				if n := re.fullmatch(r"s\.(\w+)", effect.get(part, "")):
+					rules[n.group(1)] = "alone"
 	if OWN_TURN.search(card.text) and any_turn_count(card.source):
 		rules["turns"] = "own"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))

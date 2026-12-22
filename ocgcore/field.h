@@ -813,6 +813,7 @@ public:
 	bool process(Processors::XyzOverlay& arg);
 	bool process(Processors::GetControl& arg);
 	bool process(Processors::SwapControl& arg);
+	bool process(Processors::PassControl& arg);
 	bool process(Processors::ControlAdjust& arg);
 	bool process(Processors::SelfDestroyUnique& arg);
 	bool process(Processors::SelfDestroy& arg);

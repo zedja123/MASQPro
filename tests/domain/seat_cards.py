@@ -16,7 +16,7 @@ SEATS = (0, 1, 6, 7)
 WARRIOR = 91152256    # Celtic Guardian
 MSG_CONFIRM_CARDS, MSG_CHAIN_SOLVING, MSG_TOSS_DICE = 31, 72, 131
 TESTS = []
-KNOWN = {"droll_and_lock_bird": "the script keeps a player number inside the value of an event"}
+KNOWN = {}
 
 
 def rulebook(f):
@@ -270,6 +270,20 @@ def creature_swap_goes_around_the_table():
 	p = play(d, Play([31036355]))
 	eq(p.asked, [], "asked")
 	eq({s: d.codes(s, "mzone") for s in SEATS}, {1: [marks[0]], 6: [marks[1]], 7: [marks[6]], 0: [marks[7]]}, "monsters")
+
+
+@rulebook
+def creature_swap_is_one_change_of_control():
+	d = scene((31036355, 0, "hand"), *one_each())
+	d.start()
+	d.lua("""local ge=Effect.GlobalEffect() ge:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+	ge:SetCode(EVENT_CONTROL_CHANGED) ge:SetOperation(function(e,tp,eg) Debug.Message('changed '..#eg) end)
+	Duel.RegisterEffect(ge,0)""")
+	p = Play([31036355])
+	d.run(p, until=lambda duel, m: p.done)
+	finish(d)
+	eq(d.script_log, ["changed 4"], "changes of control")
+	eq({c[3] for s in SEATS for c in d.cards(s, "mzone")}, set(SEATS), "owners")
 
 
 @rulebook
@@ -584,6 +598,41 @@ def droll_and_lock_bird():
 	stage(d, Play([32807846], {7: 94145021}))
 	d.lua("for _,s in ipairs{0,1,6,7} do Debug.Message(tostring(Duel.IsPlayerCanDraw(s,1))) end")
 	eq(d.script_log[-4:], ["false"] * 4, "can draw")
+
+
+@heldout
+def droll_and_lock_bird_not_for_the_one_who_added():
+	d = scene((32807846, 0, "hand"), (94145021, 0, "hand"), (94145021, 6, "hand"), (WARRIOR, 0, "deck"), (FILLER, 0, "deck"))
+	stage(d, Play([32807846]))
+	offers = {m.player for m in d.messages if m.type == MSG["SELECT_CHAIN"] and any(c["code"] == 94145021 for c in m.data["chains"])}
+	eq(offers, {6}, "who can use it")
+
+
+@heldout
+def morale_boost_player_three():
+	d = scene((93671934, 7, "szone", 0, 1), (65169794, 6, "hand"), (WARWOLF, 6, "mzone"), (94192409, 1, "szone", 0, 8))
+	d.start()
+	p = Play([65169794], {1: 94192409}, turn=6, opponent=6)
+
+	def pick(duel, m):
+		i = [k for k, c in enumerate(m.data["cards"]) if c["con"] == 6]
+		return resp_cards(i) if i and m.player == 1 else None
+	p.handlers["select_card"] = pick
+	hold = p.on_select_chain
+	p.on_select_chain = lambda duel, m: hold(duel, m) if duel.lp()[6] == 9000 else i32(-1) if not m.data["forced"] else i32(0)
+	d.run(p, max_prompts=250, until=lambda duel, m: p.done)
+	finish(d)
+	eq([m.raw for m in d.messages if m.name == "RECOVER"], [bytes([6]) + (1000).to_bytes(4, "little")], "LP gained")
+	eq(d.lp()[6], 8000, "LP: +1000, -1000")
+
+
+@heldout
+def normal_summon_to_the_field_of_a_chosen_opponent():
+	# The Winged Dragon of Ra - Sphere Mode: players 2 and 4 have three monsters to Tribute, player 3 doesn't
+	d = scene((10000080, 0, "hand"), (WARWOLF, 6, "mzone", 0), *[(WARWOLF, s, "mzone", i) for s in (1, 7) for i in range(3)])
+	p = play(d, Play([10000080], opponent=7))
+	eq(p.asked, [(0, [1, 7])], "asked")
+	eq({s: d.codes(s, "mzone") for s in SEATS}, {0: [], 1: [WARWOLF] * 3, 6: [WARWOLF], 7: [10000080]}, "monsters")
 
 
 @heldout

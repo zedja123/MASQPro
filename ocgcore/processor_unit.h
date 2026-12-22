@@ -222,8 +222,10 @@ struct PointEvent : public Process<false> {
 	bool skip_trigger;
 	bool skip_freechain;
 	bool skip_new;
+	// distance, in turn order, from the turn player to the other player being asked
+	uint8_t seat_offset;
 	PointEvent(uint16_t step_, bool skip_trigger_, bool skip_freechain_, bool skip_new_) :
-		Process(step_), skip_trigger(skip_trigger_), skip_freechain(skip_freechain_), skip_new(skip_new_) {}
+		Process(step_), skip_trigger(skip_trigger_), skip_freechain(skip_freechain_), skip_new(skip_new_), seat_offset(1) {}
 };
 struct QuickEffect : public Process<false> {
 	bool skip_freechain;
@@ -431,6 +433,7 @@ struct SummonRule : public Process<false> {
 	uint8_t min_tribute;
 	uint8_t max_allowed_tributes;
 	bool ignore_count;
+	bool opponent_asked{};
 	uint32_t zone;
 	card* target;
 	effect* summon_procedure_effect;
@@ -601,6 +604,19 @@ struct SwapControl : public Process<false> {
 						 owned_lua<group> targets1_, owned_lua<group> targets2_, uint16_t reset_phase_, uint8_t reset_count_) :
 		Process(step_), reset_count(reset_count_), reason_player(reason_player_), self_selected_sequence(0),
 		reset_phase(reset_phase_), reason_effect(reason_effect_), targets1(targets1_), targets2(targets2_) {}
+};
+// Domain with 3-4 players: each player gives a monster to the next one, all at the same time
+struct PassControl : public Process<false> {
+	uint8_t reset_count;
+	uint8_t reason_player;
+	uint16_t reset_phase;
+	effect* reason_effect;
+	std::vector<card*> cards;	// the controller of each one gets the one before it
+	std::vector<uint8_t> places;
+	PassControl(uint16_t step_, effect* reason_effect_, uint8_t reason_player_, std::vector<card*> cards_,
+				uint16_t reset_phase_, uint8_t reset_count_) :
+		Process(step_), reset_count(reset_count_), reason_player(reason_player_), reset_phase(reset_phase_),
+		reason_effect(reason_effect_), cards(std::move(cards_)) {}
 };
 struct ControlAdjust : public Process<false> {
 	uint8_t adjusting_player;
@@ -788,7 +804,7 @@ using processors = std::variant<Adjust, Turn, RefreshLoc, Startup,
 	SendTo, DestroyReplace, ReleaseReplace, SendToReplace, MoveToField,
 	ChangePos, OperationReplace, ActivateEffect, SummonRule, SpSummonRule,
 	SpSummon, FlipSummon, MonsterSet, SpellSet, SpSummonStep, SpellSetGroup,
-	SpSummonRuleGroup, Draw, Damage, Recover, Equip, GetControl, SwapControl,
+	SpSummonRuleGroup, Draw, Damage, Recover, Equip, GetControl, SwapControl, PassControl,
 	ControlAdjust, SelfDestroyUnique, SelfDestroy, SelfToGrave, TrapMonsterAdjust,
 	PayLPCost, RemoveCounter, AttackDisable, Eliminate, AnnounceRace, AnnounceAttribute,
 	AnnounceCard, AnnounceNumber, TossCoin, TossDice, RockPaperScissors,

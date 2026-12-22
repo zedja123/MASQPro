@@ -2624,7 +2624,25 @@ int32_t card::filter_summon_procedure(uint8_t playerid, effect_set* peset, uint8
 		return pduel->game_field->check_tribute(this, min, max, nullptr, current.controler, zone);
 	return FALSE;
 }
+// The opponents to whose field this procedure can Normal Summon the card, as a mask of seats
+uint32_t card::summon_procedure_opponents(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone) {
+	uint32_t res = 0;
+	for(auto seat : pduel->game_field->seats()) {
+		if(seat == playerid)
+			continue;
+		peffect->bound_opponent = seat;
+		if(check_summon_procedure_for(peffect, playerid, ignore_count, min_tribute, zone))
+			res |= 1u << seat;
+	}
+	peffect->bound_opponent = PLAYER_NONE;
+	return res;
+}
 int32_t card::check_summon_procedure(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone) {
+	if(peffect->is_procedure_for_opponent())
+		return summon_procedure_opponents(peffect, playerid, ignore_count, min_tribute, zone) != 0;
+	return check_summon_procedure_for(peffect, playerid, ignore_count, min_tribute, zone);
+}
+int32_t card::check_summon_procedure_for(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone) {
 	if(!peffect->check_count_limit(playerid))
 		return FALSE;
 	uint8_t toplayer = playerid;

@@ -141,11 +141,9 @@ uint8_t interpreter::seat_rule(int32_t operation) {
 	lua_pop(L, 3);
 	return res;
 }
-uint16_t interpreter::own_turn_count(uint32_t reset, uint16_t count) {
-	const auto* field = pduel->game_field;
-	constexpr uint32_t any_turn = RESET_PHASE | RESET_SELF_TURN | RESET_OPPO_TURN;
-	if(!field || !field->table.multi || count < 2 || (reset & any_turn) != any_turn || !view.source || !view.source->owner || !field->is_seat(view.self))
-		return count;
+bool interpreter::has_card_rule(const char* rule) {
+	if(!pduel->game_field || !pduel->game_field->table.multi || view.self == seat_view::RAW || !view.source || !view.source->owner)
+		return false;
 	auto* L = current_state;
 	luaL_checkstack(L, 4, nullptr);
 	bool own = false;
@@ -156,13 +154,20 @@ uint16_t interpreter::own_turn_count(uint32_t reset, uint16_t count) {
 		if(own || !code)
 			continue;
 		if(lua_rawgeti(L, -1, code) == LUA_TTABLE) {		//+1
-			own = lua_getfield(L, -1, "turns") != LUA_TNIL;	//+1
+			own = lua_getfield(L, -1, rule) != LUA_TNIL;	//+1
 			lua_pop(L, 1);
 		}
 		lua_pop(L, 1);
 	}
 	lua_pop(L, 2);
-	if(!own)
+	return own;
+}
+uint16_t interpreter::own_turn_count(uint32_t reset, uint16_t count) {
+	const auto* field = pduel->game_field;
+	constexpr uint32_t any_turn = RESET_PHASE | RESET_SELF_TURN | RESET_OPPO_TURN;
+	if(!field || !field->table.multi || count < 2 || (reset & any_turn) != any_turn || !field->is_seat(view.self))
+		return count;
+	if(!has_card_rule("turns"))
 		return count;
 	// with two players: how many of those phases are in the player's own turns, and if the last one is
 	const bool passed = (reset & 0x3ff) < field->infos.phase;
@@ -228,6 +233,12 @@ seat_view interpreter::make_view() {
 	if(is_opponent(peffect->bound_opponent)) {
 		res.opponent = peffect->bound_opponent;
 		return res;
+	}
+	for(auto cur = it; cur != params.end(); ++cur) {
+		if(cur->second == LuaParam::INT && seat_view::is_player_value(cur->first.integer) && is_opponent(cur->first.integer & 7)) {
+			res.opponent = static_cast<uint8_t>(cur->first.integer & 7);
+			return res;
+		}
 	}
 	for(auto cur = it; cur != params.end(); ++cur) {
 		if(cur->second == LuaParam::PLAYER && is_opponent(cur->first.integer)) {
@@ -447,7 +458,10 @@ void interpreter::push_param(lua_State* L, bool is_coroutine) {
 	for(const auto& [param, type] : params) {
 		switch(type) {
 		case LuaParam::INT:
-			lua_pushinteger(L, param.integer);
+			if(seat_view::is_player_value(param.integer) && view.self != seat_view::RAW)
+				lua_pushinteger(L, scriptlib::encode_player(pduel, static_cast<uint32_t>(param.integer) & 7));
+			else
+				lua_pushinteger(L, param.integer);
 			break;
 		case LuaParam::PLAYER:
 			lua_pushinteger(L, scriptlib::encode_player(pduel, static_cast<uint32_t>(param.integer)));
