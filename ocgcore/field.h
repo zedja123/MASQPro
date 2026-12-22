@@ -434,6 +434,7 @@ struct processor {
 	uint32_t direct_attack_seats{};
 	bool selfdes_disabled;
 	bool overdraw[SEAT_SLOTS];
+	bool lost[SEAT_SLOTS]{};	// duels with more than two players: lost by the effect of a card
 	int32_t check_level;
 	bool shuffle_check_disabled;
 	bool shuffle_hand_check[SEAT_SLOTS];

@@ -267,9 +267,13 @@ local function is_set(value)
 	return value and value~=0
 end
 
+local ring
+local ring_call
+
 local function wrap(name,f,spec)
 	local count,sides=#spec,spec.sides
 	return function(...)
+		if ring then return ring_call(name,f,spec,...) end
 		local opponent=Seat.Get()
 		if opponent<ALL or not Seat.Self() then return f(...) end
 		local named=false
@@ -297,9 +301,172 @@ for module,functions in pairs(Seat.Functions) do
 	for name,spec in pairs(functions) do
 		local full=module.."."..name
 		local f=_G[module][name]
-		if f and not direct[full] then
+		if f and direct[full] then
+			_G[module][name]=function(...)
+				if ring then return ring_call(full,f,spec,...) end
+				return f(...)
+			end
+		elseif f then
 			_G[module][name]=wrap(full,f,spec)
 		end
+	end
+end
+
+-- "Each player" effects where cards go from one player to another: each player acts on the next one
+-- in turn order. The operation runs once for each player, with the next player as the opponent, and
+-- the runs advance together:
+--   - what a run asks of "my opponent" is what the run of that player does by itself, so it isn't
+--     done twice: the run waits and takes that result;
+--   - every player chooses before any card moves.
+local choices={
+	["Duel.RockPaperScissors"]=true,
+}
+for name in pairs(Seat.Functions.Duel) do
+	if name:find("^Select") or name:find("^Announce") then choices["Duel."..name]=true end
+end
+for name in pairs(Seat.Functions.Group) do choices["Group."..name]=true end
+local moves={
+	["Duel.SwapControl"]=true,
+	["Duel.BreakEffect"]=true,
+}
+for _,name in ipairs{"ConfirmCards","Damage","Destroy","DiscardDeck","DiscardHand","Draw","Equip","GetControl",
+	"MoveToField","PayLPCost","Recover","Release","Remove","SSet","Sendto","SendtoDeck","SendtoExtraP","SendtoGrave",
+	"SendtoHand","SetLP","ShuffleDeck","ShuffleExtra","ShuffleHand","SpecialSummon","SpecialSummonStep",
+	"SwapDeckAndGrave","Hint"} do
+	moves["Duel."..name]=true
+end
+
+function ring_call(name,f,spec,...)
+	local choice=choices[name]
+	if not choice and not moves[name] then return f(...) end
+	local key=choice and "choice" or name
+	local run,player=ring.run,nil
+	for i=1,#spec do
+		player=select(spec[i],...)
+		if player then break end
+	end
+	if player==1 then
+		run.mirrored[key]=(run.mirrored[key] or 0)+1
+		local res=Seat.Pause("mirror",key,run.mirrored[key])
+		if res then return unpack(res,1,res.n) end
+		return f(...)
+	end
+	local res=Seat.Pause(choice and "choice" or "move",name,pack(...))
+	if not res then res=pack(f(...)) end
+	local own=run.own
+	own[key]=own[key] or {}
+	table.insert(own[key],res)
+	return unpack(res,1,res.n)
+end
+
+local function together(name)
+	local f=Duel[name]
+	Duel[name]=function(...)
+		if ring then return ring_call("Duel."..name,f,{},...) end
+		return f(...)
+	end
+end
+together("SwapControl")
+together("BreakEffect")
+
+local swap=Duel.SwapControl
+local function is_group(value)
+	return type(value)=="userdata" and getmetatable(value)==Group
+end
+
+function Seat.Around(f)
+	return function(e,...)
+		if ring or not Seat.Self() then return f(e,...) end
+		local previous,seats=Seat.Get(),Seat.Players()
+		local me=seats[1]
+		local cur={}
+		local runs={}
+		for i,seat in ipairs(seats) do
+			runs[i]={seat=seat,thread=Seat.Thread(f),own={},mirrored={}}
+		end
+		for i,run in ipairs(runs) do run.next=runs[i%#runs+1] end
+		-- runs until the next choice or move of that player
+		local function advance(run,...)
+			local args=pack(...)
+			while true do
+				ring=cur
+				cur.run=run
+				Seat.Set(run.next.seat,run.seat)
+				local res=pack(Seat.Resume(run.thread,unpack(args,1,args.n)))
+				ring=nil
+				if res[1]=="done" then run.wait=nil return end
+				if res.n>1 then
+					run.wait,run.name,run.args=res[2],res[3],res[4]
+					return
+				end
+				Seat.Pause()
+				args={n=0}
+			end
+		end
+		local function finish()
+			Seat.Set(previous,me)
+		end
+		for _,run in ipairs(runs) do advance(run,e,0,select(2,...)) end
+		-- if one of the players can't take part, nobody does
+		for _,run in ipairs(runs) do
+			if not run.wait then return finish() end
+		end
+		local function step()
+			for _,run in ipairs(runs) do
+				if run.wait=="choice" then advance(run) return true end
+				if run.wait=="mirror" then
+					local done=run.next.own[run.name]
+					if done and done[run.args] then advance(run,done[run.args]) return true end
+				end
+			end
+			local moving={}
+			for _,run in ipairs(runs) do
+				if run.wait=="move" then moving[#moving+1]=run end
+			end
+			if #moving==0 then
+				-- nobody will do it for this run
+				for _,run in ipairs(runs) do
+					if run.wait then advance(run) return true end
+				end
+				return false
+			end
+			local first=moving[1]
+			for _,run in ipairs(moving) do
+				if run.name~=first.name or #moving<#runs then advance(first) return true end
+			end
+			if first.name=="Duel.SwapControl" then
+				-- a to B, b to C, c to A: a with b, then b with c
+				local cards={}
+				for i,run in ipairs(runs) do cards[i]=run.args[1] end
+				local res=true
+				for i=1,#cards-1 do
+					res=swap(cards[i],cards[i+1],unpack(first.args,3,first.args.n)) and res
+				end
+				for _,run in ipairs(runs) do advance(run,{n=1,res}) end
+			elseif first.name=="Duel.BreakEffect" then
+				advance(first)
+				for i=2,#runs do advance(runs[i],{n=0}) end
+			elseif is_group(first.args[1]) and first.name~="Duel.ConfirmCards" then
+				-- moved together when they go to the same place
+				local named=false
+				for _,index in ipairs(Seat.Functions.Duel[first.name:sub(6)]) do
+					if first.args[index] then named=true end
+				end
+				if named then
+					for _,run in ipairs(moving) do advance(run) end
+					return true
+				end
+				for i=2,#runs do first.args[1]:Merge(runs[i].args[1]) end
+				Seat.Set(first.next.seat,first.seat)
+				local res=pack(Duel[first.name:sub(6)](unpack(first.args,1,first.args.n)))
+				for _,run in ipairs(runs) do advance(run,res) end
+			else
+				for _,run in ipairs(moving) do advance(run) end
+			end
+			return true
+		end
+		while step() do end
+		finish()
 	end
 end
 
@@ -322,13 +489,29 @@ function Duel.RegisterEffect(e,player,...)
 	Seat.Set(opponent)
 end
 
+-- "Your opponent wins" is "you lose" (the engine does it), whoever the opponent is
+local win=Duel.Win
+Duel.Win=function(player,...)
+	local opponent=Seat.Get()
+	if player~=1 or opponent<ALL or not Seat.Self() then return win(player,...) end
+	Seat.Set(Seat.Opponents()[1])
+	win(player,...)
+	Seat.Set(opponent)
+end
+
 -- Scripts keep values by player in their own table (s[0], s[tp], s[1-tp]). The same number is a
 -- different player from one effect to the next, so the values are kept by seat.
 local function is_player(key)
 	return math.type(key)=="integer" and (key==0 or key==1 or (key>=32 and key<40) or (key<0 and key>=-40))
 end
+-- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
+-- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
+Seat.Rules={}
+local rules={activation=1,everyone=2,around=2,battled=3}
+setmetatable(Seat.ByFunction,{__mode="k"})
 function Seat.Prepare(script)
 	local values={}
+	local card_rules=Seat.Rules[self_code]
 	local function read(key)
 		return values[Seat.Decode(key)]
 	end
@@ -345,6 +528,11 @@ function Seat.Prepare(script)
 		end,
 		__newindex=function(t,key,value)
 			if not is_player(key) then
+				local rule=card_rules and type(value)=="function" and card_rules[key]
+				if rule then
+					if rule=="around" then value=Seat.Around(value) end
+					Seat.ByFunction[value]=rules[rule]
+				end
 				rawset(t,key,value)
 			elseif not Seat.Self() then
 				-- while the script loads, s[0] and s[1] stand for all the players

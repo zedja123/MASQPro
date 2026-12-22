@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Rules of card effects for Domain duels with 3 or 4 players.
+
+Card scripts are written for two players. In most of them the engine can tell what "your opponent"
+means with more players, from the way the script uses it. This tool finds the effects where it can't,
+by comparing the script with the card text, and writes them to ocgcore/seat_rules.lua:
+
+  activation  the effect does something to the opponent, but only shows it while resolving:
+              the opponent is declared on activation
+  everyone    "each player ...": all players do it
+  around      "each player ..." where cards go from one player to another: each player acts on the
+              next one in turn order
+  battled     about the opponent that the monster battled
+
+Effects where text and script don't agree are listed in the report, for a person to look at.
+Run it when the card databases or the scripts are updated; server and clients use the same file.
+
+  python3 tools/seat_rules.py --scripts DIR --cdb FILE [--cdb FILE] [--out FILE] [--report FILE] [--show PASSCODE]
+"""
+import argparse
+import re
+import sqlite3
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FUNCTION = re.compile(r"^function s\.(\w+)\s*\(([^)]*)\)(.*?)^end\b", re.S | re.M)
+SETTER = re.compile(r"(\w+):Set(Operation|Target|Condition|Cost|Type|Code)\((.*)\)\s*$", re.M)
+CLONE = re.compile(r"local\s+(\w+)\s*=\s*(\w+):Clone\(\)")
+# the opponent only answers, or is only told something
+ANSWERS = {"Select", "SelectMatchingCard", "SelectYesNo", "SelectEffectYesNo", "SelectOption", "SelectEffect",
+           "SelectPosition", "SelectTarget", "SelectCardsFromCodes", "FilterSelect", "RandomSelect", "SelectUnselect",
+           "SelectSubGroup", "SelectWithSumEqual", "SelectWithSumGreater", "AnnounceNumber", "AnnounceNumberRange",
+           "AnnounceLevel", "AnnounceCard", "AnnounceType", "AnnounceRace", "AnnounceAttribute", "AnnounceCoin",
+           "AnnounceAnotherAttribute", "AnnounceAnotherRace", "Hint", "ConfirmCards", "SelectUnselectGroup",
+           "ConfirmDecktop", "SelectReleaseGroup", "ShuffleHand", "ShuffleDeck", "RockPaperScissors"}
+ACTIONS = ("Draw", "DiscardHand", "DiscardDeck", "Damage", "Recover", "SendtoGrave", "SendtoHand", "SendtoDeck",
+           "Remove", "Destroy", "Release", "SpecialSummon", "SpecialSummonStep", "SelectMatchingCard", "Select",
+           "GetControl", "SetLP", "SwapDeckAndGrave", "PayLPCost", "SSet", "MoveToField")
+EACH = re.compile(r"\b(each player|both players|each of you|all players|each duelist|both duelists)\b", re.I)
+YOURS = re.compile(r"\b(your|the) opponents?\b|\bopponent's\b", re.I)
+
+
+def strip_comments(source):
+	source = re.sub(r"--\[\[.*?\]\]", "", source, flags=re.S)
+	return re.sub(r"--[^\n]*", "", source)
+
+
+def calls(body):
+	"""(function name, [arguments]) of every call, from the text of a function."""
+	for m in re.finditer(r"([\w.:]+)\(", body):
+		depth, start, args = 1, m.end(), []
+		for i in range(m.end(), len(body)):
+			c = body[i]
+			if c in "([{":
+				depth += 1
+			elif c in ")]}":
+				depth -= 1
+				if depth == 0:
+					args.append(body[start:i].strip())
+					break
+			elif c == "," and depth == 1:
+				args.append(body[start:i].strip())
+				start = i + 1
+		yield re.split(r"[.:]", m.group(1))[-1], args, m.group(1)
+
+
+class Card:
+	def __init__(self, code, source, text):
+		self.code, self.text = code, text or ""
+		self.source = strip_comments(source.replace("\r", ""))
+		self.functions = {m.group(1): m.group(3) for m in FUNCTION.finditer(self.source)}
+		self.effects = self.read_effects()
+
+	def read_effects(self):
+		"""{variable: {Operation: name, Target: name, ...}} in order of creation."""
+		effects, cur = [], {}
+		for line in self.source.split("\n"):
+			if m := CLONE.search(line):
+				cur[m.group(1)] = dict(cur.get(m.group(2), {}))
+				effects.append(cur[m.group(1)])
+			elif m := re.search(r"local\s+(\w+)\s*=\s*Effect\.CreateEffect", line):
+				cur[m.group(1)] = {}
+				effects.append(cur[m.group(1)])
+			elif (m := SETTER.search(line)) and m.group(1) in cur:
+				cur[m.group(1)][m.group(2)] = m.group(3)
+		return effects
+
+	def body(self, name, seen=None):
+		"""Text of s.name and of the functions of the script that it calls."""
+		seen = set() if seen is None else seen
+		if name in seen or name not in self.functions:
+			return ""
+		seen.add(name)
+		text = self.functions[name]
+		return text + "".join(self.body(n, seen) for n in re.findall(r"\bs\.(\w+)", self.functions[name]))
+
+	def of(self, effect, part):
+		value = effect.get(part, "")
+		return "".join(self.body(n) for n in re.findall(r"\bs\.(\w+)", value))
+
+
+def opponent_uses(body):
+	"""How a function uses "my opponent": 'answers' or 'affects', one per use."""
+	uses = []
+	for name, args, _ in calls(body):
+		for i, a in enumerate(args):
+			if re.fullmatch(r"1-(tp|p)|1-e:GetHandlerPlayer\(\)", a):
+				uses.append("answers" if name in ANSWERS and i <= 1 else "affects")
+		joined = ",".join(args)
+		if re.search(r"\btp,0,(LOCATION_|LOCATIONS_|loc)", joined) and not re.search(r"[({]", joined.split("tp,0,")[0]):
+			uses.append("affects")
+		if name == "SetTargetRange" and len(args) == 2 and args[0] == "0" and args[1] != "0":
+			uses.append("affects")
+		if name == "IsControler" and args and args[0] == "1-tp":
+			uses.append("affects")
+	return uses
+
+
+def is_symmetric(op):
+	"""Whether both players do the same: the same action for tp and for 1-tp, or a loop over both."""
+	if re.search(r"\bfor\s+\w+\s*=\s*0\s*,\s*1\b", op) or re.search(r"aux\.TurnPlayers|Duel\.GetTurnPlayer\(\)\s*,\s*1-", op):
+		return True
+	mine, theirs = set(), set()
+	for name, args, _ in calls(op):
+		if name not in ACTIONS:
+			continue
+		if "tp" in args:
+			mine.add(name)
+		if "1-tp" in args:
+			theirs.add(name)
+	return bool(mine & theirs)
+
+
+def goes_around(op):
+	"""Whether each player chooses, and cards or choices go from one player to the other."""
+	theirs = set(re.findall(r"(\w+)\s*=\s*Duel\.Get\w*Group\((?:[\w.]+,)?tp,0,LOCATION_\w+", op))
+	mine = set(re.findall(r"(\w+)\s*=\s*Duel\.Get\w*Group\((?:[\w.]+,)?tp,LOCATION_\w+,0\b", op))
+	theirs |= set(re.findall(r"(\w+)\s*=\s*Duel\.Get\w*Group\((?:[\w.]+,)?1-tp,LOCATION_\w+,0\b", op))
+	picks = re.findall(r"(\w+):(?:Filter)?Select\((1-tp|tp)\b", op)
+	crossed = {p for g, p in picks if (p == "tp" and g in theirs) or (p == "1-tp" and g in mine)}
+	for p, _, a, b in re.findall(r"SelectMatchingCard\((1-tp|tp),([^,]+),\1,(\w+),(\w+)", op):
+		if a == "0" and b.startswith("LOCATION"):
+			crossed.add(p)
+	if crossed == {"tp", "1-tp"}:
+		return True
+	each_picks = {p for p in re.findall(r"Select\w*\((1-tp|tp)\b", op)} == {"tp", "1-tp"}
+	if "SwapControl(" in op and each_picks:
+		return True
+	given = {re.sub(r".*,", "", a) for a in re.findall(r"GetControl\((\w+,(?:1-tp|tp))\b", op)}
+	return each_picks and given == {"tp", "1-tp"}
+
+
+def classify(card):
+	"""({operation name: rule}, [notes])"""
+	rules, notes = {}, []
+	# "your opponent wins the Duel" means "you lose the Duel": no opponent is declared for it
+	wins = "Duel.Win(e:GetLabel()" in card.source
+	each_text = bool(EACH.search(card.text))
+	for effect in card.effects:
+		kind = effect.get("Type", "")
+		m = re.fullmatch(r"s\.(\w+)", effect.get("Operation", ""))
+		if not m or "CONTINUOUS" in kind:
+			continue
+		name = m.group(1)
+		op = card.body(name)
+		if wins:
+			op = op.replace("SetLabel(1-tp)", "")
+		target, condition = card.of(effect, "Target"), card.of(effect, "Condition")
+		rule = None
+		uses = opponent_uses(op)
+		declared = opponent_uses(target) or opponent_uses(condition)
+		symmetric = is_symmetric(op)
+		if symmetric and goes_around(op) and each_text:
+			rule = "around"
+		elif symmetric and (each_text or "PLAYER_ALL" in target):
+			rule = "everyone"
+			if not each_text:
+				notes.append(f"{name}: both players in the script, but the text doesn't say \"each player\"")
+		elif re.search(r"GetBattledGroup", condition + target + op) and (uses or declared):
+			rule = "battled"
+		elif "affects" in uses and not declared:
+			rule = "activation"
+			if card.text and not YOURS.search(card.text):
+				notes.append(f"{name}: the script affects the opponent, but the text doesn't mention one")
+		elif each_text and goes_around(op):
+			notes.append(f"{name}: cards change hands, but the script isn't the same for both players")
+		if rule and rules.setdefault(name, rule) != rule:
+			notes.append(f"{name}: {rules[name]} or {rule}, depending on the effect")
+	return rules, notes
+
+
+def main():
+	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+	ap.add_argument("--scripts", type=Path, required=True)
+	ap.add_argument("--cdb", type=Path, action="append", default=[])
+	ap.add_argument("--out", type=Path, default=ROOT / "ocgcore/seat_rules.lua")
+	ap.add_argument("--report", type=Path)
+	ap.add_argument("--show", type=int, action="append")
+	args = ap.parse_args()
+	texts = {}
+	for f in args.cdb:
+		with sqlite3.connect(f) as db:
+			texts.update(db.execute("select id, desc from texts"))
+	lines, report, count = [], [], Counter()
+	files = sorted(args.scripts.glob("c*.lua"), key=lambda f: int(re.sub(r"\D", "", f.stem) or 0))
+	for f in files:
+		if not f.stem[1:].isdigit():
+			continue
+		code = int(f.stem[1:])
+		if args.show and code not in args.show:
+			continue
+		rules, notes = classify(Card(code, f.read_text(encoding="utf-8", errors="replace"), texts.get(code)))
+		if args.show:
+			print(code, rules, notes)
+			continue
+		count.update(rules.values())
+		if rules:
+			lines.append(f"R[{code}]={{{','.join(f'{k}={chr(34)}{v}{chr(34)}' for k, v in sorted(rules.items()))}}}")
+		report += [f"{code}\t{n}" for n in notes]
+	if args.show:
+		return 0
+	args.out.write_text("-- Generated by tools/seat_rules.py from the card databases and scripts. Don't edit.\n"
+	                    "local R=Seat.Rules\n" + "\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+	if args.report:
+		args.report.write_text("\n".join(report) + "\n", encoding="utf-8", newline="\n")
+	print(f"{len(files)} scripts, {len(lines)} cards with rules: {dict(count)}; {len(report)} to look at")
+	return 0
+
+
+if __name__ == "__main__":
+	sys.exit(main())

@@ -283,7 +283,7 @@ def creature_swap_needs_a_monster_on_every_field():
 
 @rulebook
 def kaiju_slumber_one_for_you_one_for_a_chosen_opponent():
-	d = scene((99330325, 0, "hand"), (55063751, 0, "deck"), (28674152, 0, "deck"), *one_each())
+	d = scene((99330325, 0, "hand"), (55063751, 0, "deck"), (28674152, 0, "deck"), (FILLER, 0, "deck"), *one_each())
 	p = play(d, Play([99330325], opponent=6))
 	eq(p.asked, [(0, [1, 6, 7])], "asked")
 	eq(monsters(d), {0: 1, 1: 0, 6: 1, 7: 0}, "monsters")
@@ -362,7 +362,9 @@ def hyperion_targets_any_field():
 def exciton_knight_chosen_opponent_takes_no_damage():
 	d = scene((46772449, 0, "mzone"), *[(FILLER, s, "hand") for s in (1, 1, 6, 6, 6)], *one_each(seats=(1, 6, 7)))
 	d.start()
-	d.lua("local c=Duel.GetFieldGroup(0,LOCATION_MZONE,0):GetFirst() Duel.Overlay(c,Duel.GetFieldGroup(0,LOCATION_DECK,0):GetFirst())")
+	d.lua("local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PREDRAW)"
+	      " e:SetOperation(function() local c=Duel.GetFieldGroup(0,LOCATION_MZONE,0):GetFirst()"
+	      " Duel.Overlay(c,Duel.GetFieldGroup(0,LOCATION_DECK,0):GetFirst()) end) Duel.RegisterEffect(e,0)")
 	p = Play([46772449], opponent=6)
 	d.run(p, max_prompts=80, until=lambda duel, m: p.done)
 	finish(d)
@@ -374,12 +376,20 @@ def exciton_knight_chosen_opponent_takes_no_damage():
 
 @rulebook
 def psychic_end_punisher_by_opponent():
-	d = scene((60465049, 0, "mzone"), (12580477, 1, "hand"))
-	d.start()
-	d.lua("local c=Duel.GetFieldGroup(0,LOCATION_MZONE,0):GetFirst() local e=Effect.CreateEffect(c) e:SetType(EFFECT_TYPE_SINGLE)"
-	      " e:SetCode(EFFECT_CHANGE_SUMMON_TYPE) c:SetStatus(STATUS_PROC_COMPLETE,true)"
-	      " Duel.SetLP(0,4000) Duel.SetLP(1,3000) Duel.SetLP(6,5000) Duel.SetLP(7,4000)")
-	raise AssertionError("not written")
+	# unaffected by the opponents whose LP are not lower than yours
+	for seat, survives in ((1, False), (6, True)):
+		d = scene((60465049, 0, "extra"), (97268402, 0, "mzone", 0), (WARWOLF, 0, "mzone", 1), (12580477, seat, "hand"))
+		d.start()
+		d.lua("local n=1 for c in Duel.GetFieldGroup(0,LOCATION_MZONE,0):Iter() do local e=Effect.CreateEffect(c) e:SetType(EFFECT_TYPE_SINGLE)"
+		      " e:SetCode(EFFECT_CHANGE_LEVEL) e:SetValue(c:IsCode(97268402) and 1 or 10) c:RegisterEffect(e) end"
+		      " Duel.SetLP(0,4000) Duel.SetLP(1,3000) Duel.SetLP(6,5000) Duel.SetLP(7,4000)")
+		p = Play([60465049])
+		d.run(p, max_prompts=60, until=lambda duel, m: p.done)
+		p = Play([12580477], turn=seat, opponent=0)
+		d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+		finish(d)
+		eq(p.used, [12580477], "used")
+		eq(len(d.cards(0, "mzone")), int(survives), f"after Raigeki of seat {seat}")
 
 
 def main():

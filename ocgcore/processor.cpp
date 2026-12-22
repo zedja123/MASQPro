@@ -2106,8 +2106,11 @@ bool field::process(Processors::BattleCommand& arg) {
 			core.attacked_player = returns.at<uint8_t>(0);
 		} else if(returns.at<int32_t>(0) == -2)
 			core.attack_target = nullptr;
-		else
+		else {
 			core.attack_target = return_cards.list[0];
+			if(table.multi)
+				core.attacked_player = core.attack_target->current.controler;
+		}
 		if(core.attack_target)
 			core.pre_field[1] = core.attack_target->fieldid_r;
 		else
@@ -2511,6 +2514,13 @@ bool field::process(Processors::BattleCommand& arg) {
 		core.attacker->battled_cards.addcard(core.attack_target);
 		if(core.attack_target)
 			core.attack_target->battled_cards.addcard(core.attacker);
+		if(table.multi && core.attack_target) {
+			// an attack redirected to a monster of the attacking player counts for the player it was declared on
+			const auto attacking = core.attacker->current.controler;
+			const auto defending = core.attack_target->current.controler;
+			core.attack_target->battled_seats |= 1u << attacking;
+			core.attacker->battled_seats |= 1u << (defending == attacking ? core.attacked_player : defending);
+		}
 		auto* reason_card = arg.reason_card;
 		effect* damchange = std::exchange(arg.damage_change_effect, nullptr);
 		const uint8_t first = table.multi ? core.attacker->current.controler : 0;
@@ -2841,6 +2851,7 @@ bool field::process(Processors::ForcedBattle& arg) {
 				pcard->announced_cards.clear();
 				pcard->attacked_cards.clear();
 				pcard->battled_cards.clear();
+				pcard->battled_seats = 0;
 			}
 		}
 		core.attack_cancelable = true;
@@ -2877,6 +2888,7 @@ bool field::process(Processors::ForcedBattle& arg) {
 				pcard->announced_cards.clear();
 				pcard->attacked_cards.clear();
 				pcard->battled_cards.clear();
+				pcard->battled_seats = 0;
 			}
 		}
 		core.attacker = nullptr;
@@ -3310,6 +3322,7 @@ bool field::process(Processors::Turn& arg) {
 				pcard->announced_cards.clear();
 				pcard->attacked_cards.clear();
 				pcard->battled_cards.clear();
+				pcard->battled_seats = 0;
 				pcard->attack_all_target = TRUE;
 			}
 			for(auto& pcard : player[p].list_szone) {
@@ -3550,6 +3563,7 @@ bool field::process(Processors::Turn& arg) {
 					pcard->announced_cards.clear();
 					pcard->attacked_cards.clear();
 					pcard->battled_cards.clear();
+					pcard->battled_seats = 0;
 				}
 			}
 			return FALSE;
@@ -3664,11 +3678,19 @@ bool field::process(Processors::AddChain& arg) {
 			// "your opponent" is declared on activation if several opponents meet the
 			// requirements; when these don't involve the opponent it stays open
 			uint8_t touched = 0;
+			bool declare = false;
+			const auto rule = pduel->lua->seat_rule(clit.triggering_effect->operation);
 			const auto acting = acting_opponent(clit.triggering_player, clit.evt);
 			clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, FALSE, FALSE, FALSE, touched);
-			if(acting != PLAYER_NONE && (!touched || (clit.opponents >> acting & 1)))
+			if(rule == seat_rule::EVERYONE)
+				clit.opponent = seat_view::ALL;
+			else if(acting != PLAYER_NONE && (!touched || (clit.opponents >> acting & 1)))
 				clit.opponent = acting;
-			else if(touched && clit.opponents && ((clit.opponents & (clit.opponents - 1)) == 0 || (touched & seat_view::HARD))) {
+			else if(touched && clit.opponents && ((clit.opponents & (clit.opponents - 1)) == 0 || (touched & seat_view::HARD)))
+				declare = true;
+			else if(rule == seat_rule::ON_ACTIVATION)
+				declare = clit.opponents != 0;
+			if(declare) {
 				arg.opponent_asked = true;
 				emplace_process<Processors::SelectOpponent>(clit.triggering_player, clit.opponents);
 			}

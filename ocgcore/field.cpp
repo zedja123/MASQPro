@@ -3503,9 +3503,9 @@ void field::check_multi_win() {
 	for(auto p : seats()) {
 		const bool no_lp = player[p].lp <= 0 && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_LP);
 		const bool no_deck = core.overdraw[p] && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_DECK);
-		if(no_lp || no_deck) {
+		if(no_lp || no_deck || core.lost[p]) {
 			++lost;
-			reason = no_lp ? 1 : 2;
+			reason = no_lp ? 1 : no_deck ? 2 : static_cast<uint8_t>(core.win_reason);
 		} else
 			survivor = p;
 	}

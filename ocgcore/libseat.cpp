@@ -108,6 +108,18 @@ LUA_STATIC_FUNCTION(Opponents) {
 LUA_STATIC_FUNCTION(Players) {
 	return push_seats(L, pduel->game_field, pduel->lua->view.self, true);
 }
+// Seat.Lost(): seats that lost by the effect of a card
+LUA_STATIC_FUNCTION(Lost) {
+	lua_createtable(L, 4, 0);
+	int32_t n = 0;
+	for(auto seat : pduel->game_field->seats()) {
+		if(pduel->game_field->core.lost[seat]) {
+			lua_pushinteger(L, seat);
+			lua_rawseti(L, -2, ++n);
+		}
+	}
+	return 1;
+}
 // Seat.Next(seat)
 LUA_STATIC_FUNCTION(Next) {
 	lua_pushinteger(L, pduel->game_field->next_seat(lua_get<uint8_t>(L, 1)));
@@ -164,6 +176,41 @@ LUA_STATIC_FUNCTION(Ask) {
 	});
 }
 
+// Seat.Thread(function): a function that can be paused with Seat.Pause
+LUA_STATIC_FUNCTION(Thread) {
+	luaL_checktype(L, 1, LUA_TFUNCTION);
+	auto* thread = lua_newthread(L);
+	lua_pushvalue(L, 1);
+	lua_xmove(L, thread, 1);
+	return 1;
+}
+// Seat.Resume(thread, ...): runs it until it finishes ("done"), or pauses ("pause", values of
+// Seat.Pause); without values it waits for the engine and the caller has to pause too
+LUA_STATIC_FUNCTION(Resume) {
+	auto* thread = lua_tothread(L, 1);
+	luaL_argcheck(L, thread != nullptr, 1, "thread expected");
+	const int nargs = lua_gettop(L) - 1;
+	luaL_checkstack(thread, nargs + 1, nullptr);
+	lua_xmove(L, thread, nargs);
+	int nresults = 0;
+	auto* const prev_state = std::exchange(pduel->lua->current_state, thread);
+	const auto result = lua_resume(thread, L, nargs, &nresults);
+	pduel->lua->current_state = prev_state;
+	if(result != LUA_OK && result != LUA_YIELD) {
+		lua_xmove(thread, L, 1);
+		(lua_error)(L);
+	}
+	lua_settop(L, 0);
+	lua_pushstring(L, result == LUA_OK ? "done" : "pause");
+	luaL_checkstack(L, nresults + 1, nullptr);
+	lua_xmove(thread, L, nresults);
+	return nresults + 1;
+}
+// Seat.Pause(...): returns what is given to the next Seat.Resume
+LUA_STATIC_FUNCTION(Pause) {
+	return lua_yield(L, lua_gettop(L));
+}
+
 }
 }
 
@@ -176,5 +223,7 @@ void scriptlib::push_seat_lib(lua_State* L) {
 	lua_setfield(L, -2, "ALL");
 	lua_pushinteger(L, seat_view::LAZY);
 	lua_setfield(L, -2, "LAZY");
+	lua_createtable(L, 0, 0);
+	lua_setfield(L, -2, "ByFunction");
 	lua_setglobal(L, "Seat");
 }

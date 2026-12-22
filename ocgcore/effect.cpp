@@ -364,6 +364,7 @@ int32_t effect::is_action_check(uint8_t playerid) {
 uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t& touched) {
 	const auto* game_field = pduel->game_field;
 	const auto all = game_field->opponents_mask(playerid);
+	const auto rule = pduel->lua->seat_rule(operation);
 	uint32_t res = 0;
 	touched = 0;
 	pduel->game_field->save_lp_cost();
@@ -378,6 +379,10 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 			continue;
 		if(is_activate_ready_for(this, playerid, e, neglect_cond, neglect_cost, neglect_target, seat, touched))
 			res |= 1u << seat;
+		else if(touched && rule == seat_rule::EVERYONE) {
+			res = 0;
+			break;
+		}
 		if(!touched) {
 			if(res)
 				res = all;
@@ -387,6 +392,10 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 	pduel->game_field->core.reason_effect = oreason;
 	pduel->game_field->core.reason_player = op;
 	pduel->game_field->restore_lp_cost();
+	if(const auto* phandler = get_handler(); rule == seat_rule::BATTLED && phandler && (phandler->battled_seats & all)) {
+		res &= phandler->battled_seats;
+		touched |= seat_view::HARD;
+	}
 	return res;
 }
 // check functions: condition, cost(chk=0), target(chk=0)
@@ -395,17 +404,20 @@ int32_t effect::is_activate_ready(effect* reason_effect, uint8_t playerid, const
 	const auto* game_field = pduel->game_field;
 	if(!game_field->table.multi)
 		return is_activate_ready_for(reason_effect, playerid, e, neglect_cond, neglect_cost, neglect_target, PLAYER_NONE, touched);
+	// what every player does needs every opponent to be able to do it, the rest needs one
+	const bool everyone = pduel->lua->seat_rule(operation) == seat_rule::EVERYONE;
 	for(auto seat : game_field->seats()) {
 		if(seat == playerid)
 			continue;
 		if(game_field->is_seat(bound_opponent) && bound_opponent != playerid && seat != bound_opponent)
 			continue;
-		if(is_activate_ready_for(reason_effect, playerid, e, neglect_cond, neglect_cost, neglect_target, seat, touched))
-			return TRUE;
+		const bool ready = is_activate_ready_for(reason_effect, playerid, e, neglect_cond, neglect_cost, neglect_target, seat, touched);
 		if(!touched)
-			return FALSE;
+			return ready;
+		if(ready != everyone)
+			return ready;
 	}
-	return FALSE;
+	return everyone;
 }
 int32_t effect::is_activate_ready_for(effect* reason_effect, uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t opponent, uint8_t& touched) {
 	auto check = [&](int32_t function, uint32_t count) {

@@ -82,8 +82,8 @@ class SeatDuel(Duel):
 			lib.OCG_CreateDuel = plain
 
 	def _read_script(self, payload, duel, name):
-		if name.decode() == "seats.lua":
-			data = SEATS_LUA.read_bytes()
+		if name.decode() in ("seats.lua", "seat_rules.lua"):
+			data = (SEATS_LUA.parent / name.decode()).read_bytes()
 			return 1 if lib.OCG_LoadScript(duel, data, len(data), name) > 0 else 0
 		return super()._read_script(payload, duel, name)
 
@@ -109,6 +109,11 @@ class SeatDuel(Duel):
 			else:
 				cur[flag] = int.from_bytes(body, "little")
 		return out
+
+	def lost(self):
+		"""Seats that lost by the effect of a card."""
+		self.lua("for _,s in ipairs(Seat.Lost()) do Debug.Message('lost '..s) end")
+		return [int(x[5:]) for x in self.script_log if x.startswith("lost ")]
 
 	def codes(self, seat, loc):
 		return [c[1] for c in self.cards(seat, loc)]

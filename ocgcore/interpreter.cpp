@@ -120,10 +120,26 @@ interpreter::interpreter(duel* pd, const OCG_DuelOptions& options, bool& valid_l
 }
 bool interpreter::load_seat_script() {
 	scriptlib::push_seat_lib(lua_state);
-	if(pduel->read_script("seats.lua"))
+	if(pduel->read_script("seats.lua")) {
+		if(!pduel->read_script("seat_rules.lua"))
+			pduel->handle_message("seat_rules.lua is missing: some cards won't follow the rules for more than 2 players", OCG_LOG_TYPE_ERROR);
 		return true;
+	}
 	pduel->handle_message("seats.lua is missing: card scripts can't be used with more than 2 players", OCG_LOG_TYPE_ERROR);
 	return false;
+}
+uint8_t interpreter::seat_rule(int32_t operation) {
+	if(!operation || !pduel->game_field->table.multi)
+		return seat_rule::NONE;
+	auto* L = current_state;
+	luaL_checkstack(L, 4, nullptr);
+	lua_getglobal(L, "Seat");								//+1
+	lua_getfield(L, -1, "ByFunction");						//+1
+	lua_rawgeti(L, LUA_REGISTRYINDEX, operation);			//+1
+	lua_rawget(L, -2);										//0
+	const auto res = static_cast<uint8_t>(lua_tointeger(L, -1));
+	lua_pop(L, 3);
+	return res;
 }
 // The view of the function about to be called, from its parameters:
 // - "me" is the player given right after the effect, else the player of the effect;

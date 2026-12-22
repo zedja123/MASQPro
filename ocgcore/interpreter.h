@@ -31,6 +31,13 @@ using lua_invalid = lua_obj_helper<LuaParam::DELETED>;
 // Multiplayer duels: scripts are written for two players, and only know "me" (0) and "my
 // opponent" (1). The view of the running script says which seat is "me" and which opponent is
 // "my opponent". Other opponents are shown to the script as SEAT_NUMBER_BASE + seat.
+// How an effect picks "your opponent" when the two-player script doesn't tell (see seat_rules.lua)
+namespace seat_rule {
+	inline constexpr uint8_t NONE = 0;
+	inline constexpr uint8_t ON_ACTIVATION = 1;	// declared on activation
+	inline constexpr uint8_t EVERYONE = 2;		// every player does the same
+	inline constexpr uint8_t BATTLED = 3;		// one of the opponents the monster battled
+}
 struct seat_view {
 	static constexpr uint8_t RAW = 0xfd;	// self: outside of card scripts numbers are seats
 	static constexpr uint8_t ALL = 0xfe;	// opponent: every opponent
@@ -110,6 +117,8 @@ public:
 	seat_view make_view();
 	// loads the translation layer of multiplayer duels, before any other script
 	bool load_seat_script();
+	// seat_rule of an operation, from seat_rules.lua
+	uint8_t seat_rule(int32_t operation);
 	bool call_function(int32_t f, uint32_t param_count, int32_t ret_count);
 	bool call_card_function(card* pcard, const char* f, uint32_t param_count, int32_t ret_count, bool forced = true);
 	bool call_code_function(uint32_t code, const char* f, uint32_t param_count, int32_t ret_count);

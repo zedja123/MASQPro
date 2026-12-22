@@ -168,6 +168,7 @@ public:
 	attacker_map announced_cards;
 	attacker_map attacked_cards;
 	attacker_map battled_cards;
+	uint32_t battled_seats{};	// duels with more than two players: opponents battled this turn
 	card_set equiping_cards;
 	card_set material_cards;
 	card_set effect_target_owner;

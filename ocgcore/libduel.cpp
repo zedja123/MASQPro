@@ -1162,9 +1162,17 @@ LUA_STATIC_FUNCTION(Win) {
 	if(!pduel->game_field->is_seat(playerid) && playerid != PLAYER_NONE)
 		return 0;
 	if(pduel->game_field->table.multi) {
-		if(pduel->game_field->core.win_player == 5) {
-			pduel->game_field->core.win_player = playerid;
-			pduel->game_field->core.win_reason = reason;
+		// "your opponent wins" means "you lose"
+		auto& core = pduel->game_field->core;
+		const auto self = pduel->lua->view.self;
+		if(playerid != PLAYER_NONE && pduel->game_field->is_seat(self) && playerid != self) {
+			if(!pduel->game_field->is_player_affected_by_effect(self, EFFECT_CANNOT_LOSE_EFFECT)) {
+				core.lost[self] = true;
+				core.win_reason = reason;
+			}
+		} else if(core.win_player == 5) {
+			core.win_player = playerid;
+			core.win_reason = reason;
 		}
 		return 0;
 	}
