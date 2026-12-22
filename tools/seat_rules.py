@@ -36,7 +36,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FUNCTION = re.compile(r"^function s\.(\w+)\s*\(([^)]*)\)(.*?)^end\b", re.S | re.M)
-SETTER = re.compile(r"(\w+):Set(Operation|Target|Condition|Cost|Type|Code)\((.*)\)\s*$", re.M)
+SETTER = re.compile(r"(\w+):Set(Operation|Target|Condition|Cost|Type|Code|Value)\((.*)\)\s*$", re.M)
 CLONE = re.compile(r"local\s+(\w+)\s*=\s*(\w+):Clone\(\)")
 # the opponent only answers, or is only told something
 ANSWERS = {"Select", "SelectMatchingCard", "SelectYesNo", "SelectEffectYesNo", "SelectOption", "SelectEffect",
@@ -60,6 +60,9 @@ CORRECTIONS = {
 	73443672: {"spop": "together"},			# Underworld Circle
 }
 OWN_TURN = re.compile(r"\byour next (?:turn|(?:\d )?(?:draw|standby|main|battle|end) phase)", re.I)
+# "cannot target monsters you control for attacks", not "while you control ..., cannot target monsters for attacks"
+WHILE = re.compile(r"\b(?:while|if|as long as|when) [^,.;]*,", re.I)
+OWN_MONSTERS = re.compile(r"\b(?:target|attack|select)\b.*\b(?:monsters?\b.*\byou control\b|your monster)|\bmonsters?\b.*\byou control cannot be targeted", re.I | re.S)
 YOURS = re.compile(r"\b(your|the) opponents?\b|\bopponent's\b", re.I)
 
 
@@ -249,11 +252,20 @@ def classify(card):
 			for part in ("Target", "Operation"):
 				if n := re.fullmatch(r"s\.(\w+)", effect.get(part, "")):
 					rules[n.group(1)] = "alone"
+	for effect in card.effects:
+		m = re.fullmatch(r"s\.(\w+)", effect.get("Value", ""))
+		if m and effect.get("Code") == "EFFECT_CANNOT_SELECT_BATTLE_TARGET":
+			said = [WHILE.sub("", s) for s in re.split(r"[.;:●]", card.text) if "attack" in s.lower()]
+			if any(OWN_MONSTERS.search(s) for s in said):
+				rules[m.group(1)] = "own_monsters"
 	if OWN_TURN.search(card.text) and any_turn_count(card.source):
 		rules["turns"] = "own"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))
-	if keys == {"0"}:
+	if keys and all(k.isdigit() for k in keys):
+		# numbered values of the script, not one value for each player
 		rules["shared"] = "shared"
+		if m := re.search(r"\bs\[(\d)\]=(?:ep|rp|tp|1-tp)\b", card.source):
+			rules["player_slot"] = m.group(1)
 	if fixed := CORRECTIONS.get(card.code):
 		rules.update(fixed)
 		notes = [n for n in notes if n.split(":")[0] not in fixed]

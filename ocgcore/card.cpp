@@ -2914,12 +2914,18 @@ effect* card::is_affected_by_effect(int32_t code) {
 }
 effect* card::is_affected_by_effect(int32_t code, card* target) {
 	effect* peffect;
+	const auto applies = [&](effect* checked) {
+		if(code == EFFECT_CANNOT_SELECT_BATTLE_TARGET && pduel->game_field->table.multi && checked->is_flag(EFFECT_FLAG_FUNC_VALUE)
+		   && target->current.controler != checked->get_handler_player() && pduel->lua->seat_rule(checked->value) == seat_rule::OWN_MONSTERS)
+			return false;
+		return checked->get_value(target) != 0;
+	};
 	auto rg = single_effect.equal_range(code);
 	for(auto eit = rg.first; eit != rg.second;) {
 		peffect = eit->second;
 		++eit;
 		if (peffect->is_available() && (!peffect->is_flag(EFFECT_FLAG_SINGLE_RANGE) || is_affect_by_effect(peffect))
-						&& peffect->get_value(target))
+						&& applies(peffect))
 			return peffect;
 	}
 	for (auto& pcard : equiping_cards) {
@@ -2927,7 +2933,7 @@ effect* card::is_affected_by_effect(int32_t code, card* target) {
 		for(auto eit = rg.first; eit != rg.second;) {
 			peffect = eit->second;
 			++eit;
-			if (peffect->is_available() && is_affect_by_effect(peffect) && peffect->get_value(target))
+			if (peffect->is_available() && is_affect_by_effect(peffect) && applies(peffect))
 				return peffect;
 		}
 	}
@@ -2938,7 +2944,7 @@ effect* card::is_affected_by_effect(int32_t code, card* target) {
 			++eit;
 			if (peffect->type & EFFECT_TYPE_FIELD)
 				continue;
-			if (peffect->is_available() && is_affect_by_effect(peffect) && peffect->get_value(target))
+			if (peffect->is_available() && is_affect_by_effect(peffect) && applies(peffect))
 				return peffect;
 		}
 	}
@@ -2947,7 +2953,7 @@ effect* card::is_affected_by_effect(int32_t code, card* target) {
 		for(auto eit = rg.first; eit != rg.second;) {
 			peffect = eit->second;
 			++eit;
-			if (peffect->is_available(current.controler) && peffect->is_target(this) && is_affect_by_effect(peffect) && peffect->get_value(target))
+			if (peffect->is_available(current.controler) && peffect->is_target(this) && is_affect_by_effect(peffect) && applies(peffect))
 				return peffect;
 		}
 	}
@@ -2958,7 +2964,7 @@ effect* card::is_affected_by_effect(int32_t code, card* target) {
 			++eit;
 			if (peffect->type & EFFECT_TYPE_FIELD)
 				continue;
-			if (peffect->is_available() && is_affect_by_effect(peffect) && peffect->get_value(target))
+			if (peffect->is_available() && is_affect_by_effect(peffect) && applies(peffect))
 				return peffect;
 		}
 	}
@@ -2967,7 +2973,7 @@ effect* card::is_affected_by_effect(int32_t code, card* target) {
 		peffect = eit->second;
 		++eit;
 		if (!peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_available()
-						&& peffect->is_target(this) && is_affect_by_effect(peffect) && peffect->get_value(target))
+						&& peffect->is_target(this) && is_affect_by_effect(peffect) && applies(peffect))
 			return peffect;
 	}
 	return nullptr;

@@ -742,6 +742,45 @@ def armed_dragon_thunder_condition_checked_once():
 	eq(sum(m.name == "CHAINING" and m.data["code"] == 21546416 for m in d.messages), 1, "activations")
 
 
+def attack_targets(*cards):
+	"""Monsters that WARWOLF of seat 7 can attack."""
+	d = scene((WARWOLF, 7, "mzone", 0), *cards)
+	d.start()
+	seen = []
+	p = Play([], turn=7, battle=True, attack=WARWOLF, yes=False)
+
+	def pick(duel, m):
+		seen.append(sorted((c["con"], c["code"]) for c in m.data["cards"]))
+	p.handlers["select_card"] = pick
+	d.run(p, max_prompts=80, until=lambda duel, m: bool(seen))
+	finish(d)
+	return seen[0]
+
+
+@heldout
+def lady_of_d_protects_only_the_dragons_of_its_player():
+	eq(attack_targets((67511500, 0, "mzone", 0), (89631139, 0, "mzone", 1), (89631139, 6, "mzone", 1)),
+	   [(0, 67511500), (6, 89631139)], "targets")
+
+
+@heldout
+def simorgh_sky_battle_without_winged_beasts_of_its_player():
+	eq(attack_targets((57823578, 0, "szone", 0, 1), (50820852, 6, "mzone", 1), (WARWOLF, 1, "mzone", 1)),
+	   sorted([(6, 50820852), (1, WARWOLF)]), "targets")
+
+
+@heldout
+def sinister_seeds_remembers_the_damaged_player():
+	# "a monster you control was destroyed in face-up Attack Position by battle": a Token for each 500 damage taken
+	d = scene((WARWOLF, 7, "mzone", 0), (732302, 1, "mzone", 0), (60406591, 1, "szone", 0, 8), (60406591, 6, "szone", 0, 8))
+	d.start()
+	p = Play([], {1: 60406591}, turn=7, battle=True, attack=WARWOLF, opponent=1, yes=False)
+	d.run(p, max_prompts=120, until=lambda duel, m: p.done and m.name == "SELECT_BATTLECMD")
+	finish(d)
+	eq(monsters(d)[1], (8000 - d.lp()[1]) // 500, "Tokens")
+	assert monsters(d)[1] >= 1
+
+
 @heldout
 def reasoning():
 	d = scene((58577036, 0, "hand"))

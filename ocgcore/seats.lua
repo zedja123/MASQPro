@@ -564,7 +564,7 @@ end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
 Seat.Rules={}
-local rules={activation=1,everyone=2,together=2,around=2,battled=3,all=4}
+local rules={activation=1,everyone=2,together=2,around=2,battled=3,all=4,own_monsters=5}
 setmetatable(Seat.ByFunction,{__mode="k"})
 -- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
 -- condition runs for each player alone ("me", with no opponent), and the target and the operation run
@@ -609,6 +609,8 @@ end
 function Seat.Prepare(script)
 	local values={}
 	local card_rules=Seat.Rules[self_code]
+	-- the numbered value of the script that is a player
+	local slot=card_rules and math.tointeger(tonumber(card_rules.player_slot))
 	local is_player=card_rules and card_rules.shared and function() return false end or is_player
 	local function read(key)
 		return values[Seat.Decode(key)]
@@ -619,12 +621,17 @@ function Seat.Prepare(script)
 	setmetatable(script,{
 		__tostring=script.__tostring,
 		__index=function(_,key)
+			if slot and key==slot then
+				local seat=values[slot]
+				return seat and Seat.Self() and Seat.Encode(seat) or seat
+			end
 			if not is_player(key) then return Card[key] end
 			if not Seat.Self() then return values[key] end
 			if key~=1 or Seat.Get()<ALL then return read(key) end
 			return (each_opponent("values",read,key))
 		end,
 		__newindex=function(t,key,value)
+			if slot and key==slot then values[slot]=value and Seat.Self() and Seat.Decode(value) or value return end
 			if not is_player(key) then
 				local rule=card_rules and type(value)=="function" and card_rules[key]
 				if rule then

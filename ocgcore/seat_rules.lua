@@ -7,6 +7,7 @@ R[218704]={skipop="activation"}
 R[313513]={shared="shared"}
 R[402568]={operation="activation"}
 R[545781]={spop="activation"}
+R[675319]={atlimit="own_monsters"}
 R[917796]={turns="own"}
 R[1197847]={spop="battled"}
 R[1804528]={desop="activation"}
@@ -55,6 +56,7 @@ R[6616912]={tdop="battled"}
 R[6767771]={tgop="activation"}
 R[6783559]={operation="together"}
 R[6909330]={desop="activation"}
+R[6924874]={atlimit="own_monsters"}
 R[7092142]={operation="activation"}
 R[7142724]={atkop="activation"}
 R[7392745]={operation="activation"}
@@ -93,6 +95,7 @@ R[10851853]={tdop="activation"}
 R[11050415]={activate="activation"}
 R[11109820]={operation="activation"}
 R[11221418]={activate="all"}
+R[11475049]={atlimit="own_monsters"}
 R[11677278]={effop="activation"}
 R[11813722]={operation="activation"}
 R[12152769]={operation="activation"}
@@ -105,7 +108,9 @@ R[12694768]={operation="together"}
 R[12800564]={skipop="activation"}
 R[12863633]={players="label"}
 R[12930501]={spop="activation"}
+R[12977245]={imtg="own_monsters"}
 R[13235258]={activate="activation"}
+R[13247801]={cannotatk="own_monsters"}
 R[13482075]={atkop="activation"}
 R[13532663]={operation="activation"}
 R[13582837]={spop="activation"}
@@ -186,8 +191,10 @@ R[24088928]={tdspop="all"}
 R[24220368]={effop="activation"}
 R[24521754]={seqop="all"}
 R[24566654]={operation="activation"}
+R[24731391]={atlimit="own_monsters"}
 R[24878656]={mondesop="activation"}
 R[25072579]={chngop="activation"}
+R[25123713]={atlimit="own_monsters"}
 R[25209168]={tgop="everyone"}
 R[25221249]={spop="all"}
 R[25550531]={spop="all"}
@@ -203,8 +210,9 @@ R[26669055]={operation="activation"}
 R[26964762]={deckop="together",spop="together"}
 R[27308231]={activate="all"}
 R[27420823]={thop="activation"}
-R[27769400]={desop="activation"}
+R[27769400]={desop="activation",shared="shared"}
 R[27911549]={operation="activation"}
+R[28168628]={atlimit="own_monsters"}
 R[28297833]={rmop="all"}
 R[28653611]={effop="activation"}
 R[28754338]={spop="activation"}
@@ -250,6 +258,7 @@ R[34236961]={activate="together"}
 R[34251483]={turns="own"}
 R[34293667]={activate="activation"}
 R[34449261]={activate="together"}
+R[34822850]={atlimit="own_monsters"}
 R[34968834]={spop="activation"}
 R[35035985]={desop="activation"}
 R[35262428]={players="label"}
@@ -280,6 +289,7 @@ R[37480144]={activate="all"}
 R[37576645]={turns="own"}
 R[37780349]={dmop="together"}
 R[37806313]={operation="together"}
+R[38026562]={atlimit="own_monsters"}
 R[38264974]={atkop="activation"}
 R[38299233]={rdop="activation"}
 R[38354937]={ctop="activation"}
@@ -306,9 +316,12 @@ R[40998517]={desop="activation"}
 R[41201386]={activate="all"}
 R[41406613]={operation="activation"}
 R[41925941]={operation="activation"}
+R[42166000]={tglimit="own_monsters"}
+R[42237854]={atlimit="own_monsters"}
 R[42421606]={efop="activation"}
 R[42502956]={activate="activation"}
 R[42517468]={operation="together"}
+R[42717221]={tgtg="own_monsters"}
 R[42921475]={chop="activation"}
 R[43066927]={effop="activation"}
 R[43191636]={turns="own"}
@@ -338,8 +351,9 @@ R[46031686]={activate="together"}
 R[46033517]={disop="activation"}
 R[46057733]={syncsumop="activation"}
 R[46089249]={activate="together"}
+R[46502013]={atlimit="own_monsters"}
 R[46593546]={attop="activation"}
-R[46647144]={tkop="everyone"}
+R[46647144]={atktg="own_monsters",tkop="everyone"}
 R[46789706]={eqop="activation"}
 R[46826483]={thop="activation"}
 R[46897277]={operation="activation"}
@@ -355,6 +369,7 @@ R[47826112]={thop="activation"}
 R[47873397]={damop="activation"}
 R[47882565]={activate="all"}
 R[48150362]={drop="together"}
+R[48179391]={atlimit="own_monsters"}
 R[48216773]={activate="together"}
 R[48308134]={spop="activation"}
 R[48333324]={activate="all"}
@@ -386,6 +401,7 @@ R[52782439]={activate="activation"}
 R[52977572]={spop="activation"}
 R[53408006]={operation="all"}
 R[53527835]={shared="shared"}
+R[53550467]={atlimit="own_monsters"}
 R[53557529]={activate="activation"}
 R[53792930]={activate="activation"}
 R[53819028]={desop="activation"}
@@ -398,6 +414,7 @@ R[54611591]={effop="activation"}
 R[54927180]={operation="together"}
 R[54974237]={activate="activation"}
 R[55256016]={operation="activation"}
+R[55401221]={atlimit="own_monsters"}
 R[55554175]={bpop="activation"}
 R[55599882]={rmop="activation"}
 R[55870497]={skipop="activation"}
@@ -415,7 +432,7 @@ R[57314798]={desop="together"}
 R[57319935]={activate="activation"}
 R[57346400]={operation="activation"}
 R[57585212]={activate="together"}
-R[57823578]={thop="activation"}
+R[57823578]={atlimit="own_monsters",thop="activation"}
 R[58071123]={damop="together"}
 R[58092907]={op="activation"}
 R[58270977]={activate="activation"}
@@ -434,6 +451,7 @@ R[59957503]={shared="shared"}
 R[60110982]={ctop="activation"}
 R[60187739]={operation="battled"}
 R[60222213]={damop="battled"}
+R[60406591]={player_slot="0",shared="shared"}
 R[60439482]={effop="battled"}
 R[60530944]={operation="together"}
 R[60682203]={turns="own"}
@@ -455,6 +473,7 @@ R[63035430]={shared="shared"}
 R[63181559]={atklimop="activation"}
 R[63378869]={desop="together"}
 R[63394872]={seqop="all"}
+R[63533837]={tgtg="own_monsters"}
 R[64014615]={activate="all"}
 R[64116319]={spop="activation"}
 R[64325438]={operation="together"}
@@ -479,6 +498,7 @@ R[66750703]={op1="activation"}
 R[67171933]={activate="activation"}
 R[67331360]={attachop="activation"}
 R[67464807]={turns="own"}
+R[67511500]={atlimit="own_monsters"}
 R[67517351]={activate="all"}
 R[67646312]={operation="activation"}
 R[67694706]={sxop="activation"}
@@ -487,6 +507,7 @@ R[67926903]={players="label"}
 R[68078978]={drop="together"}
 R[68300121]={gyop="activation"}
 R[68396121]={negop="activation"}
+R[68507541]={atktg="own_monsters"}
 R[68779682]={activate="activation"}
 R[68860936]={operation="activation"}
 R[69042950]={activate="together"}
@@ -499,6 +520,7 @@ R[70117860]={players="label"}
 R[70980824]={spop="activation"}
 R[71044499]={activate="all"}
 R[71089030]={disop="activation"}
+R[71095768]={shared="shared"}
 R[71166481]={chop="together"}
 R[71203602]={operation="activation"}
 R[71345905]={activate="activation"}
@@ -519,6 +541,7 @@ R[72881007]={activate="activation"}
 R[72892473]={activate="together"}
 R[73061465]={turns="own"}
 R[73082255]={gyop="everyone"}
+R[73219648]={atktg="own_monsters"}
 R[73414375]={operation="around"}
 R[73443672]={spop="together"}
 R[73468603]={operation="activation"}
@@ -533,6 +556,7 @@ R[74426895]={tgop="together"}
 R[74440055]={operation="activation"}
 R[74519184]={activate="together"}
 R[74530899]={thop="battled"}
+R[74665651]={atlimit="own_monsters"}
 R[74717840]={operation="activation"}
 R[74725513]={protop="activation"}
 R[75043725]={operation="everyone"}
@@ -573,6 +597,7 @@ R[79933029]={spop="all"}
 R[79997591]={cbop="activation"}
 R[80044027]={spop="activation"}
 R[80159717]={exop="activation"}
+R[80208158]={atlimit="own_monsters"}
 R[80320877]={operation="activation"}
 R[80321197]={spop="activation"}
 R[80453041]={chngop="activation"}
@@ -595,6 +620,7 @@ R[82324312]={turns="own"}
 R[82642348]={desop="activation"}
 R[82670878]={adop="activation"}
 R[82734805]={op="together"}
+R[82760689]={shared="shared"}
 R[82977464]={seqop="activation"}
 R[82994509]={operation="activation"}
 R[83008724]={lpop="activation"}
@@ -695,7 +721,7 @@ R[95134948]={atkop="activation"}
 R[95200102]={activate="together"}
 R[95207988]={damop="together"}
 R[95376428]={operation="activation"}
-R[95500396]={eqop="activation"}
+R[95500396]={atlimit="own_monsters",eqop="activation"}
 R[95602345]={spop="activation"}
 R[96148285]={activate="around"}
 R[96462121]={spop="activation"}
