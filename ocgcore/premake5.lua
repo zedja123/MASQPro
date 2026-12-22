@@ -136,4 +136,10 @@ project "ocgcoreshared"
 	defines "OCGCORE_EXPORT_FUNCTIONS"
 	staticruntime "on"
 	visibility "Hidden"
+	-- The C++ runtime is linked statically. Without this its symbols are exported and
+	-- a host with a shared libstdc++ replaces some of them: an error thrown by Lua is
+	-- then unwound with two copies of libgcc and aborts the process.
+	filter "system:linux"
+		linkoptions { "-Wl,--exclude-libs,ALL" }
+	filter {}
 	ocgcore_config()

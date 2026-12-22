@@ -22,15 +22,15 @@ They belong together: a client and a server without the same list and rules disa
 usage limit before producing anything.
 
 ## Never verified
-- Nothing has been seen on a real display: Deck Master pane, Domain checkbox, Deck Master Zone, prompts, host locks.
-- No online duel through Multirole with the MASQPro engine. Multirole must load a `libocgcore.so` built from
-  MASQPro `ocgcore/`; with a stock core the Deck Master is an inert card.
-- In full duels: Exosister Elis, Mausoleum of the Emperor, a revive-limited Main Deck Deck Master after a return.
+- Tested on Linux on 2026-12-22, on screen and through Multirole with the MASQPro engine: deck editor, host window,
+  illegal decks, best of 3, siding, LAN, replays. Not tested: Windows, Android, spectators, reconnecting, hand test.
+- Checked in the engine only: Exosister Elis, Mausoleum of the Emperor, a Ritual Deck Master after a return.
+- Multirole must load a `libocgcore.so` built from MASQPro `ocgcore/`; with a stock core the Deck Master is an inert card.
 - `Domain.lflist.conf` was generated from BabelCDB as of October; newer cards need a regeneration (this changes the
   list hash, and the MASQPro copy in `lflists/` must be updated with it).
 
 ## Next steps
-1. The user tests two-player on screen and online; fix what turns up.
+1. The user tests two-player on their own machines; fix what turns up.
 2. Merge the three PRs when the user says so. The user has not asked to merge them.
 3. Four-player: write a design from `research/4p/` and `multiplayer_rules.md`, have it reviewed against the code,
    then build in separately testable batches: engine, Multirole, client.

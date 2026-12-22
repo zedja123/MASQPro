@@ -967,7 +967,8 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 							set = mainGame->duel_param & 0x100ULL << i;
 						mainGame->chkCustomRules[i]->setChecked(set);
 						if(i == 3)
-							mainGame->chkCustomRules[4]->setEnabled(set);
+							// stays locked when the format locks the Pendulum Zones
+							mainGame->chkCustomRules[4]->setEnabled(set && mainGame->chkCustomRules[3]->isEnabled());
 					}
 					static constexpr uint32_t limits[]{ TYPE_FUSION, TYPE_SYNCHRO, TYPE_XYZ, TYPE_PENDULUM, TYPE_LINK };
 					for (auto i = 0u; i < sizeofarr(mainGame->chkTypeLimit); ++i)

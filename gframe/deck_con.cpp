@@ -1793,7 +1793,7 @@ void DeckBuilder::OnDeckMasterChanged() {
 		StartFilter(true);
 }
 bool DeckBuilder::IsInCurrentDomain(const CardDataC* card) {
-	if(card->ot & (SCOPE_RUSH | SCOPE_LEGEND) || card->type & (TYPE_SKILL | TYPE_TOKEN))
+	if(card->ot & (SCOPE_RUSH | SCOPE_LEGEND | SCOPE_CUSTOM) || card->type & (TYPE_SKILL | TYPE_TOKEN))
 		return false;
 	const auto* master = current_deck.master;
 	if(!master)
