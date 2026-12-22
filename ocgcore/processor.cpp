@@ -622,7 +622,9 @@ bool field::process(Processors::PointEvent& arg) {
 				update_triggering_state();
 			}
 			uint8_t tp = clit->triggering_player;
-			if((!clit->was_just_sent || phandler->current.location == LOCATION_HAND)
+			// nobody would be asked about a card that left the duel with its owner, or for a player who left
+			if(is_seat(tp) && !is_absent(tp)
+			   && (!clit->was_just_sent || phandler->current.location == LOCATION_HAND)
 			   && check_trigger_effect(*clit)
 			   && peffect->is_chainable(tp)
 			   && peffect->is_activateable(tp, clit->evt, TRUE, FALSE, FALSE, is_flag(DUEL_TRIGGER_WHEN_PRIVATE_KNOWLEDGE), is_flag(DUEL_TRIGGER_WHEN_PRIVATE_KNOWLEDGE))) {
@@ -705,7 +707,9 @@ bool field::process(Processors::PointEvent& arg) {
 				update_triggering_state();
 			}
 			uint8_t tp = clit->triggering_player;
-			if((!clit->was_just_sent || phandler->current.location == LOCATION_HAND)
+			// nobody would be asked about a card that left the duel with its owner, or for a player who left
+			if(is_seat(tp) && !is_absent(tp)
+			   && (!clit->was_just_sent || phandler->current.location == LOCATION_HAND)
 			   && (is_flag(DUEL_TRIGGER_WHEN_PRIVATE_KNOWLEDGE) || check_nonpublic_trigger(*clit))
 			   && check_trigger_effect(*clit)
 			   && peffect->is_chainable(tp)
@@ -948,7 +952,7 @@ bool field::process(Processors::QuickEffect& arg) {
 		for(auto ifit = core.quick_f_chain.begin(); ifit != core.quick_f_chain.end(); ) {
 			effect* peffect = ifit->first;
 			card* phandler = peffect->get_handler();
-			if(peffect->is_chainable(ifit->second.triggering_player) && peffect->check_count_limit(ifit->second.triggering_player)
+			if(is_seat(ifit->second.triggering_player) && !is_absent(ifit->second.triggering_player) && peffect->is_chainable(ifit->second.triggering_player) && peffect->check_count_limit(ifit->second.triggering_player)
 					&& phandler->is_has_relation(ifit->second)) {
 				if(ifit->second.triggering_player == check_player)
 					core.select_chains.push_back(ifit->second);

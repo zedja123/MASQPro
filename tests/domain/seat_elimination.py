@@ -229,6 +229,18 @@ def attack_is_replayed_when_its_target_player_leaves():
 
 
 @test
+def mandatory_effect_of_a_card_that_left():
+	# its attack makes its player lose; its effect at the end of the Damage Step was already waiting
+	d = scene((91559748, 7, "mzone", 0), (WARWOLF, 6, "mzone", 0))
+	d.lua(weak(s7=10), "lp.lua")
+	d.start()
+	d.run(Play([], turn=7, battle=True, attack=91559748, opponent=6, yes=False), max_prompts=80, until=until_turn(5))
+	finish(d)
+	eq(turn_order(d), [0, 1, 6, 7, 0], "turns")
+	not_asked_after(d, 7)
+
+
+@test
 def direct_attack_is_replayed_when_the_player_leaves():
 	d = scene((WARWOLF, 7, "mzone", 0))
 	d.start()

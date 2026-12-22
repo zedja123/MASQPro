@@ -734,8 +734,11 @@ def contact_fusion_uses_only_cards_of_its_player():
 @heldout
 def armed_dragon_thunder_condition_checked_once():
 	# its condition reads the chain, so it can only be checked while there is one
-	d = scene((19153590, 1, "mzone", 0), (21546416, 1, "deck"), (21546416, 1, "deck"), (WARWOLF, 1, "mzone", 1))
-	play(d, Play([19153590, 21546416], turn=1))
+	d = scene((19153590, 1, "mzone", 0), *[(21546416, 1, "deck")] * 3, (WARWOLF, 1, "mzone", 1))
+	d.start()
+	p = Play([19153590, 21546416], turn=1)
+	d.run(p, max_prompts=60, until=lambda duel, m: p.done and m.name == "SELECT_IDLECMD")
+	finish(d)
 	eq(sum(m.name == "CHAINING" and m.data["code"] == 21546416 for m in d.messages), 1, "activations")
 
 
