@@ -599,7 +599,8 @@ function Seat.EachAlone(f,is_condition,is_mask)
 			if cur then matching[#matching+1]=seat end
 			res=res or cur
 		end
-		if is_condition then found[e]=matching end
+		-- like the label: another event that doesn't meet the condition leaves it as it was
+		if is_condition and #matching>0 then found[e]=matching end
 		Seat.Set(opponent,me)
 		return res
 	end

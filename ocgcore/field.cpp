@@ -1542,11 +1542,12 @@ void field::remove_effect(effect* peffect) {
 	}
 }
 void field::remove_oath_effect(effect* reason_effect) {
-	for(auto oeit = effects.oath.begin(); oeit != effects.oath.end();) {
-		auto rm = oeit++;
-		if(rm->second == reason_effect) {
-			effect* peffect = rm->first;
-			effects.oath.erase(rm);
+	effect* peffect = nullptr;
+	// removing an effect that grants others removes those too: the next one is searched for after that
+	for(auto oeit = effects.oath.begin(); oeit != effects.oath.end(); oeit = effects.oath.upper_bound(peffect)) {
+		peffect = oeit->first;
+		if(oeit->second == reason_effect) {
+			effects.oath.erase(oeit);
 			if(peffect->is_flag(EFFECT_FLAG_FIELD_ONLY))
 				remove_effect(peffect);
 			else
@@ -1560,13 +1561,14 @@ void field::release_oath_relation(effect* reason_effect) {
 			oeit.second = nullptr;
 }
 void field::reset_phase(uint32_t phase) {
-	for(auto eit = effects.pheff.begin(); eit != effects.pheff.end();) {
-		auto rm = eit++;
-		if((*rm)->reset(phase, RESET_PHASE)) {
-			if((*rm)->is_flag(EFFECT_FLAG_FIELD_ONLY))
-				remove_effect((*rm));
+	effect* peffect = nullptr;
+	for(auto eit = effects.pheff.begin(); eit != effects.pheff.end(); eit = effects.pheff.upper_bound(peffect)) {
+		peffect = *eit;
+		if(peffect->reset(phase, RESET_PHASE)) {
+			if(peffect->is_flag(EFFECT_FLAG_FIELD_ONLY))
+				remove_effect(peffect);
 			else
-				(*rm)->handler->remove_effect((*rm));
+				peffect->handler->remove_effect(peffect);
 		}
 	}
 }
@@ -1575,12 +1577,13 @@ void field::reset_chain() {
 		ensure_luaL_stack(luaL_unref, pduel->lua->lua_state, LUA_REGISTRYINDEX, ch_lim_p.function);
 	core.chain_limit_p.clear();
 	core.effect_count_code_chain.clear();
-	for(auto eit = effects.cheff.begin(); eit != effects.cheff.end();) {
-		auto rm = eit++;
-		if((*rm)->is_flag(EFFECT_FLAG_FIELD_ONLY))
-			remove_effect((*rm));
+	effect* peffect = nullptr;
+	for(auto eit = effects.cheff.begin(); eit != effects.cheff.end(); eit = effects.cheff.upper_bound(peffect)) {
+		peffect = *eit;
+		if(peffect->is_flag(EFFECT_FLAG_FIELD_ONLY))
+			remove_effect(peffect);
 		else
-			(*rm)->handler->remove_effect((*rm));
+			peffect->handler->remove_effect(peffect);
 	}
 }
 processor::effect_count_map& field::get_count_map(uint8_t flag) {
@@ -2423,6 +2426,8 @@ void field::remove_unique_card(card* pcard) {
 }
 // return: pcard->unique_effect or 0
 effect* field::check_unique_onfield(card* pcard, uint8_t controler, uint8_t location, card* icard) {
+	if(!is_seat(controler))	// some scripts pass another value by mistake (45508030)
+		return nullptr;
 	for(auto& ucard : core.unique_cards[controler]) {
 		if((ucard != pcard) && (ucard != icard) && ucard->is_position(POS_FACEUP) && ucard->get_status(STATUS_EFFECT_ENABLED)
 			&& !ucard->get_status(STATUS_DISABLED | STATUS_FORBIDDEN)

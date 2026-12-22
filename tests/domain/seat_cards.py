@@ -732,6 +732,14 @@ def contact_fusion_uses_only_cards_of_its_player():
 
 
 @heldout
+def armed_dragon_thunder_condition_checked_once():
+	# its condition reads the chain, so it can only be checked while there is one
+	d = scene((19153590, 1, "mzone", 0), (21546416, 1, "deck"), (21546416, 1, "deck"), (WARWOLF, 1, "mzone", 1))
+	play(d, Play([19153590, 21546416], turn=1))
+	eq(sum(m.name == "CHAINING" and m.data["code"] == 21546416 for m in d.messages), 1, "activations")
+
+
+@heldout
 def reasoning():
 	d = scene((58577036, 0, "hand"))
 	p = play(d, Play([58577036], opponent=7))

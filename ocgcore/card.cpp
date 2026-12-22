@@ -1957,12 +1957,12 @@ int32_t card::replace_effect(uint32_t code, uint32_t reset, uint32_t count, bool
 		return -1;
 	if(is_status(STATUS_EFFECT_REPLACED))
 		set_status(STATUS_EFFECT_REPLACED, FALSE);
-	for(auto i = indexer.begin(); i != indexer.end();) {
-		auto rm = i++;
-		effect* peffect = rm->first;
-		auto it = rm->second;
+	effect* peffect = nullptr;
+	// removing an effect that grants others removes those too: the next one is searched for after that
+	for(auto i = indexer.begin(); i != indexer.end(); i = indexer.upper_bound(peffect)) {
+		peffect = i->first;
 		if (peffect->is_flag(EFFECT_FLAG_INITIAL | EFFECT_FLAG_COPY_INHERIT))
-			remove_effect(peffect, it);
+			remove_effect(peffect, i->second);
 	}
 	uint32_t cr = pduel->game_field->core.copy_reset;
 	uint8_t crc = pduel->game_field->core.copy_reset_count;
@@ -2078,12 +2078,11 @@ void card::reset(uint32_t id, uint32_t reset_type) {
 			}
 		}
 	}
-	for (auto i = indexer.begin(); i != indexer.end();) {
-		auto rm = i++;
-		effect* peffect = rm->first;
-		auto it = rm->second;
+	effect* peffect = nullptr;
+	for (auto i = indexer.begin(); i != indexer.end(); i = indexer.upper_bound(peffect)) {
+		peffect = i->first;
 		if (peffect->reset(id, reset_type))
-			remove_effect(peffect, it);
+			remove_effect(peffect, i->second);
 	}
 }
 void card::reset_effect_count() {

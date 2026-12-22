@@ -9,6 +9,7 @@
 #include <iterator> //std::next
 #include <optional>
 #include <set>
+#include <unordered_set>
 #include <utility> //std::make_pair, std::exchange, std::move, std::swap
 #include "duel.h"
 #include "effect.h"
@@ -691,8 +692,10 @@ bool field::process(Processors::PointEvent& arg) {
 				update_triggering_state();
 			if(!peffect->is_flag(EFFECT_FLAG_FIELD_ONLY) && (peffect->type & EFFECT_TYPE_FIELD)
 				&& (peffect->range & LOCATION_HAND) && phandler->current.location == LOCATION_HAND) {
-				if(!phandler->is_has_relation(*clit) && peffect->is_condition_check(phandler->current.controler, clit->evt))
+				if(!phandler->is_has_relation(*clit) && peffect->is_condition_check(phandler->current.controler, clit->evt)) {
 					phandler->create_relation(*clit);
+					peffect->remember_condition(clit->evt);
+				}
 				peffect->set_activate_location();
 				clit->triggering_player = phandler->current.controler;
 				update_triggering_state();
@@ -1035,8 +1038,10 @@ bool field::process(Processors::QuickEffect& arg) {
 			card* phandler = peffect->get_handler();
 			if(!peffect->is_flag(EFFECT_FLAG_FIELD_ONLY) && (peffect->type & EFFECT_TYPE_FIELD)
 				&& (peffect->range & LOCATION_HAND) && phandler->current.location == LOCATION_HAND) {
-				if(!phandler->is_has_relation(ch) && peffect->is_condition_check(phandler->current.controler, ch.evt))
+				if(!phandler->is_has_relation(ch) && peffect->is_condition_check(phandler->current.controler, ch.evt)) {
 					phandler->create_relation(ch);
+					peffect->remember_condition(ch.evt);
+				}
 				peffect->set_activate_location();
 				ch.triggering_player = phandler->current.controler;
 				ch.set_triggering_state(phandler);
@@ -1228,6 +1233,7 @@ int32_t field::process_instant_event() {
 			newchain.chain_id = infos.field_id++;
 			newchain.event_id = ev.global_id;
 			newchain.evt = ev;
+			peffect->remember_condition(newchain.evt);
 			newchain.triggering_effect = peffect;
 			newchain.set_triggering_state(phandler);
 			if(peffect->is_flag(EFFECT_FLAG_EVENT_PLAYER) && is_seat(ev.event_player))
@@ -1254,6 +1260,7 @@ int32_t field::process_instant_event() {
 			newchain.chain_id = infos.field_id++;
 			newchain.event_id = ev.global_id;
 			newchain.evt = ev;
+			peffect->remember_condition(newchain.evt);
 			newchain.triggering_effect = peffect;
 			newchain.set_triggering_state(phandler);
 			if(peffect->is_flag(EFFECT_FLAG_EVENT_PLAYER) && is_seat(ev.event_player))
@@ -1293,8 +1300,11 @@ int32_t field::process_instant_event() {
 		for(auto eit = pr.first; eit != pr.second;) {
 			effect* peffect = eit->second;
 			++eit;
-			if(peffect->is_flag(EFFECT_FLAG_DELAY) && peffect->is_condition_check(peffect->get_handler()->current.controler, ev))
-				core.delayed_quick_tmp.emplace(peffect, ev);
+			if(peffect->is_flag(EFFECT_FLAG_DELAY) && peffect->is_condition_check(peffect->get_handler()->current.controler, ev)) {
+				auto evt = ev;
+				peffect->remember_condition(evt);
+				core.delayed_quick_tmp.emplace(peffect, evt);
+			}
 		}
 	}
 	while(tp.size()) {
@@ -1412,6 +1422,7 @@ int32_t field::process_single_event(effect* peffect, const tevent& e, chain_list
 		newchain.chain_id = infos.field_id++;
 		newchain.event_id = e.global_id;
 		newchain.evt = e;
+		peffect->remember_condition(newchain.evt);
 		newchain.triggering_effect = peffect;
 		newchain.set_triggering_state(phandler);
 		if(peffect->is_flag(EFFECT_FLAG_EVENT_PLAYER) && is_seat(e.event_player))
@@ -3305,10 +3316,19 @@ bool field::process(Processors::Turn& arg) {
 	case 0: {
 		//Pre Draw
 		core.used_event.clear();
-		for(auto& peffect : core.reseted_effects) {
+		// an effect stays while a card remembers it as the reason of what happened to it
+		std::unordered_set<const effect*> reasons;
+		for(auto& pcard : pduel->cards)
+			reasons.insert({ pcard->current.reason_effect, pcard->previous.reason_effect, pcard->temp.reason_effect });
+		for(auto it = core.reseted_effects.begin(); it != core.reseted_effects.end();) {
+			auto* peffect = *it;
+			if(reasons.count(peffect)) {
+				++it;
+				continue;
+			}
+			it = core.reseted_effects.erase(it);
 			pduel->delete_effect(peffect);
 		}
-		core.reseted_effects.clear();
 		core.effect_count_code.clear();
 		for(uint8_t p : seats()) {
 			for(auto& pcard : player[p].list_mzone) {

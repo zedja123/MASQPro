@@ -31,6 +31,9 @@ public:
 	// multiplayer: the opponent this effect is about (PLAYER_NONE: all of them), and the seat that
 	// "player 0" of an absolute range stands for
 	uint8_t bound_opponent{ PLAYER_NONE };
+	uint8_t met_player{ PLAYER_NONE };
+	uint8_t met_touched{};
+	uint32_t met_opponents{};
 	// more than two players: summons to the field of an opponent, who has to be chosen
 	bool is_procedure_for_opponent() const;
 	uint8_t absolute_seat{ 0 };
@@ -81,6 +84,8 @@ public:
 	int32_t is_activate_ready(effect* reason_effect, uint8_t playerid, const tevent& e, int32_t neglect_cond = FALSE, int32_t neglect_cost = FALSE, int32_t neglect_target = FALSE);
 	int32_t is_activate_ready(uint8_t playerid, const tevent& e, int32_t neglect_cond = FALSE, int32_t neglect_cost = FALSE, int32_t neglect_target = FALSE);
 	int32_t is_condition_check(uint8_t playerid, const tevent& e);
+	// keeps in the event of a trigger what is_condition_check just found
+	void remember_condition(tevent& e) const;
 	int32_t is_activate_check(uint8_t playerid, const tevent& e, int32_t neglect_cond = FALSE, int32_t neglect_cost = FALSE, int32_t neglect_target = FALSE);
 	int32_t is_target(card* pcard);
 	bool is_opponent_in_range(uint8_t playerid) const;

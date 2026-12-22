@@ -372,7 +372,10 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 	const auto all = game_field->opponents_mask(playerid);
 	const auto rule = pduel->lua->seat_rule(operation);
 	uint32_t res = 0;
-	touched = 0;
+	const bool known = !neglect_cond && e.met_effect == this && e.met_player == playerid;
+	touched = known ? e.met_touched : 0;
+	if(known)
+		neglect_cond = TRUE;
 	pduel->game_field->save_lp_cost();
 	effect* oreason = pduel->game_field->core.reason_effect;
 	const uint8_t op = pduel->game_field->core.reason_player;
@@ -382,6 +385,8 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 		if(!(all >> seat & 1))
 			continue;
 		if(game_field->is_seat(bound_opponent) && bound_opponent != playerid && seat != bound_opponent)
+			continue;
+		if(known && !(e.met_opponents >> seat & 1))
 			continue;
 		if(is_activate_ready_for(this, playerid, e, neglect_cond, neglect_cost, neglect_target, seat, touched))
 			res |= 1u << seat;
@@ -425,7 +430,8 @@ int32_t effect::is_activate_ready(effect* reason_effect, uint8_t playerid, const
 	// what every player does needs every opponent to be able to do it, the rest needs one
 	const bool everyone = pduel->lua->seat_rule(operation) == seat_rule::EVERYONE;
 	// the condition of a trigger is not checked again, but it still tells which opponents it is about
-	const auto about = neglect_cond ? condition_opponents(reason_effect, playerid, e) : 0;
+	const bool known = e.met_effect == this && e.met_player == playerid;
+	const auto about = !neglect_cond ? 0 : known ? e.met_opponents : condition_opponents(reason_effect, playerid, e);
 	for(auto seat : game_field->seats()) {
 		if(seat == playerid)
 			continue;
@@ -500,6 +506,14 @@ int32_t effect::is_activate_ready_for(effect* reason_effect, uint8_t playerid, c
 int32_t effect::is_activate_ready(uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target) {
 	return is_activate_ready(this, playerid, e, neglect_cond, neglect_cost, neglect_target);
 }
+void effect::remember_condition(tevent& e) const {
+	if(!pduel->game_field->table.multi || !condition || !met_opponents)
+		return;
+	e.met_effect = this;
+	e.met_player = met_player;
+	e.met_touched = met_touched;
+	e.met_opponents = met_opponents;
+}
 // check functions: condition
 int32_t effect::is_condition_check(uint8_t playerid, const tevent& e) {
 	card* phandler = get_handler();
@@ -516,7 +530,12 @@ int32_t effect::is_condition_check(uint8_t playerid, const tevent& e) {
 	pduel->game_field->save_lp_cost();
 	if(pduel->game_field->table.multi) {
 		uint8_t touched = 0;
-		const bool res = activation_opponents(playerid, e, FALSE, TRUE, TRUE, touched) != 0;
+		tevent now = e;
+		now.met_effect = nullptr;
+		met_opponents = activation_opponents(playerid, now, FALSE, TRUE, TRUE, touched);
+		met_touched = touched;
+		met_player = playerid;
+		const bool res = met_opponents != 0;
 		pduel->game_field->restore_lp_cost();
 		pduel->game_field->core.reason_effect = oreason;
 		pduel->game_field->core.reason_player = op;

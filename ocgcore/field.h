@@ -38,6 +38,12 @@ struct tevent {
 	uint8_t event_player{};
 	uint8_t reason_player{};
 	uint32_t global_id{};
+	// more than two players: the opponents for whom the condition of a trigger was met when it was checked,
+	// how it used them (seat_view) and for which effect and player. Later its condition may no longer be readable.
+	const effect* met_effect{};
+	uint8_t met_player{ PLAYER_NONE };
+	uint8_t met_touched{};
+	uint32_t met_opponents{};
 	bool operator< (const tevent& v) const;
 };
 struct optarget {
@@ -189,7 +195,7 @@ struct player_info {
 	}
 };
 struct field_effect {
-	using oath_effects = std::unordered_map<effect*, effect*>;
+	using oath_effects = std::map<effect*, effect*, effect_sort_by_creation>;
 	using effect_collection = std::set<effect*, effect_sort_by_creation>;
 	using gain_effects = std::unordered_map<card*, effect*>;
 	struct grant_effect_container {
