@@ -440,6 +440,7 @@ struct SpSummonRule : public Process<false> {
 	uint32_t summon_type;
 	card* target;
 	effect* summon_proc_effect;
+	bool opponent_asked{};
 	owned_lua<group> cards_to_summon_g;
 	effect_set spsummon_cost_effects;
 	SpSummonRule(uint16_t step_, uint8_t sumplayer_, card* target_, uint32_t summon_type_,

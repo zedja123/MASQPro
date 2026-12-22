@@ -8,6 +8,8 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   activation  the effect does something to the opponent, but only shows it while resolving:
               the opponent is declared on activation
   everyone    "each player ...": all players do it
+  together    the same, when the script does exactly the same for both players: the operation runs
+              once for each player
   around      "each player ..." where cards go from one player to another: each player acts on the
               next one in turn order
   battled     about the opponent that the monster battled
@@ -93,8 +95,9 @@ class Card:
 		if name in seen or name not in self.functions:
 			return ""
 		seen.add(name)
-		text = self.functions[name]
-		return text + "".join(self.body(n, seen) for n in re.findall(r"\bs\.(\w+)", self.functions[name]))
+		# functions given to another effect run later, not here
+		text = re.sub(r":Set(?:Condition|Target|Operation|Cost|Value)\([^\n]*", "", self.functions[name])
+		return text + "".join(self.body(n, seen) for n in re.findall(r"\bs\.(\w+)", text))
 
 	def of(self, effect, part):
 		value = effect.get(part, "")
@@ -118,19 +121,34 @@ def opponent_uses(body):
 	return uses
 
 
+def turn_player_first(body):
+	"""Scripts that do the same for both players often start with the turn player: same as tp and 1-tp."""
+	for v in set(re.findall(r"local (\w+)\s*=\s*Duel\.GetTurnPlayer\(\)", body)):
+		body = re.sub(rf"\b{v}\b", "tp", body)
+	return body
+
+
+def sides(op):
+	"""Actions named for tp and for 1-tp."""
+	mine, theirs = Counter(), Counter()
+	for name, args, _ in calls(op):
+		if name in ACTIONS:
+			mine[name] += "tp" in args
+			theirs[name] += "1-tp" in args
+	return +mine, +theirs
+
+
 def is_symmetric(op):
 	"""Whether both players do the same: the same action for tp and for 1-tp, or a loop over both."""
 	if re.search(r"\bfor\s+\w+\s*=\s*0\s*,\s*1\b", op) or re.search(r"aux\.TurnPlayers|Duel\.GetTurnPlayer\(\)\s*,\s*1-", op):
 		return True
-	mine, theirs = set(), set()
-	for name, args, _ in calls(op):
-		if name not in ACTIONS:
-			continue
-		if "tp" in args:
-			mine.add(name)
-		if "1-tp" in args:
-			theirs.add(name)
+	mine, theirs = sides(op)
 	return bool(mine & theirs)
+
+
+def is_identical(op):
+	mine, theirs = sides(op)
+	return bool(mine) and mine == theirs
 
 
 def goes_around(op):
@@ -167,6 +185,7 @@ def classify(card):
 		op = card.body(name)
 		if wins:
 			op = op.replace("SetLabel(1-tp)", "")
+		op = turn_player_first(op)
 		target, condition = card.of(effect, "Target"), card.of(effect, "Condition")
 		rule = None
 		uses = opponent_uses(op)
@@ -175,7 +194,7 @@ def classify(card):
 		if symmetric and goes_around(op) and each_text:
 			rule = "around"
 		elif symmetric and (each_text or "PLAYER_ALL" in target):
-			rule = "everyone"
+			rule = "together" if is_identical(op) else "everyone"
 			if not each_text:
 				notes.append(f"{name}: both players in the script, but the text doesn't say \"each player\"")
 		elif re.search(r"GetBattledGroup", condition + target + op) and (uses or declared):

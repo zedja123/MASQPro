@@ -3017,8 +3017,18 @@ bool field::process(Processors::SpSummonRule& arg) {
 		return FALSE;
 	}
 	case 1: {
-		effect* peffect = core.select_effects[returns.at<int32_t>(0)];
-		arg.summon_proc_effect = peffect;
+		if(std::exchange(arg.opponent_asked, false)) {
+			arg.summon_proc_effect->bound_opponent = returns.at<uint8_t>(0);
+		} else {
+			arg.summon_proc_effect = core.select_effects[returns.at<int32_t>(0)];
+			if(arg.summon_proc_effect->is_procedure_for_opponent()) {
+				arg.opponent_asked = true;
+				emplace_process<Processors::SelectOpponent>(sumplayer, target->spsummon_procedure_opponents(arg.summon_proc_effect, sumplayer, summon_type));
+				arg.step = 0;
+				return FALSE;
+			}
+		}
+		effect* peffect = arg.summon_proc_effect;
 		if(peffect->code == EFFECT_SPSUMMON_PROC_G) {
 			arg.step = 19;
 			return FALSE;

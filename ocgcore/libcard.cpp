@@ -1628,13 +1628,13 @@ LUA_FUNCTION(IsPreviousPosition) {
 }
 LUA_FUNCTION(IsControler) {
 	check_param_count(L, 2);
-	auto con = lua_get<uint8_t>(L, 2);
+	auto con = lua_get_player(L, 2);
 	lua_pushboolean(L, self->current.controler == con);
 	return 1;
 }
 LUA_FUNCTION(IsPreviousControler) {
 	check_param_count(L, 2);
-	auto con = lua_get<uint8_t>(L, 2);
+	auto con = lua_get_player(L, 2);
 	lua_pushboolean(L, self->previous.controler == con);
 	return 1;
 }

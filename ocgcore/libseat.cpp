@@ -154,16 +154,23 @@ LUA_STATIC_FUNCTION(CanAsk) {
 	lua_pushboolean(L, pduel->lua->no_action == 0 && lua_isyieldable(L));
 	return 1;
 }
-// Seat.Ask(): "me" chooses the opponent, for the rest of the effect
+// Seat.Ask([seats]): "me" chooses the opponent, for the rest of the effect
 LUA_STATIC_FUNCTION(Ask) {
 	check_action_permission(L);
 	const auto& view = pduel->lua->view;
 	auto* field = pduel->game_field;
-	uint32_t options = 0;
+	uint32_t options = 0, narrowed = 0;
+	if(lua_istable(L, 1)) {
+		for(lua_Integer i = 1; lua_rawgeti(L, 1, i) == LUA_TNUMBER; ++i, lua_pop(L, 1))
+			narrowed |= 1u << (lua_tointeger(L, -1) & 0x7);
+		lua_pop(L, 1);
+	}
 	if(const auto* ch = field->chain_of(view.source); ch)
 		options = ch->opponents;
 	if(options == 0)
 		options = field->opponents_mask(view.self);
+	if(options & narrowed)
+		options &= narrowed;
 	field->emplace_process<Processors::SelectOpponent>(view.self, options);
 	return yieldk({
 		auto& view = pduel->lua->view;

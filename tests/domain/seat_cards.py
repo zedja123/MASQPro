@@ -13,6 +13,7 @@ from seats import LOC, MSG, i32, resp_cards, resp_idle
 from seat_scenarios import FILLER, JAR, WARWOLF, Script, eq, finish, table
 
 SEATS = (0, 1, 6, 7)
+WARRIOR = 91152256    # Celtic Guardian
 MSG_CONFIRM_CARDS, MSG_CHAIN_SOLVING, MSG_TOSS_DICE = 31, 72, 131
 TESTS = []
 
@@ -390,6 +391,265 @@ def psychic_end_punisher_by_opponent():
 		finish(d)
 		eq(p.used, [12580477], "used")
 		eq(len(d.cards(0, "mzone")), int(survives), f"after Raigeki of seat {seat}")
+
+
+def stage(d, *plays, prompts=250, lua=None):
+	"""Runs several Play policies one after the other, each until its seat is done."""
+	d.start()
+	if lua:
+		d.lua(lua)
+	for p in plays:
+		d.run(p, max_prompts=prompts, until=lambda duel, m: p.done)
+		assert p.done, f"the turn of seat {p.turn} didn't end"
+		assert not p.actions and not p.answers, f"not used: {p.actions} {p.answers}"
+	finish(d)
+	return plays[-1]
+
+
+def offered(d, *plays, key="activate"):
+	"""Passcodes that seat plays[-1].turn can use in its Main Phase."""
+	seen = []
+	d.start()
+	for p in plays[:-1]:
+		d.run(p, max_prompts=250, until=lambda duel, m: p.done)
+	last = plays[-1]
+
+	def look(duel, m):
+		if m.player == last.turn:
+			seen.append([c["code"] for c in m.data[key]])
+	last.handlers["select_idlecmd"] = look
+	d.run(last, max_prompts=80, until=lambda duel, m: bool(seen))
+	return seen[0]
+
+
+def spells(d):
+	return {s: len(d.cards(s, "szone")) for s in SEATS}
+
+
+@heldout
+def feather_duster():
+	d = scene((18144506, 0, "hand"), *[(JAR, s, "szone", i, 8) for s in SEATS for i in (0, 1)])
+	p = play(d, Play([18144506], opponent=7))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq(spells(d), {0: 2, 1: 2, 6: 2, 7: 0}, "Spells and Traps")
+
+
+@heldout
+def lightning_vortex():
+	d = scene((69162969, 0, "hand"), (FILLER, 0, "hand"), *one_each(), (WARWOLF, 6, "mzone", 1, 8))
+	p = play(d, Play([69162969], opponent=6))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq(monsters(d), {0: 1, 1: 1, 6: 1, 7: 1}, "monsters")
+
+
+@heldout
+def fissure():
+	d = scene((66788016, 0, "hand"), (40640057, 1, "mzone"), (WARWOLF, 6, "mzone", 0), (FILLER, 6, "mzone", 1))
+	p = play(d, Play([66788016], opponent=6))
+	eq(p.asked, [(0, [1, 6])], "asked")
+	eq({s: d.codes(s, "mzone") for s in (1, 6)}, {1: [40640057], 6: [FILLER]}, "monsters")
+
+
+@heldout
+def ookazi():
+	d = scene((19523799, 0, "hand"))
+	p = play(d, Play([19523799], opponent=6))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq(d.lp(), {0: 8000, 1: 8000, 6: 7200, 7: 8000}, "LP")
+
+
+@heldout
+def just_desserts():
+	d = scene((24068492, 0, "szone", 0, 8), (WARWOLF, 1, "mzone"), (WARWOLF, 6, "mzone", 0), (WARWOLF, 6, "mzone", 1))
+	p = play(d, Play([24068492], opponent=6))
+	eq(p.asked, [(0, [1, 6])], "asked")
+	eq(d.lp(), {0: 8000, 1: 8000, 6: 7000, 7: 8000}, "LP")
+
+
+@heldout
+def change_of_heart():
+	d = scene((4031928, 0, "hand"), *one_each(seats=(1, 6, 7)))
+	stage(d, Play([4031928], opponent=7))
+	eq(monsters(d), {0: 1, 1: 1, 6: 1, 7: 0}, "monsters")
+	d.run(Play([], turn=1), max_prompts=60, until=lambda duel, m: m.name == "SELECT_IDLECMD" and m.player == 1)
+	eq(monsters(d), {0: 0, 1: 1, 6: 1, 7: 1}, "monsters after the turn")
+
+
+@heldout
+def snatch_steal():
+	d = scene((45986603, 0, "hand"), *one_each(seats=(1, 6, 7)))
+	def pick(duel, m):
+		return resp_cards([next(i for i, c in enumerate(m.data["cards"]) if c["con"] == 6)])
+	first = Play([45986603], opponent=6)
+	first.handlers["select_card"] = pick
+	stage(d, first, Play([], turn=1), Play([], turn=6), Play([], turn=7))
+	eq(monsters(d), {0: 1, 1: 1, 6: 0, 7: 1}, "monsters")
+	eq(d.lp(), {0: 8000, 1: 8000, 6: 9000, 7: 8000}, "LP")
+
+
+@heldout
+def time_seal():
+	d = scene((35316708, 0, "szone", 0, 8))
+	p = stage(d, Play([35316708], opponent=6), Play([], turn=1), Play([], turn=6), Play([], turn=7))
+	eq({s: len(d.cards(s, "hand")) for s in SEATS}, {0: 1, 1: 1, 6: 0, 7: 1}, "hands")
+
+
+@heldout
+def swords_of_revealing_light():
+	d = scene((72302403, 1, "hand"), *one_each())
+	attacks = []
+	last = Play([], turn=7, battle=True)
+	last.handlers["select_battlecmd"] = lambda duel, m: attacks.append(len(m.data["attack"]))
+	stage(d, Play([]), Play([72302403], turn=1), Play([], turn=6), last)
+	eq(attacks, [0], "attacks of seat 7")
+
+
+@heldout
+def burden_of_the_mighty():
+	d = scene((44947065, 6, "szone", 0, 1), *one_each())
+	play(d, Play([]))
+	d.lua("for _,s in ipairs{0,1,6,7} do Debug.Message(Duel.GetFieldGroup(s,LOCATION_MZONE,0):GetFirst():GetAttack()) end")
+	eq(d.script_log[-4:], ["1600", "1600", "2000", "1600"], "ATK")
+
+
+@heldout
+def magic_cylinder():
+	d, p = battle_scene(7, (62279055, 1, "szone", 0, 8), *one_each(), attack=WARWOLF, answers={1: 62279055}, opponent=1)
+	stage(d, p)
+	eq(d.lp(), {0: 8000, 1: 8000, 6: 8000, 7: 6000}, "LP")
+
+
+@heldout
+def sakuretsu_armor():
+	d, p = battle_scene(7, (56120475, 6, "szone", 0, 8), *one_each(seats=(6, 7)), attack=WARWOLF, answers={6: 56120475})
+	p.handlers["select_card"] = lambda duel, m: None
+	stage(d, p)
+	eq(monsters(d), {0: 0, 1: 0, 6: 1, 7: 0}, "monsters")
+
+
+@heldout
+def solemn_judgment():
+	d = scene((WARWOLF, 0, "hand"), (41420027, 6, "szone", 0, 8))
+	stage(d, Play([WARWOLF], {6: 41420027}))
+	eq(monsters(d), {0: 0, 1: 0, 6: 0, 7: 0}, "monsters")
+	eq(d.lp(), {0: 8000, 1: 8000, 6: 4000, 7: 8000}, "LP")
+
+
+@heldout
+def ash_blossom():
+	d = scene((55144522, 0, "hand"), (14558127, 7, "hand"))
+	stage(d, Play([55144522], {7: 14558127}))
+	eq(len(d.cards(0, "hand")), 1, "cards drawn by Pot of Greed")
+
+
+@heldout
+def maxx_c():
+	d = scene((23434538, 6, "hand"), (70095154, 0, "hand"), (55144522, 0, "hand"), *one_each(seats=(1,)))
+	stage(d, Play([55144522, 70095154], {6: 23434538}))
+	eq(len(d.cards(6, "hand")), 1, "draws for the turn player")
+	d = scene((23434538, 6, "hand"), (70095154, 1, "hand"), (55144522, 1, "hand"), *one_each(seats=(0,)))
+	d.start()
+	p = Play([55144522, 70095154], {6: 23434538}, turn=1)
+	p.handlers["select_chain"] = lambda duel, m: None if p.used else i32(-1)
+	d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+	finish(d)
+	eq(len(d.cards(6, "hand")), 1, "draws for another opponent")
+	eq(p.asked, [], "asked")
+
+
+@heldout
+def droll_and_lock_bird():
+	d = scene((32807846, 0, "hand"), (94145021, 7, "hand"), (55144522, 0, "hand"), (WARRIOR, 0, "deck"), (FILLER, 0, "deck"))
+	stage(d, Play([32807846], {7: 94145021}))
+	d.lua("for _,s in ipairs{0,1,6,7} do Debug.Message(tostring(Duel.IsPlayerCanDraw(s,1))) end")
+	eq(d.script_log[-4:], ["false"] * 4, "can draw")
+
+
+@heldout
+def reasoning():
+	d = scene((58577036, 0, "hand"))
+	p = play(d, Play([58577036], opponent=7))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq([m.player for m in d.messages if m.type == MSG["ANNOUNCE_NUMBER"]], [7], "who declares")
+
+
+@heldout
+def question():
+	d = scene((38723936, 0, "hand"), (WARWOLF, 0, "grave"), (FILLER, 0, "grave"))
+	p = play(d, Play([38723936], opponent=6))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq([m.player for m in d.messages if m.name.startswith("ANNOUNCE")], [6], "who guesses")
+
+
+@heldout
+def hand_destruction():
+	d = scene((74519184, 0, "hand"), *[(FILLER, s, "hand") for s in (0, 1, 1, 6, 6, 6, 7, 7)])
+	p = play(d, Play([74519184]))
+	eq(p.asked, [], "asked")
+	eq({s: (len(d.cards(s, "hand")), len(d.cards(s, "grave"))) for s in SEATS},
+	   {0: (2, 3), 1: (2, 2), 6: (3, 2), 7: (2, 2)}, "hand, Graveyard")
+
+
+@heldout
+def card_destruction():
+	d = scene((72892473, 0, "hand"), *[(FILLER, s, "hand") for s in (0, 1, 1, 6, 6, 6, 7)])
+	p = play(d, Play([72892473]))
+	eq(p.asked, [], "asked")
+	eq({s: (len(d.cards(s, "hand")), len(d.cards(s, "grave"))) for s in SEATS},
+	   {0: (2, 3), 1: (2, 2), 6: (3, 3), 7: (1, 1)}, "hand, Graveyard")
+
+
+@heldout
+def morphing_jar():
+	d = scene((33508719, 0, "mzone", 0, 8), *[(FILLER, s, "hand") for s in (0, 1, 6, 6)])
+	p = Play([])
+
+	def flip(duel, m):
+		if m.data["repos"] and not p.used:
+			p.used.append(33508719)
+			return resp_idle(2, 0)
+	p.handlers["select_idlecmd"] = flip
+	play(d, p)
+	eq(p.asked, [], "asked")
+	eq({s: (len(d.cards(s, "hand")), len(d.cards(s, "grave"))) for s in SEATS},
+	   {0: (5, 2), 1: (5, 1), 6: (5, 2), 7: (5, 0)}, "hand, Graveyard")
+
+
+@heldout
+def gorz():
+	d, p = battle_scene(7, (44330098, 1, "hand"), (WARWOLF, 7, "mzone"), attack=WARWOLF, answers={1: 44330098}, opponent=1)
+	stage(d, p)
+	eq(d.codes(1, "mzone")[:1], [44330098], "summoned")
+	eq(d.lp()[1], 6000, "LP")
+
+
+@heldout
+def gameciel():
+	d = scene((55063751, 0, "hand"), *one_each(seats=(1, 6, 7)))
+	p = Play([55063751], opponent=6)
+
+	def pick(duel, m):
+		at = [i for i, c in enumerate(m.data["cards"]) if c["con"] == 6]
+		p.picks.append(sorted({c["con"] for c in m.data["cards"]}))
+		return resp_cards([at[0]]) if at else None
+	p.handlers["select_card"] = pick
+	play(d, p)
+	eq({s: d.codes(s, "mzone") for s in SEATS}, {0: [], 1: [WARWOLF], 6: [55063751], 7: [WARWOLF]}, "monsters")
+
+
+@heldout
+def exchange():
+	marks = {0: 46986414, 1: 74677422, 6: 71625222, 7: 40640057}
+	d = scene((5556668, 0, "hand"), *[(c, s, "hand") for s, c in marks.items()])
+	p = Play([5556668])
+
+	def pick(duel, m):
+		return resp_cards([next(i for i, c in enumerate(m.data["cards"]) if c["code"] in marks.values())])
+	p.handlers["select_card"] = pick
+	play(d, p)
+	eq(p.asked, [], "asked")
+	eq({s: [c for c in d.codes(s, "hand") if c != FILLER] for s in SEATS},
+	   {0: [marks[1]], 1: [marks[6]], 6: [marks[7]], 7: [marks[0]]}, "hands")
 
 
 def main():

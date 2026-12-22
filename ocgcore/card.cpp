@@ -2759,44 +2759,67 @@ int32_t card::check_set_procedure(effect* peffect, uint8_t playerid, uint8_t ign
 		return is_summonable(peffect, min_tribute, zone);
 	return FALSE;
 }
+// whether the special summon procedure can be used now
+bool card::is_spsummon_procedure_usable(effect* peffect, uint8_t playerid, uint32_t summon_type) {
+	uint8_t toplayer;
+	uint8_t topos;
+	if(peffect->is_flag(EFFECT_FLAG_SPSUM_PARAM)) {
+		topos = (uint8_t)peffect->s_range;
+		if(peffect->o_range == 0)
+			toplayer = playerid;
+		else
+			toplayer = pduel->game_field->opponent_of(playerid, peffect);
+	} else {
+		topos = POS_FACEUP;
+		toplayer = playerid;
+	}
+	if(!peffect->is_available() || !peffect->check_count_limit(playerid))
+		return false;
+	if(is_spsummonable(peffect)
+			&& ((topos & POS_FACEDOWN) || !pduel->game_field->check_unique_onfield(this, toplayer, LOCATION_MZONE))) {
+		effect* sumeffect = pduel->game_field->core.reason_effect;
+		if(!sumeffect)
+			sumeffect = peffect;
+		std::vector<lua_Integer> retval;
+		peffect->get_value(this, 0, retval);
+		uint32_t sumtype = retval.size() > 0 ? static_cast<uint32_t>(retval[0]) : 0;
+		uint32_t zone = retval.size() > 1 ? static_cast<uint32_t>(retval[1]) : 0xff;
+		if(zone != 0xff && pduel->game_field->get_useable_count(this, toplayer, LOCATION_MZONE, playerid, LOCATION_REASON_TOFIELD, zone, nullptr) <= 0)
+			return false;
+		if(summon_type != 0 && summon_type != sumtype)
+			return false;
+		if(!pduel->game_field->is_player_can_spsummon(sumeffect, sumtype, topos, playerid, toplayer, this, peffect))
+			return false;
+		return true;
+	}
+	return false;
+}
+// opponents to whose field the procedure can summon this card, in duels with more than two players
+uint32_t card::spsummon_procedure_opponents(effect* peffect, uint8_t playerid, uint32_t summon_type) {
+	const auto* game_field = pduel->game_field;
+	uint32_t res = 0;
+	for(auto seat : game_field->seats()) {
+		if(seat == playerid)
+			continue;
+		peffect->bound_opponent = seat;
+		if(is_spsummon_procedure_usable(peffect, playerid, summon_type))
+			res |= 1u << seat;
+	}
+	peffect->bound_opponent = PLAYER_NONE;
+	return res;
+}
 void card::filter_spsummon_procedure(uint8_t playerid, effect_set* peset, uint32_t summon_type) {
 	if(!is_dmz_cost_payable())
 		return;
 	auto pr = field_effect.equal_range(EFFECT_SPSUMMON_PROC);
-	uint8_t toplayer;
-	uint8_t topos;
 	for(auto eit = pr.first; eit != pr.second;) {
 		effect* peffect = eit->second;
 		++eit;
-		if(peffect->is_flag(EFFECT_FLAG_SPSUM_PARAM)) {
-			topos = (uint8_t)peffect->s_range;
-			if(peffect->o_range == 0)
-				toplayer = playerid;
-			else
-				toplayer = pduel->game_field->opponent_of(playerid, peffect);
-		} else {
-			topos = POS_FACEUP;
-			toplayer = playerid;
-		}
-		if(!peffect->is_available() || !peffect->check_count_limit(playerid))
-			continue;
-		if(is_spsummonable(peffect)
-				&& ((topos & POS_FACEDOWN) || !pduel->game_field->check_unique_onfield(this, toplayer, LOCATION_MZONE))) {
-			effect* sumeffect = pduel->game_field->core.reason_effect;
-			if(!sumeffect)
-				sumeffect = peffect;
-			std::vector<lua_Integer> retval;
-			peffect->get_value(this, 0, retval);
-			uint32_t sumtype = retval.size() > 0 ? static_cast<uint32_t>(retval[0]) : 0;
-			uint32_t zone = retval.size() > 1 ? static_cast<uint32_t>(retval[1]) : 0xff;
-			if(zone != 0xff && pduel->game_field->get_useable_count(this, toplayer, LOCATION_MZONE, playerid, LOCATION_REASON_TOFIELD, zone, nullptr) <= 0)
-				continue;
-			if(summon_type != 0 && summon_type != sumtype)
-				continue;
-			if(!pduel->game_field->is_player_can_spsummon(sumeffect, sumtype, topos, playerid, toplayer, this, peffect))
-				continue;
+		if(peffect->is_procedure_for_opponent()) {
+			if(spsummon_procedure_opponents(peffect, playerid, summon_type))
+				peset->push_back(peffect);
+		} else if(is_spsummon_procedure_usable(peffect, playerid, summon_type))
 			peset->push_back(peffect);
-		}
 	}
 }
 void card::filter_spsummon_procedure_g(uint8_t playerid, effect_set* peset) {

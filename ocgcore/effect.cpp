@@ -361,6 +361,9 @@ int32_t effect::is_action_check(uint8_t playerid) {
 }
 // The opponents that can be "your opponent" for this activation, as a mask of seats. `touched`
 // tells how the checks use the opponent (see seat_view), 0 if they don't.
+bool effect::is_procedure_for_opponent() const {
+	return pduel->game_field->table.multi && is_flag(EFFECT_FLAG_SPSUM_PARAM) && o_range;
+}
 uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t& touched) {
 	const auto* game_field = pduel->game_field;
 	const auto all = game_field->opponents_mask(playerid);
@@ -398,6 +401,18 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 	}
 	return res;
 }
+// opponents for whom the condition is met
+uint32_t effect::condition_opponents(effect* reason_effect, uint8_t playerid, const tevent& e) {
+	uint32_t res = 0;
+	if(!condition)
+		return res;
+	for(auto seat : pduel->game_field->seats()) {
+		uint8_t touched = 0;
+		if(seat != playerid && is_activate_ready_for(reason_effect, playerid, e, FALSE, TRUE, TRUE, seat, touched))
+			res |= 1u << seat;
+	}
+	return res;
+}
 // check functions: condition, cost(chk=0), target(chk=0)
 int32_t effect::is_activate_ready(effect* reason_effect, uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target) {
 	uint8_t touched = 0;
@@ -406,8 +421,12 @@ int32_t effect::is_activate_ready(effect* reason_effect, uint8_t playerid, const
 		return is_activate_ready_for(reason_effect, playerid, e, neglect_cond, neglect_cost, neglect_target, PLAYER_NONE, touched);
 	// what every player does needs every opponent to be able to do it, the rest needs one
 	const bool everyone = pduel->lua->seat_rule(operation) == seat_rule::EVERYONE;
+	// the condition of a trigger is not checked again, but it still tells which opponents it is about
+	const auto about = neglect_cond ? condition_opponents(reason_effect, playerid, e) : 0;
 	for(auto seat : game_field->seats()) {
 		if(seat == playerid)
+			continue;
+		if(about && !(about >> seat & 1))
 			continue;
 		if(game_field->is_seat(bound_opponent) && bound_opponent != playerid && seat != bound_opponent)
 			continue;
@@ -698,7 +717,7 @@ int32_t effect::reset(uint32_t reset_level, uint32_t reset_type) {
 			return FALSE;
 		uint8_t pid = get_handler_player();
 		uint8_t tp = pduel->game_field->infos.turn_player;
-		if((((reset_flag & RESET_SELF_TURN) && pid == tp) || ((reset_flag & RESET_OPPO_TURN) && pid != tp)) 
+		if((((reset_flag & RESET_SELF_TURN) && pid == tp) || ((reset_flag & RESET_OPPO_TURN) && pid != tp && (bound_opponent == PLAYER_NONE || bound_opponent == pid || bound_opponent == tp))) 
 				&& (reset_level & 0x3ff & reset_flag))
 			--reset_count;
 		if(reset_count == 0)

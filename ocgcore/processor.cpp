@@ -3682,6 +3682,8 @@ bool field::process(Processors::AddChain& arg) {
 			const auto rule = pduel->lua->seat_rule(clit.triggering_effect->operation);
 			const auto acting = acting_opponent(clit.triggering_player, clit.evt);
 			clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, FALSE, FALSE, FALSE, touched);
+			if(!clit.opponents)
+				clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, TRUE, FALSE, FALSE, touched);
 			if(rule == seat_rule::EVERYONE)
 				clit.opponent = seat_view::ALL;
 			else if(acting != PLAYER_NONE && (!touched || (clit.opponents >> acting & 1)))
