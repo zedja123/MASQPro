@@ -12,10 +12,12 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
               once for each player
   around      "each player ..." where cards go from one player to another: each player acts on the
               next one in turn order
+  all         the text doesn't mention an opponent: the script only looks at whose turn it is or who
+              controls a card, so nobody is chosen
   battled     about the opponent that the monster battled
 
 "players" marks scripts that keep a player in the label of an effect or in the value of an event.
-Where such a script looks at both players and keeps 0, 1 or PLAYER_ALL, its condition is
+("masks": as 1 for one player and 2 for the other.) Where such a script looks at both players and keeps 0, 1 or PLAYER_ALL, its condition is
 "condition_alone" and the functions that use the result are "alone": they run for each player.
 "turns" marks "until your next turn" written as a number of phases of anyone's turn.
 "shared" marks scripts that keep one counter for the whole duel where others keep one per player.
@@ -46,7 +48,17 @@ ANSWERS = {"Select", "SelectMatchingCard", "SelectYesNo", "SelectEffectYesNo", "
 ACTIONS = ("Draw", "DiscardHand", "DiscardDeck", "Damage", "Recover", "SendtoGrave", "SendtoHand", "SendtoDeck",
            "Remove", "Destroy", "Release", "SpecialSummon", "SpecialSummonStep", "SelectMatchingCard", "Select",
            "GetControl", "SetLP", "SwapDeckAndGrave", "PayLPCost", "SSet", "MoveToField")
-EACH = re.compile(r"\b(each player|both players|each of you|all players|each duelist|both duelists)\b", re.I)
+EACH = re.compile(r"\b(each player|both players|each of you|all players|each duelist|both duelists|any player|a player|"
+                  r"the player\(s\)|either player controls)(?!\w)", re.I)
+THEIRS = re.compile(r"\btheir opponent\b|\bturn player's opponent\b", re.I)
+EITHER = re.compile(r"\beither (field|side)|\bother player\b|\bcontroller\b", re.I)
+# Cards whose script doesn't show what their text says, read one by one
+CORRECTIONS = {
+	34124316: {"operation": "together"},	# Cyber Jar: each player does it with their own Deck
+	79106360: {"operation": "together"},	# Morphing Jar #2
+	9627468: {"spop": "together"},			# Humongous Hive Hegemon - Zexstagger
+	73443672: {"spop": "together"},			# Underworld Circle
+}
 OWN_TURN = re.compile(r"\byour next (?:turn|(?:\d )?(?:draw|standby|main|battle|end) phase)", re.I)
 YOURS = re.compile(r"\b(your|the) opponents?\b|\bopponent's\b", re.I)
 
@@ -208,7 +220,7 @@ def classify(card):
 		symmetric = is_symmetric(op)
 		if symmetric and goes_around(op) and each_text:
 			rule = "around"
-		elif symmetric and (each_text or "PLAYER_ALL" in target):
+		elif symmetric and (each_text or not card.text or ("PLAYER_ALL" in target and not YOURS.search(card.text))):
 			rule = "together" if is_identical(op) else "everyone"
 			if not each_text:
 				notes.append(f"{name}: both players in the script, but the text doesn't say \"each player\"")
@@ -216,7 +228,11 @@ def classify(card):
 			rule = "battled"
 		elif "affects" in uses and not declared:
 			rule = "activation"
-			if card.text and not YOURS.search(card.text):
+			if card.text and THEIRS.search(card.text):
+				rule = None
+			elif card.text and not YOURS.search(card.text) and not EITHER.search(card.text):
+				rule = "all"
+			elif card.text and not YOURS.search(card.text):
 				notes.append(f"{name}: the script affects the opponent, but the text doesn't mention one")
 		elif each_text and goes_around(op):
 			notes.append(f"{name}: cards change hands, but the script isn't the same for both players")
@@ -226,7 +242,9 @@ def classify(card):
 		rules["players"] = "label"
 	for effect in card.effects:
 		m = re.fullmatch(r"s\.(\w+)", effect.get("Condition", ""))
-		if m and "{0,1,PLAYER_ALL}" in card.functions.get(m.group(1), ""):
+		looks = card.functions.get(m.group(1), "") if m else ""
+		if "SetLabel(" in looks and ("PLAYER_ALL" in looks or re.search(r"(\w+)=\1[+|]2\b", looks)):
+			rules["players" if "PLAYER_ALL" in looks else "masks"] = "label"
 			rules[m.group(1)] = "condition_alone"
 			for part in ("Target", "Operation"):
 				if n := re.fullmatch(r"s\.(\w+)", effect.get(part, "")):
@@ -236,6 +254,10 @@ def classify(card):
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))
 	if keys == {"0"}:
 		rules["shared"] = "shared"
+	if fixed := CORRECTIONS.get(card.code):
+		rules.update(fixed)
+		notes = [n for n in notes if n.split(":")[0] not in fixed]
+	notes = [n for n in notes if rules.get(n.split(":")[0]) != "alone"]
 	return rules, notes
 
 

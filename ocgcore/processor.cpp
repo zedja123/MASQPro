@@ -3697,6 +3697,8 @@ bool field::process(Processors::AddChain& arg) {
 				declare = true;
 			else if(rule == seat_rule::ON_ACTIVATION)
 				declare = clit.opponents != 0;
+			else if(rule == seat_rule::ALL)
+				clit.opponent = seat_view::ALL;
 			if(declare) {
 				arg.opponent_asked = true;
 				emplace_process<Processors::SelectOpponent>(clit.triggering_player, clit.opponents);

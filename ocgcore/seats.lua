@@ -294,12 +294,32 @@ end
 local ring
 local ring_call
 
+-- "The opponent of that player" (1-p) when that player is not "me" nor "my opponent": a negative number.
+-- That player chooses who it is, once for each time an effect resolves.
+local chosen=setmetatable({},{__mode="k"})
+local function their_opponent(value)
+	local seat=-value-31
+	local thread=Seat.Running()
+	chosen[thread]=chosen[thread] or {}
+	if not chosen[thread][seat] then chosen[thread][seat]=Seat.AskFor(seat) end
+	return Seat.Encode(chosen[thread][seat])
+end
+
 local function wrap(name,f,spec)
 	local count,sides=#spec,spec.sides
 	return function(...)
 		if ring then return ring_call(name,f,spec,...) end
 		local opponent=Seat.Get()
-		if opponent<ALL or not Seat.Self() then return f(...) end
+		if not Seat.Self() then return f(...) end
+		for i=1,count do
+			local value=select(spec[i],...)
+			if math.type(value)=="integer" and value<=-31 and value>=-38 and not quiet[name] and Seat.CanAsk() then
+				local args=pack(...)
+				args[spec[i]]=their_opponent(value)
+				return _G[name:match("^%a+")][name:match("%a+$")](unpack(args,1,args.n))
+			end
+		end
+		if opponent<ALL then return f(...) end
 		local named=false
 		for i=1,count do
 			if (select(spec[i],...))==1 then named=true break end
@@ -544,21 +564,26 @@ end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
 Seat.Rules={}
-local rules={activation=1,everyone=2,together=2,around=2,battled=3}
+local rules={activation=1,everyone=2,together=2,around=2,battled=3,all=4}
 setmetatable(Seat.ByFunction,{__mode="k"})
 -- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
 -- condition runs for each player alone ("me", with no opponent), and the target and the operation run
 -- for each player for whom it was true.
 local found=setmetatable({},{__mode="k"})
-local labelled
+local labelled,masks
 local set_label=Effect.SetLabel
 function Effect.SetLabel(e,...)
 	-- nothing found for the player being looked at
-	if labelled==false and select("#",...)==1 and (...)==nil then return end
-	if labelled==false then labelled=true end
+	if labelled~=nil then
+		local value=...
+		if value==nil or not (masks and value&1==1 or not masks and (value==0 or value==PLAYER_ALL)) then return end
+		labelled=true
+		value=masks and 1 or 0
+		return set_label(e,value)
+	end
 	set_label(e,...)
 end
-function Seat.EachAlone(f,is_condition)
+function Seat.EachAlone(f,is_condition,is_mask)
 	return function(e,tp,eg,ep,ev,re,r,rp,...)
 		if not Seat.Self() then return f(e,tp,eg,ep,ev,re,r,rp,...) end
 		local opponent,me=Seat.Get(),Seat.Self()
@@ -567,8 +592,8 @@ function Seat.EachAlone(f,is_condition)
 		local matching={}
 		for _,seat in ipairs(seats) do
 			Seat.Set(Seat.NOBODY,seat)
-			if not is_condition then e:SetLabel(0) end
-			if is_condition then labelled=false end
+			if not is_condition then e:SetLabel(is_mask and 1 or 0) end
+			if is_condition then labelled,masks=false,is_mask end
 			local cur=f(e,0,eg,ep_seat and Seat.Encode(ep_seat),ev,re,r,rp_seat and Seat.Encode(rp_seat),...)
 			if is_condition then cur,labelled=cur and labelled,nil end
 			if cur then matching[#matching+1]=seat end
@@ -602,7 +627,7 @@ function Seat.Prepare(script)
 			if not is_player(key) then
 				local rule=card_rules and type(value)=="function" and card_rules[key]
 				if rule then
-					if rule=="condition_alone" or rule=="alone" then value=Seat.EachAlone(value,rule=="condition_alone") end
+					if rule=="condition_alone" or rule=="alone" then value=Seat.EachAlone(value,rule=="condition_alone",card_rules.masks) end
 					if rule=="around" or rule=="together" then value=Seat.Together(value,rule=="around") end
 					if rules[rule] then Seat.ByFunction[value]=rules[rule] end
 				end

@@ -200,7 +200,8 @@ namespace scriptlib {
 	uint8_t decode_player(duel* pduel, lua_Integer value);
 	lua_Integer encode_player(duel* pduel, uint32_t seat);
 	// value of a label or event that is a player number (see seat_view::PLAYER_VALUE)
-	lua_Integer player_value(duel* pduel, bool is_player, lua_Integer value);
+	lua_Integer player_value(duel* pduel, lua_Integer value);
+	lua_Integer show_player_value(duel* pduel, lua_Integer value);
 	inline uint8_t lua_get_player(lua_State* L, int idx) {
 		return decode_player(lua_get<duel*>(L), lua_get<lua_Integer>(L, idx));
 	}

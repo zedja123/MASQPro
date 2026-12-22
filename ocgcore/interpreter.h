@@ -36,6 +36,7 @@ namespace seat_rule {
 	inline constexpr uint8_t NONE = 0;
 	inline constexpr uint8_t ON_ACTIVATION = 1;	// declared on activation
 	inline constexpr uint8_t EVERYONE = 2;		// every player does the same
+	inline constexpr uint8_t ALL = 4;			// nobody is chosen: it only looks at the opponents
 	inline constexpr uint8_t BATTLED = 3;		// one of the opponents the monster battled
 }
 struct seat_view {
@@ -49,7 +50,8 @@ struct seat_view {
 	// a label or event value that is a player, for the cards marked in seat_rules.lua: kept as this plus
 	// the seat, and shown to scripts as a player number
 	static constexpr uint32_t PLAYER_VALUE = 0x5ea70000;
-	static bool is_player_value(lua_Integer v) { return v >= 0 && (static_cast<uint64_t>(v) & ~uint64_t(7)) == PLAYER_VALUE; }
+	static constexpr uint32_t PLAYER_MASK = 0x10;	// kept as a bit: 1 "me", 2 "my opponent"
+	static bool is_player_value(lua_Integer v) { return v >= 0 && (static_cast<uint64_t>(v) & ~uint64_t(7 | PLAYER_MASK)) == PLAYER_VALUE; }
 	uint8_t self{ RAW };
 	uint8_t opponent{ ALL };
 	uint8_t touched{ 0 };

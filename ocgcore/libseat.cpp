@@ -55,9 +55,19 @@ lua_Integer scriptlib::encode_player(duel* pduel, uint32_t seat) {
 	return seat_view::SEAT_NUMBER_BASE + static_cast<lua_Integer>(seat);
 }
 
-lua_Integer scriptlib::player_value(duel* pduel, bool is_player, lua_Integer value) {
+lua_Integer scriptlib::show_player_value(duel* pduel, lua_Integer value) {
+	const auto player = encode_player(pduel, static_cast<uint32_t>(value) & 7);
+	if(static_cast<uint32_t>(value) & seat_view::PLAYER_MASK)
+		return player == 0 ? 1 : 2;
+	return player;
+}
+lua_Integer scriptlib::player_value(duel* pduel, lua_Integer value) {
 	const auto& view = pduel->lua->view;
-	if(!is_player)
+	if(!pduel->game_field->table.multi || value < 0 || value >= seat_view::SEAT_NUMBER_BASE + SEAT_SLOTS)
+		return value;
+	if(value == 1 && pduel->lua->has_card_rule("masks"))
+		return seat_view::PLAYER_VALUE + seat_view::PLAYER_MASK + static_cast<lua_Integer>(view.self);
+	if(!pduel->lua->has_card_rule("players"))
 		return value;
 	if(value == 0)
 		return seat_view::PLAYER_VALUE + static_cast<lua_Integer>(view.self);
@@ -195,6 +205,28 @@ LUA_STATIC_FUNCTION(Ask) {
 		lua_pushinteger(L, view.opponent);
 		return 1;
 	});
+}
+
+// Seat.AskFor(seat): that player chooses one of their opponents
+LUA_STATIC_FUNCTION(AskFor) {
+	check_action_permission(L);
+	auto* field = pduel->game_field;
+	const auto seat = lua_get<uint8_t>(L, 1);
+	if(!field->is_playing(seat)) {
+		lua_pushinteger(L, field->next_seat(seat));
+		return 1;
+	}
+	field->emplace_process<Processors::SelectOpponent>(seat, field->opponents_mask(seat));
+	return yieldk({
+		lua_pushinteger(L, pduel->game_field->returns.at<uint8_t>(0));
+		return 1;
+	});
+}
+
+// Seat.Running(): the thread of the function being run
+LUA_STATIC_FUNCTION(Running) {
+	lua_pushthread(L);
+	return 1;
 }
 
 // Seat.Thread(function): a function that can be paused with Seat.Pause

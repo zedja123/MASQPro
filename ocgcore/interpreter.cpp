@@ -459,7 +459,7 @@ void interpreter::push_param(lua_State* L, bool is_coroutine) {
 		switch(type) {
 		case LuaParam::INT:
 			if(seat_view::is_player_value(param.integer) && view.self != seat_view::RAW)
-				lua_pushinteger(L, scriptlib::encode_player(pduel, static_cast<uint32_t>(param.integer) & 7));
+				lua_pushinteger(L, scriptlib::show_player_value(pduel, param.integer));
 			else
 				lua_pushinteger(L, param.integer);
 			break;

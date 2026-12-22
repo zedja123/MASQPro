@@ -636,6 +636,86 @@ def normal_summon_to_the_field_of_a_chosen_opponent():
 
 
 @heldout
+def tremendous_fire_two_different_amounts():
+	d = scene((46918794, 0, "hand"))
+	play(d, Play([46918794], opponent=6))
+	eq(d.lp(), {0: 7500, 1: 8000, 6: 7000, 7: 8000}, "LP")
+
+
+@heldout
+def ring_of_destruction_damages_its_user_and_that_opponent():
+	d = scene((83555666, 0, "szone", 0, 8), *one_each())
+	stage(d, Play([]), Play([], {0: 83555666}, turn=1, opponent=6, select_card=lambda duel, m: resp_cards([[c["con"] for c in m.data["cards"]].index(1)])))
+	# usable in an opponent's turn: about that opponent
+	eq(d.lp(), {0: 6000, 1: 6000, 6: 8000, 7: 8000}, "LP")
+
+
+def flip(duel, m):
+	return resp_idle(2, 0) if m.data["repos"] else None
+
+
+@heldout
+def cyber_jar_every_player():
+	d = scene((34124316, 0, "mzone", 0, 8), *one_each(seats=(1, 6, 7)))
+	for s in SEATS:
+		for c in (FILLER, FILLER, WARWOLF, FILLER, WARWOLF, FILLER):
+			d.add(c, s, "deck")
+	d.start()
+	p = Play([], select_idlecmd=flip)
+	d.run(p, until=lambda duel, m: p.done)
+	finish(d)
+	eq({s: sorted(d.codes(s, "mzone")) for s in SEATS}, {s: [WARWOLF] * 2 for s in SEATS}, "monsters")
+	eq({s: len(d.cards(s, "hand")) for s in SEATS}, {0: 4, 1: 3, 6: 3, 7: 3}, "hands")
+
+
+@heldout
+def morphing_jar_2_each_player_their_own_number():
+	d = scene((79106360, 0, "mzone", 0, 8), (WARWOLF, 1, "mzone", 0), (WARWOLF, 1, "mzone", 1), (WARWOLF, 7, "mzone", 0))
+	d.start()
+	p = Play([], select_idlecmd=flip)
+	d.run(p, until=lambda duel, m: p.done)
+	finish(d)
+	eq(monsters(d), {0: 1, 1: 2, 6: 0, 7: 1}, "monsters")
+
+
+@heldout
+def cracking_damages_every_owner():
+	d = scene((32835363, 7, "szone", 0, 1), (53129443, 0, "hand"), *one_each(seats=(1, 6)))
+	p = play(d, Play([53129443]))
+	eq(d.lp(), {0: 8000, 1: 7200, 6: 7200, 7: 8000}, "LP")
+
+
+@heldout
+def black_garden_token_from_the_summoning_player():
+	d = scene((71645242, 7, "fzone", 0, 1), (WARWOLF, 0, "hand"))
+	p = play(d, Play([WARWOLF]))
+	eq(sum(monsters(d).values()), 2, "monsters")
+	eq(monsters(d)[0], 1, "monsters of the player who summoned")
+
+
+@heldout
+def ectoplasmer_the_turn_player_chooses_an_opponent():
+	d = scene((97342942, 7, "szone", 0, 1), (WARWOLF, 1, "mzone"))
+	p = stage(d, Play([]), Play([], turn=1, opponent=6))
+	d.run(Play([], turn=1, opponent=6), until=lambda duel, m: m.name == "SELECT_IDLECMD" and m.player == 6)
+	finish(d)
+	eq(d.lp(), {0: 8000, 1: 8000, 6: 7000, 7: 8000}, "LP")
+
+
+@heldout
+def effects_that_only_check_the_opponent_dont_ask():
+	# Naturia Stinkbug: "end the Battle Phase" is written as an action on the opponent
+	d = scene((25866285, 6, "mzone", 0), (WARWOLF, 7, "mzone", 0))
+	d.start()
+	p = Play([], {6: 25866285}, turn=7, battle=True, attack=WARWOLF, opponent=6, yes=False)
+	p.handlers["select_card"] = lambda duel, m: resp_cards([[c["code"] for c in m.data["cards"]].index(25866285)]) if any(c["code"] == 25866285 for c in m.data["cards"]) else None
+	d.run(p, max_prompts=250, until=lambda duel, m: m.name == "SELECT_IDLECMD" and sum(x.name == "NEW_TURN" for x in duel.messages) == 5)
+	finish(d)
+	eq(p.answers, {}, "used")
+	eq([a for a in p.asked if a[0] == 6], [], "asked")
+
+
+@heldout
 def reasoning():
 	d = scene((58577036, 0, "hand"))
 	p = play(d, Play([58577036], opponent=7))

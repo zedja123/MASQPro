@@ -1039,7 +1039,7 @@ LUA_STATIC_FUNCTION(RaiseEvent) {
 	auto r = lua_get<uint32_t>(L, 4);
 	auto rp = lua_get_player(L, 5);
 	auto ep = lua_get_player(L, 6);
-	auto ev = static_cast<uint32_t>(player_value(pduel, pduel->lua->has_card_rule("players"), lua_get<uint32_t>(L, 7)));
+	auto ev = static_cast<uint32_t>(player_value(pduel, lua_get<uint32_t>(L, 7)));
 	if(auto [pcard, pgroup] = lua_get_card_or_group(L, 1); pcard)
 		pduel->game_field->raise_event(pcard, code, peffect, r, rp, ep, ev);
 	else
@@ -1056,7 +1056,7 @@ LUA_STATIC_FUNCTION(RaiseSingleEvent) {
 	auto r = lua_get<uint32_t>(L, 4);
 	auto rp = lua_get_player(L, 5);
 	auto ep = lua_get_player(L, 6);
-	auto ev = static_cast<uint32_t>(player_value(pduel, pduel->lua->has_card_rule("players"), lua_get<uint32_t>(L, 7)));
+	auto ev = static_cast<uint32_t>(player_value(pduel, lua_get<uint32_t>(L, 7)));
 	pduel->game_field->raise_single_event(pcard, nullptr, code, peffect, r, rp, ep, ev);
 	pduel->game_field->process_single_event();
 	return yield();
