@@ -1,5 +1,7 @@
 # Domain format port — working state
 
+Start with `HANDOFF.md`. Multiplayer rules: `multiplayer_rules.md`.
+
 Last saved: 2026-10-15 17:15 UTC (14:15 GMT-3).
 
 ## Request
