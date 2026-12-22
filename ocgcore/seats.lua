@@ -551,6 +551,7 @@ setmetatable(Seat.ByFunction,{__mode="k"})
 function Seat.Prepare(script)
 	local values={}
 	local card_rules=Seat.Rules[self_code]
+	local is_player=card_rules and card_rules.shared and function() return false end or is_player
 	local function read(key)
 		return values[Seat.Decode(key)]
 	end

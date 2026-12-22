@@ -70,3 +70,6 @@ them, with the rules as they were after the first set.
 | Poseidra, the Atlantean Dragon | 47826112 | Spells/Traps of every field; the monsters of one opponent, chosen on activation, lose ATK |
 | Dragon's Fighting Spirit | 95697223 | Choose an opponent on activation; counts their monsters only |
 | Dark End Dragon | 88643579 | One monster of any one opponent |
+
+Result: 11 of 12 at the first attempt. Poseidra asked for an opponent when paying its cost, which
+has nothing to do with them; fixed for every card (a cost never makes an effect ask). Then 12 of 12.

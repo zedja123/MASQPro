@@ -46,6 +46,8 @@ bool field::process(Processors::ExecuteCost& arg) {
 		core.shuffle_check_disabled = false;
 		++core.check_level;
 		bind_opponent(triggering_effect, triggering_player, e);
+		if(pduel->lua->bind_opponent == seat_view::LAZY)	// nobody is asked about while paying
+			pduel->lua->bind_opponent = seat_view::ALL;
 	}
 	core.reason_effect = triggering_effect;
 	core.reason_player = triggering_player;

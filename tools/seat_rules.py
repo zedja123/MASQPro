@@ -14,6 +14,8 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
               next one in turn order
   battled     about the opponent that the monster battled
 
+"shared" marks scripts that keep one counter for the whole duel where others keep one per player.
+
 Effects where text and script don't agree are listed in the report, for a person to look at.
 Run it when the card databases or the scripts are updated; server and clients use the same file.
 
@@ -207,6 +209,11 @@ def classify(card):
 			notes.append(f"{name}: cards change hands, but the script isn't the same for both players")
 		if rule and rules.setdefault(name, rule) != rule:
 			notes.append(f"{name}: {rules[name]} or {rule}, depending on the effect")
+	if re.search(r"\bev[=~]=(1-)?tp\b|\{0,1,PLAYER_ALL\}|SetLabel\((1-tp|tp|ep|rp|[^()]*Controler\(\))\)", card.source) and not wins:
+		notes.append("script: a player number is kept inside a value, which can point to the wrong player")
+	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))
+	if keys == {"0"}:
+		rules["shared"] = "shared"
 	return rules, notes
 
 
