@@ -364,6 +364,12 @@ epro::wstringview DataManager::GetText(uint32_t code) const {
 		return unknown_string;
 	return csit->second.GetStrings().text;
 }
+epro::stringview DataManager::GetDomainText(uint32_t code) const {
+	auto csit = cards.find(code);
+	if(csit == cards.end())
+		return {};
+	return domain_texts.Get(code, csit->second._strings.text);
+}
 epro::wstringview DataManager::GetUppercaseName(uint32_t code) const {
 	auto csit = cards.find(code);
 	if(csit == cards.end() || csit->second.GetStrings().name.empty())

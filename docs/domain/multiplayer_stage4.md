@@ -13,6 +13,8 @@ Multirole. Online tests with real players are stage 5.
   (`HINT_OPPONENT`, 206).
 - **Leaving**: surrender, time-out and disconnection only remove that player. Their board stays empty and grey; they may
   watch, with public information only.
+- **Card texts**: the panel shows the Domain text of the card (`tools/domain_text`), in English, and says so below it.
+  The deck editor and two-player duels show the official text.
 - **Replays and spectators**: replays show every hand; the seat at the bottom can be changed.
 
 ## How it is built
@@ -20,7 +22,7 @@ Multirole. Online tests with real players are stage 5.
 - The server's seats are 0, 1, 6 and 7. `LocalPlayer(seat)` gives the *view* (0 is the bottom of the screen, up to
   `MAX_VIEWS`) and `CorePlayer(view)` the seat. With two players both are what they always were.
 - `dInfo.front_view` is the opponent at full size. `dField.next_front_view` asks for a change; the drawing thread does it.
-- `gframe/table_view.cpp` draws the small boards. Strings 7120 to 7126.
+- `gframe/table_view.cpp` draws the small boards. Strings 7120 to 7127.
 - `seats.lua` and `seat_rules.lua` have to be served with the scripts.
 - The protocol version stays the same, so other servers still accept the client.
 
