@@ -11,6 +11,14 @@ ARCH=${ARCH:-"x64"}
 TARGET_OS=${TARGET_OS:-""}
 VCPKG_TRIPLET=${VCPKG_TRIPLET:-""}
 EXTRA_CFLAGS=${EXTRA_CFLAGS:-""}
+# STATIC_CORE=1 builds MASQPro, with the core inside, instead of ygoprodll, which looks for a core in the repositories.
+STATIC_CORE=${STATIC_CORE:-""}
+CORE_FLAG="--no-core=true"
+PROJECT="ygoprodll"
+if [[ -n "$STATIC_CORE" ]]; then
+	CORE_FLAG=""
+	PROJECT="ygopro"
+fi
 BUNDLED_FONT=""
 if [[ -f "NotoSansJP-Regular.otf" ]]; then
 	BUNDLED_FONT="--bundled-font=NotoSansJP-Regular.otf"
@@ -24,6 +32,10 @@ DEFAULTS=(
 	"--discord=${DISCORD_APP_ID:-\"\"}"
 	"--update-url=${UPDATE_URL:-\"\"}"
 )
+# NO_UPDATES=1 leaves the updater out.
+if [[ -n "${NO_UPDATES:-""}" ]]; then
+	unset 'DEFAULTS[4]'
+fi
 
 if [[ "$TRAVIS_OS_NAME" == "windows" ]]; then
 	if [[ -z "${VS_GEN:-""}" ]]; then
@@ -58,7 +70,7 @@ fi
 if [[ "$TARGET_OS" == "ios" ]]; then
 	SOUND_BACKEND="miniaudio"
 fi
-./premake5 gmake2 $PREMAKE_FLAGS $BUNDLED_FONT --no-core=true --vcpkg-root=$VCPKG_ROOT --sound=$SOUND_BACKEND --no-joystick=true "${DEFAULTS[@]}"
+./premake5 gmake2 $PREMAKE_FLAGS $BUNDLED_FONT $CORE_FLAG --vcpkg-root=$VCPKG_ROOT --sound=$SOUND_BACKEND --no-joystick=true "${DEFAULTS[@]}"
 PROCS=""
 if [[ "$TRAVIS_OS_NAME" == "macosx" ]]; then
     PROCS=$(sysctl -n hw.ncpu)
@@ -73,8 +85,8 @@ if [[ "$TARGET_OS" == "windows" ]]; then
 	MAKE_FLAGS="${MAKE_FLAGS} RESCOMP=i686-w64-mingw32-windres"
 fi
 if [[ "$TRAVIS_OS_NAME" == "linux" ]]; then
-    make $MAKE_FLAGS -Cbuild -j$PROCS config="${BUILD_CONFIG}_${ARCH}" ygoprodll
+    make $MAKE_FLAGS -Cbuild -j$PROCS config="${BUILD_CONFIG}_${ARCH}" $PROJECT
 fi
 if [[ "$TRAVIS_OS_NAME" == "macosx" ]]; then
-    AR=ar make $MAKE_FLAGS -Cbuild -j$PROCS config="${BUILD_CONFIG}_${ARCH}" ygoprodll
+    AR=ar make $MAKE_FLAGS -Cbuild -j$PROCS config="${BUILD_CONFIG}_${ARCH}" $PROJECT
 fi

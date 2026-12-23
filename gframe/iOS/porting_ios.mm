@@ -10,6 +10,7 @@
 #include "../bufferio.h"
 #include "../game.h"
 #include "porting_ios.h"
+#include "../bundled_game.h"
 
 static epro::mutex* queued_messages_mutex;
 static std::deque<std::function<void()>>* events;
@@ -325,6 +326,7 @@ void irrlicht_main(){
 	events = &_events;
 
 	const auto workdir = porting::getWorkDir() + "/";
+	MASQPRO_InstallBundledGame(porting::getWorkDir());
 
 	std::array<const char*, 3> args{ {"", "-C", workdir.data()} };
 

@@ -21,6 +21,7 @@
 #include "curl.h"
 #if EDOPRO_MACOS
 #include "osx_menu.h"
+#include "bundled_game.h"
 #endif
 
 bool is_from_discord = false;
@@ -109,7 +110,12 @@ int edopro_main(const args_t& args) {
 	}
 	{
 		const auto& workdir = args[LAUNCH_PARAM::WORK_DIR];
-		const epro::path_stringview dest = workdir.enabled ? workdir.argument : ygo::Utils::GetExeFolder();
+		epro::path_stringview dest = workdir.enabled ? workdir.argument : ygo::Utils::GetExeFolder();
+#if EDOPRO_MACOS
+		const auto support_folder = MASQPRO_GetApplicationSupportFolder();
+		if(!workdir.enabled && MASQPRO_InstallBundledGame(support_folder))
+			dest = support_folder;
+#endif
 		if(!ygo::Utils::SetWorkingDirectory(dest)) {
 			const auto err = epro::format("failed to change directory to: {} ({})",
 										 ygo::Utils::ToUTF8IfNeeded(dest), ygo::Utils::GetLastErrorString());

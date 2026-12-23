@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=MASQPro
+Comment=Duel simulator with custom cards, Domain and Genesys
+Comment[pt_BR]=Simulador de duelos com cartas customizadas, Domain e Genesys
+Exec=masqpro
+Icon=masqpro
+Categories=Game;CardGame;
+Terminal=false

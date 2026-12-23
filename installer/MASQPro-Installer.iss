@@ -3,7 +3,13 @@
 ;=============================================================================
 
 #define MyAppName "MASQPro"
-#define MyAppVersion "1.0.0"
+; .github/workflows/installers.yml gives the version and the folder with all files of the game.
+#ifndef MyAppVersion
+  #define MyAppVersion "1.0.0"
+#endif
+#ifndef GameDir
+  #define GameDir "..\bin\release"
+#endif
 #define MyAppPublisher "Masquerena's Club"
 #define MyAppURL "https://github.com/zedja123/MASQPro"
 #define MyAppExeName "MASQPro.exe"
@@ -69,7 +75,8 @@ Name: "{app}\fonts"
 ; Release
 ;=====================================================
 
-Source: "..\bin\release\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+; Whoever installs over an earlier version keeps the settings.
+Source: "{#GameDir}\config\system.conf"; DestDir: "{app}\config"; Flags: onlyifdoesntexist
 
 [Icons]
 
