@@ -8,6 +8,6 @@ if [ ! -d "$1/.git" ]; then
 	git -C "$1" fetch -q --depth 1 https://github.com/lauqerm/ygocarder $COMMIT
 	git -C "$1" checkout -q FETCH_HEAD
 fi
-[ -d "$1/node_modules" ] || (cd "$1" && yarn install --frozen-lockfile --ignore-scripts)
+[ -f "$1/node_modules/.yarn-integrity" ] || (cd "$1" && yarn install --frozen-lockfile --ignore-scripts)
 cp "$HERE/draw.html" "$1/domain-draw.html"
 cp "$HERE/draw.tsx" "$1/domain-draw.tsx"
