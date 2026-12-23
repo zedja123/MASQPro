@@ -22,7 +22,7 @@ export NODE_PATH=/work/npm/node_modules
 D=MASQPro/tools/domain_images
 bash $D/setup.sh ygocarder
 python3 $D/cards.py --cdb BabelCDBZedja/cards.cdb --out jobs.json
-python3 $D/art.py --jobs jobs.json --out art | tail -n 1
+python3 $D/art.py --jobs jobs.json --out art | grep 'download'
 # cards without art keep their usual image: not a failure
 node $D/draw.mjs --ygocarder ygocarder --jobs jobs.json --art art --out images --workers "$WORKERS" --keep >draw.log || true
 tail -n 30 draw.log
