@@ -6,7 +6,7 @@ if [ "$1" != --inside ]; then
 	mkdir -p "$1"
 	cp "${BASH_SOURCE[0]}" "$1/server.sh"
 	exec docker run --rm --name masqpro-cards --init --ipc=host --memory "${MEMORY:-1500m}" --cpus "${CPUS:-1}" $DOCKER_ARGS \
-		-e BRANCH="${BRANCH:-master}" -e WORKERS="${WORKERS:-2}" -v "$(cd "$1" && pwd):/work" -w /work \
+		-e BRANCH="${BRANCH:-master}" -e WORKERS="${WORKERS:-1}" -v "$(cd "$1" && pwd):/work" -w /work \
 		"mcr.microsoft.com/playwright:v$PLAYWRIGHT-noble" bash /work/server.sh --inside
 fi
 

@@ -2924,7 +2924,9 @@ void Game::ShowCardInfo(uint32_t code, bool resize, imgType type) {
 	if(cd->IsInArtworkOffsetRange())
 		tmp_code = cd->alias;
 	stName->setText(gDataManager->GetName(tmp_code).data());
-	stPasscodeScope->setText(epro::format(L"[{:08}] {}", tmp_code, gDataManager->FormatScope(cd->ot)).data());
+	const auto domain_text = dInfo.ShowsDomainTexts() ? gDataManager->GetDomainText(code) : epro::stringview{};
+	// A card with another text in this duel shows DOMAIN instead of OCG/TCG
+	stPasscodeScope->setText(epro::format(L"[{:08}] {}", tmp_code, domain_text.empty() ? gDataManager->FormatScope(cd->ot) : L"DOMAIN").data());
 	stSetName->setText(L"");
 	auto setcodes = cd->setcodes;
 	if (cd->alias) {
@@ -2972,10 +2974,11 @@ void Game::ShowCardInfo(uint32_t code, bool resize, imgType type) {
 			stDataInfo->setText(L"");
 	}
 	RefreshCardInfoTextPositions();
-	const auto domain_text = dInfo.ShowsDomainTexts() ? gDataManager->GetDomainText(code) : epro::stringview{};
 	if(domain_text.empty())
 		stText->setText(gDataManager->GetText(code).data());
-	else
+	else if(stPasscodeScope->isVisible())
+		stText->setText(BufferIO::DecodeUTF8(domain_text).data());
+	else // the label with DOMAIN is hidden by the settings
 		stText->setText(epro::format(L"{}\n\n{}", BufferIO::DecodeUTF8(domain_text),
 									 gDataManager->HasSysString(7127) ? gDataManager->GetSysString(7127) : L"(Text for Domain with 3 or 4 players)"sv).data());
 }
@@ -3682,10 +3685,10 @@ void Game::ReloadCBLimit() {
 		cbLimit->addItem(gDataManager->GetSysString(1902).data(), DeckBuilder::LIMITATION_FILTER_TCG_OCG);
 		cbLimit->addItem(gDataManager->GetSysString(1903).data(), DeckBuilder::LIMITATION_FILTER_PRERELEASE);
 		cbLimit->addItem(gDataManager->GetSysString(1268).data(), DeckBuilder::LIMITATION_FILTER_CUSTOM);
-		cbLimit->addItem(gDataManager->GetSysString(1905).data(), DeckBuilder::LIMITATION_FILTER_OCG_CUSTOM);
-		cbLimit->addItem(gDataManager->GetSysString(1906).data(), DeckBuilder::LIMITATION_FILTER_TCG_CUSTOM);
-		cbLimit->addItem(gDataManager->GetSysString(1907).data(), DeckBuilder::LIMITATION_FILTER_OCG_TCG_CUSTOM);
-		cbLimit->addItem(gDataManager->GetSysString(1908).data(), DeckBuilder::LIMITATION_FILTER_PRERELEASE_CUSTOM);
+		cbLimit->addItem(gDataManager->GetAllowedCardsString(1905).data(), DeckBuilder::LIMITATION_FILTER_OCG_CUSTOM);
+		cbLimit->addItem(gDataManager->GetAllowedCardsString(1906).data(), DeckBuilder::LIMITATION_FILTER_TCG_CUSTOM);
+		cbLimit->addItem(gDataManager->GetAllowedCardsString(1907).data(), DeckBuilder::LIMITATION_FILTER_OCG_TCG_CUSTOM);
+		cbLimit->addItem(gDataManager->GetAllowedCardsString(1908).data(), DeckBuilder::LIMITATION_FILTER_PRERELEASE_CUSTOM);
 		if(chkAnime->isChecked()) {
 			cbLimit->addItem(gDataManager->GetSysString(1265).data(), DeckBuilder::LIMITATION_FILTER_ANIME);
 			cbLimit->addItem(gDataManager->GetSysString(1266).data(), DeckBuilder::LIMITATION_FILTER_ILLEGAL);
@@ -3726,7 +3729,7 @@ void Game::ReloadCBFilterRule() {
 	cbFilterRule->clear();
 	cbFilterRule->addItem(epro::format(L"[{}]", gDataManager->GetSysString(1225)).data());
 	for (auto i = 1900; i <= 1908; ++i)
-		cbFilterRule->addItem(gDataManager->GetSysString(i).data());
+		cbFilterRule->addItem(gDataManager->GetAllowedCardsString(i).data());
 }
 void Game::ReloadCBDuelRule(irr::gui::IGUIComboBox* cb) {
 	if (!cb) cb = cbDuelRule;
@@ -3745,7 +3748,7 @@ void Game::ReloadCBDuelRule(irr::gui::IGUIComboBox* cb) {
 void Game::ReloadCBRule() {
 	cbRule->clear();
 	for (auto i = 1900; i <= 1908; ++i)
-		cbRule->addItem(gDataManager->GetSysString(i).data());
+		cbRule->addItem(gDataManager->GetAllowedCardsString(i).data());
 }
 void Game::ReloadCBCurrentSkin() {
 	gSettings.cbCurrentSkin->clear();

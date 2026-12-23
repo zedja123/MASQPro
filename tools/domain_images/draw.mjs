@@ -75,6 +75,8 @@ const work = async () => {
 		} catch (e) {
 			error = String(e);
 			if (error !== 'Error: no art') {
+				// a busy machine can be too slow once: try again at the end
+				if (!job.again) { queue.push({ ...job, again: true }); error = null; --count; }
 				await page.close().catch(() => {});
 				page = await open();
 			}

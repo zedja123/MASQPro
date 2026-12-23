@@ -786,7 +786,7 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		mainGame->dInfo.secret.multiplayer = !mainGame->dInfo.compat_mode && (params & DUEL_MULTIPLAYER);
 		std::wstring str, strR, strL;
 		str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1226), gdeckManager->GetLFListName(pkt.info.lflist)));
-		str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1225), gDataManager->GetSysString(1900 + pkt.info.rule)));
+		str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1225), gDataManager->GetAllowedCardsString(1900 + pkt.info.rule)));
 		if(mainGame->dInfo.compat_mode)
 			str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1227), gDataManager->GetSysString(1244 + pkt.info.mode)));
 		else if(pkt.info.team2 == 0) {
@@ -5210,7 +5210,7 @@ void DuelClient::BroadcastReply(evutil_socket_t fd, short events, void* arg) {
 			BufferIO::DecodeUTF16(packet.name, gamename, 20);
 			auto hoststr = epro::format(L"[{}][{}][{}][{}][{}][{}]{}",
 									   gdeckManager->GetLFListName(packet.host.lflist),
-									   gDataManager->GetSysString(packet.host.rule + 1900),
+									   gDataManager->GetAllowedCardsString(packet.host.rule + 1900),
 									   gDataManager->GetSysString(packet.host.mode + 1244),
 									   FormatVersion(),
 									   GetRuleString(),
