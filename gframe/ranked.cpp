@@ -261,16 +261,20 @@ void Ranked::ReadStatus(const nlohmann::json& status) {
 		match.expires = now + std::chrono::seconds(NumberOf(*it, "expires"));
 	} else
 		match = Match{};
+	const auto queue = status.find("queue");
+	const bool searching = queue != status.end() && queue->is_object();
 	std::lock_guard<epro::mutex> lock(mutex);
+	// An older failure says nothing about a search or a match that began after it.
+	if((searching && !state.searching) || (!match.id.empty() && match.id != known_id))
+		state.error.clear();
 	state.known = true;
 	state.offline = false;
 	state.match = std::move(match);
 	state.playing = FlagOf(status, "playing");
 	state.banned = FlagOf(status, "banned");
 	state.wait_until = now + std::chrono::seconds(NumberOf(status, "wait"));
-	const auto queue = status.find("queue");
-	state.searching = queue != status.end() && queue->is_object();
-	if(state.searching)
+	state.searching = searching;
+	if(searching)
 		state.searching_since = now - std::chrono::seconds(NumberOf(*queue, "seconds"));
 	const auto profile = status.find("profile");
 	if(profile != status.end() && profile->is_object()) {
@@ -314,8 +318,13 @@ void Ranked::Find(std::string version, std::string cards) {
 	if(answer.ok())
 		return ReadStatus(answer.body);
 	const auto status = Request("GET", "/v1/status");
-	if(status.ok())
+	if(status.ok()) {
 		ReadStatus(status.body);
+		// The service can begin the search although its answer was lost.
+		std::lock_guard<epro::mutex> lock(mutex);
+		if(state.searching)
+			return;
+	}
 	Fail(answer);
 }
 
