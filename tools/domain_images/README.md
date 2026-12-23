@@ -45,4 +45,4 @@ An address that doesn't answer within 5 seconds isn't asked again for 5 minutes,
 
 `server.sh <folder>` draws the images on a machine that only has Docker, and draws again what changed when it is started
 again. It takes the texts from the master branch and the cards from BabelCDBZedja. It needs about 6 GB of disk, and 45 minutes
-the first time (`CPUS=2` is faster). The web server gives out `<folder>/images` as `/cards/`. Images of older texts stay, for the players who have an older client.
+the first time (`CPUS=2 WORKERS=2 MEMORY=2500m` is faster). The web server gives out `<folder>/images` as `/cards/`. Images of older texts stay, for the players who have an older client.

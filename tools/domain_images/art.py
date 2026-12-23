@@ -6,6 +6,7 @@
 Art that is already in the folder is never asked for again.
 """
 import argparse
+import http.client
 import json
 import time
 import urllib.error
@@ -32,7 +33,7 @@ def get(passcode, out):
 			if e.code == 404:
 				return f"{passcode}: not found"
 			error = e
-		except OSError as e:
+		except (OSError, http.client.HTTPException) as e:
 			error = e
 		time.sleep(5 * 2 ** attempt)
 	return f"{passcode}: {error}"
