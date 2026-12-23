@@ -184,6 +184,8 @@ jobs:
         Click 545 230
         Start-Sleep 1
         Shot 'lists'
+        # The first line of every list that the player has.
+        Get-ChildItem C:\MASQPro -Recurse -Filter *.lflist.conf | ForEach-Object { '{0}: {1}' -f $_.FullName, (Select-String $_.FullName -Pattern '^!' | Select-Object -First 1).Line }
         # This program has the core inside. It must not use one that a repository brings.
         function InUse($path) { try { [IO.File]::Open($path, 'Open', 'ReadWrite', 'None').Close(); $false } catch [System.Management.Automation.MethodInvocationException] { $true } }
         $cores = Get-ChildItem C:\MASQPro -Recurse -Filter ocgcore.dll | ForEach-Object { [pscustomobject]@{ InUse = InUse $_.FullName; Path = $_.FullName } }
