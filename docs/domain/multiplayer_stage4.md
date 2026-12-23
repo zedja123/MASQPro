@@ -13,6 +13,8 @@ Multirole. Online tests with real players are stage 5.
   (`HINT_OPPONENT`, 206).
 - **Leaving**: surrender, time-out and disconnection only remove that player. Their board stays empty and grey; they may
   watch, with public information only.
+- **Card texts**: the panel shows the Domain text of the card (`tools/domain_text`), in English, and says so below it.
+  The deck editor and two-player duels show the official text.
 - **Replays and spectators**: replays show every hand; the seat at the bottom can be changed.
 
 ## How it is built
@@ -20,7 +22,7 @@ Multirole. Online tests with real players are stage 5.
 - The server's seats are 0, 1, 6 and 7. `LocalPlayer(seat)` gives the *view* (0 is the bottom of the screen, up to
   `MAX_VIEWS`) and `CorePlayer(view)` the seat. With two players both are what they always were.
 - `dInfo.front_view` is the opponent at full size. `dField.next_front_view` asks for a change; the drawing thread does it.
-- `gframe/table_view.cpp` draws the small boards. Strings 7120 to 7126.
+- `gframe/table_view.cpp` draws the small boards. Strings 7120 to 7127.
 - `seats.lua` and `seat_rules.lua` have to be served with the scripts.
 - The protocol version stays the same, so other servers still accept the client.
 
@@ -32,7 +34,7 @@ Multirole. Online tests with real players are stage 5.
 | Two-player Deck Master test of the client | passes |
 | On screen, on Linux with a Multirole server and automatic opponents | hosting, lobby, spectating 4 players, a whole 3-player duel, replay, a two-player duel |
 | Two-player random duels, engine before and after | 410, 0 different (60 of them on the final version) |
-| Card tests with 3 and 4 players | 185 of 185 (`seat_cards.py`) |
+| Card tests with 3 and 4 players | 188 of 188 (`seat_cards.py`) |
 | Server test | 36 runs, 0 problems |
 
 `table_test.py` needs replays of `test/multiplayer/server_test.py` (Multirole).
@@ -69,8 +71,9 @@ Multirole. Online tests with real players are stage 5.
   - Hero Spirit is about the opponent who destroyed the "Elemental HERO" monster in battle this turn.
   - Small Scuffle is with the player in front (one column). House Duston Summons to every field, the same number to each.
   - Icejade Gymir Aegirine banishes cards of the player whose activation it answers, and asks nobody.
-  - Summon Reactor ・SK counts the first Summon on the side of each opponent. By analogy with ruling 18: no ruling names
-    this card.
+  - Summon Reactor ・SK counts the first Summon on the side of each opponent (ruling 23).
+- "Each player ... their opponent's GY" is the GY of the next player (manual p. 14): Soul Demolition
+  (`around_targets`) and Exchange of Despair and Hope (`around`). Dice Jar compares all rolls (`highest_roll`).
 
 ## Not tested
 

@@ -2008,6 +2008,7 @@ bool Game::MainLoop() {
 	current_topdown = gGameConfig->topdown_view;
 	current_keep_aspect_ratio = gGameConfig->keep_aspect_ratio;
 	bool current_multiplayer = false;
+	bool current_domain_texts = false;
 
 	camera->setTarget(irr::core::vector3df(FIELD_X, 0, 0));
 	UpdateCameraPosition();
@@ -2126,6 +2127,9 @@ bool Game::MainLoop() {
 			if(dInfo.isInDuel)
 				dField.RefreshAllCards();
 		}
+		// the card in the information panel changes its text when such a duel starts or ends
+		if(std::exchange(current_domain_texts, dInfo.ShowsDomainTexts()) != dInfo.ShowsDomainTexts() && showingcard)
+			ShowCardInfo(showingcard, true);
 		if(const auto view = dField.next_front_view.exchange(0))
 			dField.SetFrontView(view);
 		if(dInfo.isInDuel) {
@@ -2948,7 +2952,12 @@ void Game::ShowCardInfo(uint32_t code, bool resize, imgType type) {
 			stDataInfo->setText(L"");
 	}
 	RefreshCardInfoTextPositions();
-	stText->setText(gDataManager->GetText(code).data());
+	const auto domain_text = dInfo.ShowsDomainTexts() ? gDataManager->GetDomainText(code) : epro::stringview{};
+	if(domain_text.empty())
+		stText->setText(gDataManager->GetText(code).data());
+	else
+		stText->setText(epro::format(L"{}\n\n{}", BufferIO::DecodeUTF8(domain_text),
+									 gDataManager->HasSysString(7127) ? gDataManager->GetSysString(7127) : L"(Text for Domain with 3 or 4 players)"sv).data());
 }
 void Game::RefreshCardInfoTextPositions() {
 	const int xLeft = Scale(15);

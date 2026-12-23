@@ -120,6 +120,10 @@ struct DuelInfo {
 			eliminated[i] = false;
 		}
 	}
+	// Only Domain has 3 or 4 players. Cards are then shown with their Domain text.
+	bool ShowsDomainTexts() const {
+		return isInDuel && isMultiplayer;
+	}
 	// the player sitting in front of a view, or -1 if the seat is empty
 	int OppositeView(int view) const {
 		if(!isMultiplayer)

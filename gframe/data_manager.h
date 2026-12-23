@@ -7,6 +7,7 @@
 #include "common.h"
 #include "text_types.h"
 #include "utils.h"
+#include "domain_texts.h"
 
 struct sqlite3;
 struct sqlite3_stmt;
@@ -156,6 +157,9 @@ public:
 	const CardDataC* GetMappedCardData(uint32_t code) const;
 	epro::wstringview GetName(uint32_t code) const;
 	epro::wstringview GetText(uint32_t code) const;
+	// The text for Domain duels with 3 or 4 players exactly as tools/domain_text writes it (UTF-8),
+	// empty if the card has none. It stays valid for as long as the program runs.
+	epro::stringview GetDomainText(uint32_t code) const;
 	epro::wstringview GetUppercaseName(uint32_t code) const;
 	epro::wstringview GetUppercaseText(uint32_t code) const;
 	epro::wstringview GetDesc(uint64_t strCode, bool compat) const;
@@ -238,6 +242,7 @@ private:
 	bool ParseLocaleDB(sqlite3* pDB);
 	bool Error(sqlite3* pDB, sqlite3_stmt* pStmt = nullptr) const;
 	std::unordered_map<uint32_t, CardString> locales;
+	DomainTexts domain_texts;
 	indexed_map<CardDataM*, CardString*> indexes;
 	LocaleStringHelper _counterStrings;
 	LocaleStringHelper _victoryStrings;

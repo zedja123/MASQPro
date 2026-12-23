@@ -19,6 +19,7 @@ edits.json: {passcode: {"name", "official": fingerprint of the official text, "e
   python3 tools/domain_text/domain_text.py show  --cdb cards.cdb PASSCODE ...
   python3 tools/domain_text/domain_text.py check --cdb cards.cdb --cards LIST [--rules seat_rules.lua]
   python3 tools/domain_text/domain_text.py build --cdb cards.cdb --cards LIST --out domain-texts.cdb
+  python3 tools/domain_text/domain_text.py build --cdb cards.cdb --cards all --out gframe/domain_texts_data.inl
   python3 tools/domain_text/domain_text.py groups --cdb cards.cdb [PASSCODE ...]
 
 LIST is a file with one passcode per line, optionally followed by a comment, or "all": every card whose text
@@ -27,8 +28,10 @@ mentions other players.
 import argparse
 import hashlib
 import json
+import lzma
 import re
 import sqlite3
+import struct
 import sys
 from pathlib import Path
 
@@ -134,6 +137,27 @@ def engine_differences(new, rule):
 	return out
 
 
+def client_fingerprint(text):
+	"""64-bit FNV-1a, the same as in gframe/domain_texts.cpp"""
+	value = 0xcbf29ce484222325
+	for byte in text.encode():
+		value = (value ^ byte) * 0x100000001b3 & 0xffffffffffffffff
+	return value
+
+
+def client_data(changed, cards):
+	"""The texts as C++ source for the client; the format is described in gframe/domain_texts.cpp."""
+	raw = b"".join(struct.pack("<IQI", i, client_fingerprint(cards[i][1]), len(new.encode())) + new.encode()
+	               for i, new in sorted(changed.items()))
+	data = bytearray(lzma.compress(raw, format=lzma.FORMAT_ALONE, preset=9))
+	data[5:13] = struct.pack("<Q", len(raw))
+	rows = "\n".join("\t" + "".join(f"{b}," for b in data[i:i + 32]) for i in range(0, len(data), 32))
+	return ("// Written by tools/domain_text/domain_text.py build. Don't edit.\n"
+	        # not constexpr: MSVC stops evaluating an array of this size
+	        f"static constexpr size_t domain_texts_size = {len(raw)};\n"
+	        f"static const unsigned char domain_texts_data[] = {{\n{rows}\n}};\n")
+
+
 def read_list(path):
 	return [int(line.split()[0]) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip() and line[0] != "#"]
 
@@ -176,7 +200,9 @@ def main():
 		bad += bool(found)
 	changed = {i: new for i, (new, how) in results.items() if how in ("rule", "edit") and new != texts.cards[i][1]}
 	print(f"{len(cards)} cards, {len(changed)} changed, {bad} with something to look at")
-	if a.command == "build":
+	if a.command == "build" and a.out.endswith(".inl"):
+		Path(a.out).write_text(client_data(changed, texts.cards), encoding="utf-8", newline="\n")
+	elif a.command == "build":
 		Path(a.out).unlink(missing_ok=True)
 		db = sqlite3.connect(a.out)
 		db.execute("create table texts (id integer primary key, desc text not null, official text not null)")
