@@ -365,8 +365,8 @@ local function wrap(name,f,spec)
 				return _G[name:match("^%a+")][name:match("%a+$")](unpack(args,1,args.n))
 			end
 		end
-		if opponent<ALL then
-			local controller=zones[name] and target_controller()
+		local controller=zones[name] and target_controller()
+		if opponent<ALL or controller then
 			if not controller or controller==opponent then return f(...) end
 			Seat.Set(controller)
 			local res=pack(f(...))
@@ -519,6 +519,44 @@ local function everyone(f)
 		symmetric[thread]=nil
 		return unpack(res,1,res.n)
 	end
+end
+-- "Your opponent ..., then each player ...": the effect is about the chosen opponent up to the "then"
+-- (or the LP that everyone gains), and about everyone after it. "Your opponent can ... to negate this
+-- effect, otherwise both players ...": about everyone once that opponent has said no.
+local switch=setmetatable({},{__mode="k"})
+local function everyone_from(what)
+	return function(f)
+		return function(...)
+			local thread=Seat.Running()
+			if not Seat.Self() then return f(...) end
+			local opponent=Seat.Get()
+			switch[thread]=what
+			local res=pack(f(...))
+			switch[thread],symmetric[thread]=nil,nil
+			Seat.Set(opponent)
+			return unpack(res,1,res.n)
+		end
+	end
+end
+local function switch_to_everyone(what)
+	local thread=Seat.Running()
+	if switch[thread]~=what then return end
+	switch[thread]=nil
+	symmetric[thread]=true
+	Seat.Set(ALL)
+end
+for _,name in ipairs{"BreakEffect","Recover"} do
+	local f=Duel[name]
+	Duel[name]=function(...)
+		switch_to_everyone("then")
+		return f(...)
+	end
+end
+local yes_or_no=Duel.SelectYesNo
+function Duel.SelectYesNo(...)
+	local res=yes_or_no(...)
+	if not res then switch_to_everyone("no") end
+	return res
 end
 -- A function of the script that does its part for the player given to it: for "my opponent" it runs once
 -- for each opponent
@@ -698,7 +736,7 @@ end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
 Seat.Rules={}
-local rules={activation=1,everyone=2,together=2,again=2,around=2,battled=3,all=4,own_monsters=5}
+local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,battled=3,all=4,own_monsters=5}
 setmetatable(Seat.ByFunction,{__mode="k"})
 -- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
 -- condition runs for each player alone ("me", with no opponent), and the target and the operation run
@@ -816,6 +854,8 @@ local function with_rule(f,rule,card_rules)
 	if rule=="around" or rule=="together" then f=Seat.Together(f,rule=="around") end
 	if rule=="again" then f=Seat.Again(f) end
 	if rule=="everyone" then f=everyone(f) end
+	if rule=="then_everyone" then f=everyone_from("then")(f) end
+	if rule=="or_everyone" then f=everyone_from("no")(f) end
 	if rule=="each" then f=each(f) end
 	if rule=="apart" then f=Seat.Apart(f) end
 	if rule=="noted" then f=Seat.Noted(f) end

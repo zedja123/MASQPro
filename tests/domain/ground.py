@@ -232,6 +232,10 @@ def make_policy(cards, code, rng, active):
 	return Focus(rng.randrange(1 << 30))
 
 
+# fewer cards, for the cards whose searches for materials take too long on a full table
+THIN = bool(os.environ.get("GROUND_THIN"))
+
+
 def table(cards, code, variant, players, wanted=(), make=None, mirror=False):
 	"""The duel for one variant, ready to run."""
 	from seats import DUEL_DOMAIN, DUEL_MODE_MR5, DUEL_PSEUDO_SHUFFLE, SeatDuel
@@ -266,6 +270,8 @@ def table(cards, code, variant, players, wanted=(), make=None, mirror=False):
 	extra, monster = code in cards.is_extra, kind & 1
 	related = cards.related(code, rng)
 	rng.shuffle(related)
+	if THIN:
+		del related[6:]
 	fits = [c for c in related if c not in cards.is_extra]
 	fits_extra = [c for c in related if c in cards.is_extra]
 	if variant >= LOOSE:

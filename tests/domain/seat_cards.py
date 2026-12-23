@@ -1214,6 +1214,34 @@ def revived_sky_god_every_hand_up_to_six():
 
 
 @ground
+def link_monster_moves_in_the_zones_of_its_controller():
+	# "Target 1 Link Monster on the field; move it": the zones are those of whoever controls the target
+	d = scene((22198672, 0, "szone", 5), (56818742, 6, "mzone", 1), *[(WARRIOR, 1, "mzone", n) for n in range(5)])
+	stage(d, Play([22198672]))
+	place = [(s, c[0]) for s in SEATS for c in d.cards(s, "mzone") if c[1] == 56818742]
+	eq(len(place) == 1 and place[0][0] == 6 and place[0][1] != 1, True, f"moved inside player 3's zones {place}")
+
+
+@ground
+def your_opponent_reveals_then_each_player_gains():
+	d = scene((21501961, 0, "hand"), (21501961, 6, "deck"), (WARRIOR, 6, "mzone"))
+	p = stage(d, Play([21501961], opponent=6))
+	eq((p.asked[0], d.lp()), ((0, [1, 6, 7]), {s: 10000 for s in SEATS}), "one opponent chosen, everyone gains")
+
+
+@ground
+def dark_scheme_one_opponent_can_negate_it():
+	cards = [(69402394, 0, "szone", 0, 8), *[(FILLER, s, loc) for s in SEATS for loc in ("hand", "hand", "hand", "deck", "deck", "deck", "deck")]]
+	hands = lambda d: {s: len(d.cards(s, "grave")) for s in SEATS}
+	d = scene(*cards)
+	stage(d, Play([69402394], opponent=6, yes=True))
+	eq(hands(d), {0: 1, 1: 0, 6: 1, 7: 0}, "player 3 discards 1 card and nothing else happens")
+	d = scene(*cards)
+	stage(d, Play([69402394], opponent=6, yes=False))
+	eq(hands(d), {0: 3, 1: 2, 6: 2, 7: 2}, "player 3 says no and everyone discards 2")
+
+
+@ground
 def girsu_tokens_for_you_and_a_chosen_opponent():
 	d = scene((69811710, 0, "mzone"))
 	p = stage(d, Play([69811710], opponent=6))

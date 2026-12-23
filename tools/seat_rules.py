@@ -18,6 +18,8 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   all         the text doesn't mention an opponent: the script only looks at whose turn it is or who
               controls a card, so nobody is chosen
   battled     about the opponent that the monster battled
+  then_everyone  "your opponent ..., then each player ...": the chosen opponent, and everyone after the "then"
+  or_everyone    "your opponent can ... to negate this effect, otherwise both players ..."
   apart       an effect that isn't activated ("each time your opponent ...") and does something to
               the opponent: it runs for each opponent that meets the condition
   noted       the same, when it is done after the chain, from flags left on the card ("notes")
@@ -61,6 +63,10 @@ EACH = re.compile(r"\b(each player|both players|each of you|all players|each due
                   r"the player\(s\)|either player controls)(?!\w)", re.I)
 THEIRS = re.compile(r"\btheir opponent\b|\bturn player's opponent\b", re.I)
 EITHER = re.compile(r"\beither (field|side)|\bother player\b|\bcontroller\b", re.I)
+EACH_PART = re.compile(r"Duel\.\w+\((?:1-\w+|opp),")
+# "your opponent draws 1 card, ..., then each player ...", "your opponent can ... to negate this effect, otherwise both players"
+THEN_EACH = re.compile(r"\bopponent\b[^.;:●]*(?:;[^.:●]*)?\b(?:then|and if (?:they|he/she) do(?:es)?)\b,? (?:each|both) players?\b(?! that)", re.I)
+OR_EACH = re.compile(r"\bopponent can\b[^.;●]*\bnegate\b[^.;●]*\botherwise,? (?:each|both) players?\b(?! that)", re.I)
 # Cards whose script doesn't show what their text says, read one by one
 CORRECTIONS = {
 	34124316: {"operation": "together"},	# Cyber Jar: each player does it with their own Deck
@@ -342,6 +348,11 @@ def classify(card):
 				notes.append(f"{name}: the script affects the opponent, but the text doesn't mention one")
 		elif each_text and goes_around(op):
 			notes.append(f"{name}: cards change hands, but the script isn't the same for both players")
+		if rule in (None, "everyone", "together", "activation"):
+			if THEN_EACH.search(card.text) and re.search(r"Duel\.(?:BreakEffect|Recover)\(", op) and EACH_PART.search(op):
+				rule = "then_everyone"
+			elif OR_EACH.search(card.text) and "SelectYesNo(1-tp" in op:
+				rule = "or_everyone"
 		if rule and rules.setdefault(name, rule) != rule:
 			notes.append(f"{name}: {rules[name]} or {rule}, depending on the effect")
 	if re.search(r"\bev[=~]=(1-)?tp\b|\{0,1,PLAYER_ALL\}|SetLabel\((1-tp|tp|ep|rp|[^()]*Controler\(\))\)", card.source) and not wins:
