@@ -189,6 +189,37 @@ void RepoManager::LoadRepositoriesFromJson(const nlohmann::json& configs) {
 	}
 }
 
+static constexpr auto CUSTOM_CARDS_URL = "https://github.com/zedja123/ZedjaCustomCards";
+
+bool RepoManager::IsCustomCards(std::string url) {
+	Utils::ToUpperNoAccentsSelf(url);
+	while(!url.empty() && url.back() == '/')
+		url.pop_back();
+	if(url.size() > 4 && url.compare(url.size() - 4, 4, ".GIT") == 0)
+		url.resize(url.size() - 4);
+	static constexpr epro::stringview name{ "/ZEDJA123/ZEDJACUSTOMCARDS" };
+	return url.size() > name.size() && url.compare(url.size() - name.size(), name.size(), name.data()) == 0;
+}
+
+// Older installations do not have them in their configs.json. Whoever has them there decides what happens to them.
+void RepoManager::LoadCustomCards(std::initializer_list<const nlohmann::json*> configs) {
+	for(const auto* config : configs) {
+		const auto it = config->find("repos");
+		if(it == config->end() || !it->is_array())
+			continue;
+		for(const auto& repo : *it) {
+			const auto url = repo.find("url");
+			if(url != repo.end() && url->is_string() && IsCustomCards(url->get<std::string>()))
+				return;
+		}
+	}
+	LoadRepositoriesFromJson({ { "repos", { {
+		{ "url", CUSTOM_CARDS_URL },
+		{ "repo_name", "MASQPro custom cards" },
+		{ "repo_path", "./repositories/zedja-custom-cards" },
+	} } } });
+}
+
 bool RepoManager::TerminateIfNothingLoaded() {
 	if(all_repos_count > 0)
 		return false;
@@ -346,6 +377,14 @@ void RepoManager::CloneOrUpdateTask() {
 			history.error = e.what();
 			ErrorLog("Exception occurred in repo {}: {}", _repo.url, history.error);
 		}
+		git_repository* updated = nullptr;
+		git_oid head;
+		if(git_repository_open_ext(&updated, _repo.repo_path.data(), GIT_REPOSITORY_OPEN_NO_SEARCH, nullptr) == 0
+		   && git_reference_name_to_id(&head, updated, "HEAD") == 0) {
+			history.head.resize(GIT_OID_HEXSZ);
+			git_oid_fmt(history.head.data(), &head);
+		}
+		git_repository_free(updated);
 		lck.lock();
 		_repo.history = std::move(history);
 		_repo.internal_ready = true;

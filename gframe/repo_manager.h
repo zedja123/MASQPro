@@ -26,6 +26,7 @@ public:
 		std::vector<std::string> partial_history;
 		std::string error;
 		std::string warning;
+		std::string head; // commit whose files are used
 	};
 	std::string url{};
 	std::string repo_name{};
@@ -68,6 +69,9 @@ public:
 
 	void LoadRepositoriesFromJson(const nlohmann::json& configs);
 	bool TerminateIfNothingLoaded();
+	// The repository of the custom cards of MASQPro, that ranked matches need
+	static bool IsCustomCards(std::string url);
+	void LoadCustomCards(std::initializer_list<const nlohmann::json*> configs);
 private:
 	void TerminateThreads();
 	bool read_only{ false };

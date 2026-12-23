@@ -78,6 +78,8 @@ void DuelClient::JoinFromDiscord() {
 	if(mainGame->is_building)
 		mainGame->deckBuilder.Terminate(false);
 	HIDE_AND_CHECK(mainGame->wMainMenu);
+	HIDE_AND_CHECK(gRanked->window);
+	HIDE_AND_CHECK(gRanked->prompt);
 	HIDE_AND_CHECK(mainGame->wLanWindow);
 	HIDE_AND_CHECK(mainGame->wCreateHost);
 	HIDE_AND_CHECK(mainGame->wReplay);
@@ -660,6 +662,8 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 			break;
 		auto pkt = BufferIO::getStruct<STOC_HandResult>(pdata, len);
 		std::unique_lock<epro::mutex> lock(mainGame->gMutex);
+		// The server chooses for whoever takes too long.
+		mainGame->wHand->setVisible(false);
 		mainGame->stHintMsg->setVisible(false);
 		mainGame->showcardcode = (pkt.res1 - 1) + ((pkt.res2 - 1) << 16);
 		mainGame->showcarddif = 50;
@@ -1957,6 +1961,8 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			/*duel_rule = */BufferIO::Read<uint8_t>(pbuf);
 		auto lock = LockIf();
 		mainGame->wPhase->setVisible(true);
+		if(mainGame->wFTSelect->isVisible()) // the server chose, after waiting too long
+			mainGame->HideElement(mainGame->wFTSelect);
 		if(!mainGame->dInfo.isCatchingUp) {
 			mainGame->showcardcode = 11;
 			mainGame->showcarddif = 30;

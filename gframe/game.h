@@ -18,6 +18,7 @@
 #include "deck_con.h"
 #include "menu_handler.h"
 #include "discord_wrapper.h"
+#include "ranked.h"
 #include "windbot_panel.h"
 #include "ocgapi_types.h"
 
@@ -227,6 +228,7 @@ struct main_menu_panel_elements {
 	irr::gui::IGUIButton* btnReplayMode;
 	irr::gui::IGUIButton* btnTestMode;
 	irr::gui::IGUIButton* btnDeckEdit;
+	irr::gui::IGUIButton* btnRanked;
 	irr::gui::IGUIButton* btnModeExit;
 	irr::gui::IGUIButton* btnCommitLogExit;
 	irr::gui::IGUIStaticText* stCommitLog;
@@ -592,6 +594,7 @@ public:
 	void ShowElement(irr::gui::IGUIElement* element, int autoframe = 0);
 	void HideElement(irr::gui::IGUIElement* element, bool set_action = false);
 	void PopupElement(irr::gui::IGUIElement* element, int hideframe = 0);
+	bool IsFading(const irr::gui::IGUIElement* element) const;
 	void WaitFrameSignal(int frame, std::unique_lock<epro::mutex>& _lck);
 	void DrawThumb(const CardDataC* cp, irr::core::vector2di pos, LFList* lflist, bool drag = false, const irr::core::recti* cliprect = nullptr, bool loadimage = true);
 	void DrawDeckBd();
@@ -725,6 +728,7 @@ public:
 	std::wstring corename;
 	bool restart = false;
 	std::list<FadingUnit> fadingList;
+	Ranked ranked;
 	std::vector<int> logParam;
 	std::wstring chatMsg[8];
 	std::map<std::string, RepoGui> repoInfoGui;
