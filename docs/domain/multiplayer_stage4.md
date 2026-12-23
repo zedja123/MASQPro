@@ -32,7 +32,7 @@ Multirole. Online tests with real players are stage 5.
 | Two-player Deck Master test of the client | passes |
 | On screen, on Linux with a Multirole server and automatic opponents | hosting, lobby, spectating 4 players, a whole 3-player duel, replay, a two-player duel |
 | Two-player random duels, engine before and after | 310, 0 different (70 of them on the final version) |
-| Card tests with 3 and 4 players | 166 of 166 (`seat_cards.py`) |
+| Card tests with 3 and 4 players | 167 of 167 (`seat_cards.py`) |
 | Server test | 36 runs, 0 problems |
 
 `table_test.py` needs replays of `test/multiplayer/server_test.py` (Multirole).
@@ -43,6 +43,8 @@ Multirole. Online tests with real players are stage 5.
   (`rp~=tp`, `ep~=tp`): the opponent is who did it. The engine runs the condition again as if the player had done it;
   if it then fails, it was about that opponent (`effect::opponent_in_condition`). Star Mine, Trickstar Black Catbat and
   every script written like them.
+- "If there are 2 cards in the Field Zones" is 2 or more (ruling of 2026-12-23, rule `two_or_more`): both Vaylantz Worlds
+  and Jungle Dweller, whose scripts compare the number with 2.
 - Rules: a message to the opponent on activation doesn't declare them, so Duel Academy asks on activation. "The target
   changed hands" doesn't involve an opponent, so Rank-Up-Magic Zexal Force asks nobody. 20 cards changed.
 

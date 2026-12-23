@@ -1341,6 +1341,27 @@ function Seat.Any(f)
 	end
 end
 
+-- "If there are 2 cards in the Field Zones": with two players that is every Field Zone, so scripts compare the
+-- number with 2. With more players it means 2 or more: a third card counts as if it weren't there.
+local two_or_more=setmetatable({},{__mode="k"})
+do
+	local count=Duel.GetFieldGroupCount
+	function Duel.GetFieldGroupCount(player,mine,theirs,...)
+		local res=count(player,mine,theirs,...)
+		if two_or_more[Seat.Running()] and is_set(mine) and is_set(theirs) then return math.min(res,2) end
+		return res
+	end
+end
+function Seat.TwoOrMore(f)
+	return function(...)
+		local thread=Seat.Running()
+		two_or_more[thread]=true
+		local res=pack(f(...))
+		two_or_more[thread]=nil
+		return unpack(res,1,res.n)
+	end
+end
+
 -- "If both players have 5 or more monsters in their GYs": every opponent
 function Seat.Every(f)
 	return function(...)
@@ -1386,6 +1407,7 @@ local function with_rule(f,rule,card_rules)
 	if rule=="field_pairs" then f=Seat.FieldPairs(f) end
 	if rule=="one" then f=Seat.One(f) end
 	if rule=="every" then f=Seat.Every(f) end
+	if rule=="two_or_more" then f=Seat.TwoOrMore(f) end
 	if rule=="any" then f=Seat.Any(f) end
 	if rule=="in_their_turn" then f=Seat.InTheirTurn(f) end
 	if rule=="chosen" then same_opponent[f]=true end

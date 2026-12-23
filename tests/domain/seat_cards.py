@@ -2196,6 +2196,23 @@ def zexal_force_asks_nobody():
 	eq(([c[1] for c in d.cards(0, "mzone")], p.asked), ([66970002], []), "Special Summoned, nobody asked")
 
 
+@ground
+def two_cards_in_the_field_zones_means_two_or_more():
+	"""Ruling 14: Vaylantz World and Jungle Dweller with 1 to 4 cards in the Field Zones."""
+	world, wissen, dweller, other, typhoon = 49568943, 75952542, 73490417, 5833312, 5318639
+	target = "Duel.GetFieldGroup(0,LOCATION_MZONE,0):Filter(Card.IsCode,nil,%d):GetFirst():IsCanBeEffectTarget(Duel.GetFieldGroup(1,LOCATION_SZONE,0):GetFirst():GetActivateEffect())" % dweller
+	for zones in range(1, 5):
+		fields_ = [(other, s, "szone", 5, 5) for s in SEATS[1:zones]]
+		for card in (world, wissen):
+			d = scene((card, 0, "szone", 5, 5), *fields_, (WARRIOR, 0, "szone", 1, 5), (83488497, 0, "mzone", 2), *[(83488497, s, "mzone", 2) for s in (1, 6, 7)])
+			eq(card in offered(d, Play([])), zones > 1, f"{card} with {zones} Field Spells")
+		d = scene((other, 0, "szone", 5, 5), *fields_, (dweller, 0, "mzone"), (typhoon, 1, "szone", 0, 10))
+		d.start()
+		can = query(d, target)
+		finish(d)
+		eq(can, [str(zones < 2).lower()], f"Jungle Dweller can be targeted with {zones} Field Spells")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0

@@ -778,7 +778,7 @@ R[49374988]={opponent_turns="own"}
 R[49407319]={damop1="activation",damop2="activation"}
 R[49451215]={effop="activation"}
 R[49456901]={negop="activation"}
-R[49568943]={activate="activation"}
+R[49568943]={activate="activation",spcon="two_or_more"}
 R[49587034]={activate="activation"}
 R[49604192]={rmop="activation"}
 R[49904658]={setop="activation"}
@@ -1112,7 +1112,7 @@ R[73320394]={diceop="activation"}
 R[73414375]={operation="around"}
 R[73443672]={condition="every",ignoresumconsp="each",spop="together"}
 R[73468603]={operation="activation"}
-R[73490417]={tdop="activation"}
+R[73490417]={line_14="two_or_more",tdop="activation"}
 R[73507661]={activate="everyone"}
 R[73698349]={turns="own"}
 R[73820802]={operation="activation"}
@@ -1147,7 +1147,7 @@ R[75673220]={operation="activation",retop="chosen"}
 R[75702749]={spop="activation"}
 R[75797046]={retop="together"}
 R[75833426]={activate="one"}
-R[75952542]={activate="activation"}
+R[75952542]={activate="activation",plcon="two_or_more"}
 R[76039636]={operation="activation"}
 R[76133574]={syncsumop="activation"}
 R[76136345]={spop="activation"}

@@ -28,6 +28,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   facing      about a column of the opponent: the player in front
   any         only a condition about "your opponent": one opponent who meets it is enough
   every       a condition about both players: every opponent has to meet it
+  two_or_more  "if there are 2 cards in the Field Zones", written as a number equal to 2: also with 3 or 4 of them
   in_their_turn  "during your opponent's turn" on a card whose script only checks that it isn't the player's own:
               it is about the turn player
   own_part    "each player ... for each of the cards they controlled": each player only does the part of the
@@ -113,6 +114,8 @@ CORRECTIONS = {
 	93655221: {"activate": "field_pairs"},	# Shield Handler: theirs is negated, mine is equipped
 	5141117: {"mixed": "one"},				# "1 card in the Field Zone and 1 monster your opponent controls or in their GY"
 }
+# "if there are 2 cards in the Field Zones": as many as two players can have, but not with more players
+BOTH_FIELD_ZONES = re.compile(r"\bGetFieldGroupCount\([^,()]+(?:\(\))?,LOCATION_FZONE,LOCATION_FZONE\)==2\b")
 # "during your opponent's turn", written as "it isn't my turn"
 DURING_THEIRS = re.compile(r"\bduring your opponent's (?!next\b)", re.I)
 NOT_MINE = re.compile(r"\bnot Duel\.IsTurnPlayer\((?:tp|e:Get\w+\(\))|Duel\.GetTurnPlayer\(\)~=(?:tp|e:Get)")
@@ -626,6 +629,11 @@ def classify(card):
 	asks = [name for name, rule in rules.items() if rule == "activation" and name != "summon"]
 	if len(asks) == 1 and "one" not in rules.values() and later_part(card.text) == "then":
 		rules[asks[0]] = "one"
+	if not re.search(r"\bexactly 2\b", card.text, re.I):
+		for effect in card.effects:
+			name = re.fullmatch(r"s\.(\w+)", effect.get("Condition", ""))
+			if name and BOTH_FIELD_ZONES.search(card.functions.get(name.group(1), "")):
+				rules.setdefault(name.group(1), "two_or_more")
 	if DURING_THEIRS.search(card.text):
 		for effect in card.effects:
 			name = re.fullmatch(r"s\.(\w+)", effect.get("Condition", ""))
