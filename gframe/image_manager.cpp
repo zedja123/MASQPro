@@ -497,6 +497,12 @@ void ImageManager::LoadPic() {
 		lck.unlock();
 		auto load_status = LoadCardTexture(loaded.code, loaded.type, loaded.reference_width, loaded.reference_height, loaded.timestamp, loaded.reference_timestamp);
 		lck.lock();
+		// the textures were cleared meanwhile: the card has been asked for again, or will be
+		if(loaded.timestamp != loaded.reference_timestamp) {
+			if(load_status.texture)
+				load_status.texture->drop();
+			continue;
+		}
 		loaded_pics[loaded.index].push_front(std::move(load_status));
 	}
 }
@@ -617,6 +623,7 @@ ImageManager::load_return ImageManager::LoadCardTexture(uint32_t code, imgType t
 	int height = _height;
 	if(type == imgType::THUMB)
 		type = imgType::ART;
+	type = GetPicSource(code, type);
 	load_return ret{ loadStatus::LOAD_FAIL, code };
 	auto LoadImg = [&](irr::video::IImage* base_img)->irr::video::IImage* {
 		if(!base_img)
@@ -658,7 +665,11 @@ ImageManager::load_return ImageManager::LoadCardTexture(uint32_t code, imgType t
 		}
 		return ret;
 	} else if(status == ImageDownloader::downloadStatus::NONE) {
-		for(auto& path : (type == imgType::ART) ? mainGame->pic_dirs : mainGame->cover_dirs) {
+		static const std::vector<epro::path_string> domain_dirs{ EPRO_TEXT("archives"), EPRO_TEXT("./pics/domain/") };
+		const auto& dirs = (type == imgType::ART) ? mainGame->pic_dirs : (type == imgType::COVER) ? mainGame->cover_dirs : domain_dirs;
+		const auto name = (type == imgType::DOMAIN_ART) ?
+			Utils::ToPathString(gImageDownloader->GetDomainPicName(code)) : epro::format(EPRO_TEXT("{}"), code);
+		for(auto& path : dirs) {
 			for(auto extension : { EPRO_TEXT(".png"), EPRO_TEXT(".jpg") }) {
 				if(call_timestamp_id != source_timestamp_id.load())
 					return ret;
@@ -666,16 +677,16 @@ ImageManager::load_return ImageManager::LoadCardTexture(uint32_t code, imgType t
 				epro::path_string file;
 				if(path == EPRO_TEXT("archives")) {
 					auto archiveFile = Utils::FindFileInArchives(
-						(type == imgType::ART) ? EPRO_TEXT("pics/") : EPRO_TEXT("pics/cover/"),
-						epro::format(EPRO_TEXT("{}{}"), code, extension));
+						(type == imgType::ART) ? EPRO_TEXT("pics/") : (type == imgType::COVER) ? EPRO_TEXT("pics/cover/") : EPRO_TEXT("pics/domain/"),
+						epro::format(EPRO_TEXT("{}{}"), name, extension));
 					if(!archiveFile)
 						continue;
-					const auto& name = archiveFile->getFileName();
-					file = { name.c_str(), name.size() };
+					const auto& archived_name = archiveFile->getFileName();
+					file = { archived_name.c_str(), archived_name.size() };
 					base_img = driver->createImageFromFile(archiveFile);
 					archiveFile->drop();
 				} else {
-					file = epro::format(EPRO_TEXT("{}{}{}"), path, code, extension);
+					file = epro::format(EPRO_TEXT("{}{}{}"), path, name, extension);
 					base_img = driver->createImageFromFile({ file.data(), static_cast<irr::u32>(file.size()) });
 				}
 				if((img = LoadImg(base_img)) != nullptr) {
@@ -691,6 +702,12 @@ ImageManager::load_return ImageManager::LoadCardTexture(uint32_t code, imgType t
 		return ret;
 	}
 	return ret;
+}
+imgType ImageManager::GetPicSource(uint32_t code, imgType type) const {
+	if(!domain_pics || (type != imgType::ART && type != imgType::THUMB) || gImageDownloader->GetDomainPicName(code).empty()
+	   || gImageDownloader->GetDownloadStatus(code, imgType::DOMAIN_ART) == ImageDownloader::downloadStatus::DOWNLOAD_ERROR)
+		return type;
+	return imgType::DOMAIN_ART;
 }
 irr::video::ITexture* ImageManager::GetTextureCard(uint32_t code, imgType type, bool wait, bool fit, int* chk) {
 	if(chk)
@@ -724,7 +741,7 @@ irr::video::ITexture* ImageManager::GetTextureCard(uint32_t code, imgType type, 
 		return ret_unk;
 	auto& elem = map[code];
 	if(elem.preload_status != preloadStatus::LOADED) {
-		auto status = gImageDownloader->GetDownloadStatus(code, type);
+		auto status = gImageDownloader->GetDownloadStatus(code, GetPicSource(code, type));
 		if(status == ImageDownloader::downloadStatus::DOWNLOADING) {
 			if(chk)
 				*chk = 2;
@@ -741,7 +758,9 @@ irr::video::ITexture* ImageManager::GetTextureCard(uint32_t code, imgType type, 
 		}
 		if(chk)
 			*chk = 2;
-		if(elem.preload_status == preloadStatus::NONE || (elem.preload_status == preloadStatus::WAIT_DOWNLOAD && status == ImageDownloader::downloadStatus::DOWNLOADED)) {
+		if(elem.preload_status == preloadStatus::NONE || (elem.preload_status == preloadStatus::WAIT_DOWNLOAD
+		   // NONE: the Domain image couldn't be downloaded, so the usual one is next
+		   && (status == ImageDownloader::downloadStatus::DOWNLOADED || status == ImageDownloader::downloadStatus::NONE))) {
 			elem.preload_status = preloadStatus::LOADING;
 			if(wait) {
 				auto load_result = LoadCardTexture(code, type, sizes[size_index].first, sizes[size_index].second, timestamp_id, timestamp_id);
