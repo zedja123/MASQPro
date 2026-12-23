@@ -8,8 +8,11 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   activation  the effect does something to the opponent, but only shows it while resolving:
               the opponent is declared on activation
   everyone    "each player ...": all players do it
+  each        a function of the script called for one player and then for the other
   together    the same, when the script does exactly the same for both players: the operation runs
               once for each player
+  again       "each player ..." after something that only the player does: the operation runs once for each
+              opponent, and what the player does by themselves only counts the first time
   around      "each player ..." where cards go from one player to another: each player acts on the
               next one in turn order
   all         the text doesn't mention an opponent: the script only looks at whose turn it is or who
@@ -64,6 +67,10 @@ CORRECTIONS = {
 	79106360: {"operation": "together"},	# Morphing Jar #2
 	9627468: {"spop": "together"},			# Humongous Hive Hegemon - Zexstagger
 	73443672: {"spop": "together"},			# Underworld Circle
+	69840739: {"effop": "together"},		# Artifact Durendal: as many cards as that player shuffled
+	61622107: {"activate": "together"},		# Bubble Crash: down to 5 cards for each player
+	78679226: {"activate": "again"},		# Future Silence: up to 6 cards in each hand
+	59094601: {"activate": "again"},		# The Revived Sky God: the same
 	5141117: {"mixed": "one"},				# "1 card in the Field Zone and 1 monster your opponent controls or in their GY"
 }
 OWN_TURN = re.compile(r"\byour next (?:turn|(?:\d )?(?:draw|standby|main|battle|end) phase)", re.I)
@@ -180,8 +187,17 @@ def opponent_uses(body):
 def turn_player_first(body):
 	"""Scripts that do the same for both players often start with the turn player: same as tp and 1-tp."""
 	for v in set(re.findall(r"local (\w+)\s*=\s*Duel\.GetTurnPlayer\(\)", body)):
-		body = re.sub(rf"\b{v}\b", "tp", body)
+		body = opponent_by_name(re.sub(rf"\b{v}\b", "tp", body))
 	return body
+
+
+def helpers_for_each(op):
+	"""Functions of the script that the operation calls once for tp and once for 1-tp, and otherwise alike."""
+	called = {}
+	for name, args in re.findall(r"\bs\.(\w+)\(([^()]*)\)", op):
+		called.setdefault(name, set()).add(args)
+	return [name for name, args in called.items()
+	        if any(re.search(r"\b1-tp\b", a) and a.replace("1-tp", "tp", 1) in args for a in args)]
 
 
 def sides(op):
@@ -281,7 +297,8 @@ def classify(card):
 	rules, notes = {}, []
 	# "your opponent wins the Duel" means "you lose the Duel": no opponent is declared for it
 	wins = "Duel.Win(e:GetLabel()" in card.source
-	each_text = bool(EACH.search(card.text))
+	# "to both players' fields" is a number of cards across fields: yours and the one of a chosen opponent
+	each_text = bool(EACH.search(re.sub(r"\b(?:to|on) (?:both players'|each player's) fields?\b", "", card.text)))
 	for effect in card.effects:
 		kind = effect.get("Type", "")
 		m = re.fullmatch(r"s\.(\w+)", effect.get("Operation", ""))
@@ -304,9 +321,12 @@ def classify(card):
 			check = re.search(r"\bif chk==0 then(.*?)\bend\b", target, re.S)
 			declared = opponent_uses(check.group(1)) if check else declared
 		symmetric = is_symmetric(op)
+		if helpers := each_text and not symmetric and helpers_for_each(op):
+			rules.update({h: "each" for h in helpers})
+			symmetric = True
 		if symmetric and goes_around(op) and each_text:
 			rule = "around"
-		elif symmetric and (each_text or not card.text or ("PLAYER_ALL" in target and not YOURS.search(card.text))):
+		elif symmetric and (each_text or not card.text or ("PLAYER_ALL" in target and not YOURS.search(card.text) and "to both players' fields" not in card.text)):
 			rule = "together" if is_identical(op) else "everyone"
 			if not each_text:
 				notes.append(f"{name}: both players in the script, but the text doesn't say \"each player\"")

@@ -321,7 +321,7 @@ def play(cards, code, variant, players, prompts, wanted=(), quiet=True):
 	d.lua("Ground.Report()", "report.lua")
 	missing = [tuple(map(int, x.split(","))) for line in d.script_log if line.startswith("MISSING") for x in line.split()[1:]]
 	scans = [x for x in d.script_log if x.startswith("SCAN")]
-	errors += d.errors + w.problems
+	errors += ground.own_faults_removed(d.errors) + w.problems
 	d.close()
 	return w, scans, missing, errors
 

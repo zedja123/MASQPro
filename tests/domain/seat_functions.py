@@ -19,6 +19,7 @@ SIDES = {("location1", "location2"), ("self", "oppo"), ("s_range", "o_range"), (
 PLAYER = re.compile(r"\blua_get_player(?:_flags)?\(L, (\w+)")
 ARGUMENT = re.compile(r"\b(\w+) = lua_get<\w+(?:, \w+)?>\(L, (\d+)")
 FUNCTION = re.compile(r"\nLUA_(?:STATIC_)?FUNCTION\((\w+)\)")
+HELPER = re.compile(r"\n(?:static|inline) \w+ (\w+)\((?:duel\* pduel, )?lua_State\* ?L\b")
 ALIAS = re.compile(r"\nLUA_FUNCTION_ALIAS\((\w+)\)")
 
 
@@ -26,8 +27,15 @@ def functions():
 	"""{(module, name): (player arguments, viewer argument, (my side, opponent's side) or None)}"""
 	out, dynamic = {}, []
 	for module in ("Card", "Duel", "Effect", "Group"):
-		parts = FUNCTION.split((CORE / f"lib{module.lower()}.cpp").read_text())
-		for name, body in zip(parts[1::2], parts[2::2]):
+		source = (CORE / f"lib{module.lower()}.cpp").read_text()
+		starts = sorted([(m.start(), m.group(1), found is HELPER) for found in (FUNCTION, HELPER) for m in found.finditer(source)])
+		bodies = [(name, helper, source[a:b]) for (a, name, helper), (b, *_) in zip(starts, starts[1:] + [(len(source),)])]
+		helpers = {name: body for name, helper, body in bodies if helper}
+		for name, helper, body in bodies:
+			if helper:
+				continue
+			# what a function shares with others is in a helper of the same file
+			body += "".join(text for other, text in helpers.items() if re.search(rf"\b{other}\(", body))
 			found = PLAYER.findall(body)
 			dynamic += [f"{module}.{name}" for i in found if not i.isdigit()]
 			players = sorted({int(i) for i in found if i.isdigit()})

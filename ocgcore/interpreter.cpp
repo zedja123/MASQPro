@@ -7,6 +7,8 @@
 #include <cstring> //std::memcpy
 #include <utility> //std::exchange
 #include <vector>
+#include <cctype>
+#include <string>
 #include "duel.h"
 #include "card.h"
 #include "effect.h"
@@ -365,6 +367,23 @@ bool interpreter::load_script(const char* buffer, int len, const char* script_na
 	if(!buffer)
 		return false;
 	++no_action;
+	// loops over both players in the script of a card: see Seat.Translate in seats.lua
+	std::string translated;
+	if(pduel->game_field->table.multi && script_name && *script_name == 'c' && isdigit(static_cast<unsigned char>(script_name[1]))) {
+		luaL_checkstack(current_state, 3, nullptr);
+		const auto top = lua_gettop(current_state);
+		if(lua_getglobal(current_state, "Seat") == LUA_TTABLE && lua_getfield(current_state, -1, "Translate") == LUA_TFUNCTION) {
+			lua_pushlstring(current_state, buffer, len);
+			size_t size = 0;
+			const char* res = lua_pcall(current_state, 1, 1, 0) == LUA_OK ? lua_tolstring(current_state, -1, &size) : nullptr;
+			if(res) {
+				translated.assign(res, size);
+				buffer = translated.data();
+				len = static_cast<int>(size);
+			}
+		}
+		lua_settop(current_state, top);
+	}
 	if(ensure_luaL_stack(luaL_loadbuffer, current_state, buffer, len, script_name) != LUA_OK
 	   || lua_pcall(current_state, 0, 0, 0) != LUA_OK) {
 		pduel->handle_message(lua_get_string_or_empty(current_state, -1), OCG_LOG_TYPE_ERROR);

@@ -76,6 +76,7 @@ Seat.Functions = {
 		ChangeTargetPlayer = {2},
 		CheckLPCost = {1},
 		CheckLocation = {1},
+		CheckReleaseGroup = {1},
 		CheckReleaseGroupEx = {1},
 		CheckRemoveOverlayCard = {1, sides = {1, 2, 3}},
 		CheckTribute = {5},
@@ -141,6 +142,8 @@ Seat.Functions = {
 		IsPlayerCanDiscardDeckAsCost = {1},
 		IsPlayerCanDraw = {1},
 		IsPlayerCanFlipSummon = {1},
+		IsPlayerCanPendulumSummon = {1},
+		IsPlayerCanProcedureSummonGroup = {1},
 		IsPlayerCanRelease = {1},
 		IsPlayerCanRemove = {1},
 		IsPlayerCanSendtoDeck = {1},
@@ -151,10 +154,13 @@ Seat.Functions = {
 		IsPlayerCanSpecialSummonMonster = {1, 11},
 		IsPlayerCanSummon = {1},
 		IsTurnPlayer = {1},
+		LinkSummon = {1},
 		MSet = {1},
 		MoveToField = {2, 3},
 		PayLPCost = {1},
+		PendulumSummon = {1},
 		ProcedureSummon = {1},
+		ProcedureSummonGroup = {1},
 		RaiseEvent = {5, 6},
 		RaiseSingleEvent = {5, 6},
 		Recover = {1, 5},
@@ -174,6 +180,8 @@ Seat.Functions = {
 		SelectMatchingCard = {1, 3, sides = {3, 4, 5}},
 		SelectOption = {1},
 		SelectPosition = {1},
+		SelectReleaseGroup = {1},
+		SelectReleaseGroupEx = {1},
 		SelectTarget = {1, 3, sides = {3, 4, 5}},
 		SelectTribute = {1, 6},
 		SelectYesNo = {1},
@@ -198,10 +206,12 @@ Seat.Functions = {
 		SpecialSummonStep = {3, 4},
 		Summon = {1},
 		SwapDeckAndGrave = {1},
+		SynchroSummon = {1},
 		TagSwap = {1},
 		TossCoin = {1},
 		TossDice = {1},
 		Win = {1},
+		XyzSummon = {1},
 	},
 	Effect = {
 		CheckCountLimit = {2},
@@ -301,6 +311,8 @@ local function fitting(name,f,...)
 	elseif name=="Duel.SelectTarget" or name=="Duel.SelectMatchingCard" then
 		check=name=="Duel.SelectTarget" and Duel.IsExistingTarget or Duel.IsExistingMatchingCard
 		args=pack(args[2],args[3],args[4],args[5],math.max(args[6] or 1,1),unpack(args,8,math.max(args.n,8)))
+	elseif name=="Duel.SelectReleaseGroup" and type(args[5])~="boolean" then
+		check,args=Duel.CheckReleaseGroup,pack(args[1],args[2],args[3],unpack(args,5,math.max(args.n,5)))
 	elseif not name:find("^Duel%.Get.*Group") and not name:find("^Duel%.IsExisting") then
 		return nil
 	end
@@ -329,10 +341,20 @@ local function their_opponent(value)
 	return Seat.Encode(chosen[thread][seat])
 end
 
+-- operations that run once for each opponent (Seat.Again)
+local again=setmetatable({},{__mode="k"})
+local by_player
+
 local function wrap(name,f,spec)
 	local count,sides=#spec,spec.sides
 	return function(...)
 		if ring then return ring_call(name,f,spec,...) end
+		local runs=again[Seat.Running()]
+		if runs and by_player(name) then
+			local named=false
+			for i=1,count do named=named or (select(spec[i],...))==1 end
+			if not named then return runs(name,f,...) end
+		end
 		local opponent=Seat.Get()
 		if not Seat.Self() then return f(...) end
 		for i=1,count do
@@ -411,6 +433,30 @@ for _,name in ipairs{"ConfirmCards","Damage","Destroy","DiscardDeck","DiscardHan
 	moves["Duel."..name]=true
 end
 
+function by_player(name) return choices[name] or moves[name] end
+
+function Seat.Again(f)
+	return function(e,tp,eg,ep,ev,re,r,rp,...)
+		if not Seat.Self() or Seat.Get()<ALL then return f(e,tp,eg,ep,ev,re,r,rp,...) end
+		local previous,thread=Seat.Get(),Seat.Running()
+		local ep_seat,rp_seat=ep and Seat.Decode(ep),rp and Seat.Decode(rp)
+		local done,count={},nil
+		again[thread]=function(name,action,...)
+			count[name]=(count[name] or 0)+1
+			local key=name..count[name]
+			if not done[key] then done[key]=pack(action(...)) end
+			return unpack(done[key],1,done[key].n)
+		end
+		for _,seat in ipairs(Seat.Opponents()) do
+			count={}
+			Seat.Set(seat)
+			f(e,tp,eg,ep_seat and Seat.Encode(ep_seat),ev,re,r,rp_seat and Seat.Encode(rp_seat),...)
+		end
+		again[thread]=nil
+		Seat.Set(previous)
+	end
+end
+
 function ring_call(name,f,spec,...)
 	local choice=choices[name]
 	if not choice and not moves[name] then return f(...) end
@@ -461,8 +507,63 @@ end
 -- In these effects both players do the same, so it doesn't matter who the turn player is: each run
 -- is about its own player first
 local turn_player=Duel.GetTurnPlayer
+local symmetric=setmetatable({},{__mode="k"})
 function Duel.GetTurnPlayer()
-	return ring and 0 or turn_player()
+	return (ring or symmetric[Seat.Running()]) and 0 or turn_player()
+end
+local function everyone(f)
+	return function(...)
+		local thread=Seat.Running()
+		symmetric[thread]=true
+		local res=pack(f(...))
+		symmetric[thread]=nil
+		return unpack(res,1,res.n)
+	end
+end
+-- A function of the script that does its part for the player given to it: for "my opponent" it runs once
+-- for each opponent
+local function each(f)
+	return function(...)
+		local opponent=false
+		for i=1,select("#",...) do opponent=opponent or (select(i,...))==1 end
+		if ring or not opponent or not Seat.Self() or Seat.Get()<ALL then return f(...) end
+		return each_opponent("",f,...)
+	end
+end
+
+-- Loops over both players visit all of them, each with their own number:
+--   for p=turn_player,1-turn_player,step do     from the turn player on
+--   for p=0,1 do
+-- Seat.Translate changes these lines when the script of a card is loaded.
+function Seat.Translate(source)
+	Seat.FindLists(source)
+	source=source:gsub("(for%s+)([%w_]+)%s*=%s*([%w_]+)%s*,%s*1%-%3%s*,%s*[%w_]+(%s+do)",function(a,var,first,b)
+		return first~="tp" and a..var.." in Seat.Round("..first..")"..b or nil
+	end)
+	return (source:gsub("(for%s+)([%w_]+)%s*=%s*0%s*,%s*1(%s+do)",function(a,var,b)
+		if (var~="p" and var~="sp" and var~="tp") or source:find("%f[%w_]"..var.."%s*%+%s*1") then return nil end
+		return a..var.." in Seat.Round()"..b
+	end))
+end
+function Seat.Round(first)
+	local seats={0,1}
+	local source=Seat.Self() and Seat.Source()
+	-- an activated effect about one opponent is only about the two of them
+	local two=not first and source and Seat.Get()<ALL and not source:IsHasType(EFFECT_TYPE_CONTINUOUS)
+	if Seat.Self() and not ring and not two then
+		seats=Seat.Players()
+		local start=first and Seat.Decode(first)
+		for _=1,#seats do
+			if not start or seats[1]==start then break end
+			table.insert(seats,table.remove(seats,1))
+		end
+		for i,seat in ipairs(seats) do seats[i]=Seat.Encode(seat) end
+	end
+	local i=0
+	return function()
+		i=i+1
+		return seats[i]
+	end
 end
 
 function Seat.Together(f,around)
@@ -597,7 +698,7 @@ end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
 Seat.Rules={}
-local rules={activation=1,everyone=2,together=2,around=2,battled=3,all=4,own_monsters=5}
+local rules={activation=1,everyone=2,together=2,again=2,around=2,battled=3,all=4,own_monsters=5}
 setmetatable(Seat.ByFunction,{__mode="k"})
 -- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
 -- condition runs for each player alone ("me", with no opponent), and the target and the operation run
@@ -713,6 +814,9 @@ end
 local function with_rule(f,rule,card_rules)
 	if rule=="condition_alone" or rule=="alone" then f=Seat.EachAlone(f,rule=="condition_alone",card_rules.masks) end
 	if rule=="around" or rule=="together" then f=Seat.Together(f,rule=="around") end
+	if rule=="again" then f=Seat.Again(f) end
+	if rule=="everyone" then f=everyone(f) end
+	if rule=="each" then f=each(f) end
 	if rule=="apart" then f=Seat.Apart(f) end
 	if rule=="noted" then f=Seat.Noted(f) end
 	if rules[rule] then Seat.ByFunction[f]=rules[rule] end
@@ -770,19 +874,71 @@ local function limit_mixed_groups()
 	end
 end
 
+-- a table or a group of its own for each opponent
+local function own_copy(value)
+	if type(value)=="table" and not getmetatable(value) then
+		local res={}
+		for k,v in pairs(value) do res[k]=v end
+		return res
+	elseif is_group(value) then
+		local res=value:Clone()
+		res:KeepAlive()
+		return res
+	end
+	return value
+end
+-- Functions that read and write the value of a player, kept by seat
+local function by_seat(values)
+	local function get(key) return values[Seat.Decode(key)] end
+	local function set(key,value) values[Seat.Decode(key)]=value end
+	local function read(key)
+		if not Seat.Self() then return values[key] end
+		if key~=1 or Seat.Get()<ALL then return get(key) end
+		return (each_opponent("values",get,key))
+	end
+	local function write(key,value)
+		if not Seat.Self() then
+			-- while the script loads, s[0] and s[1] stand for all the players
+			if key==0 then values[0]=value return end
+			for seat=1,7 do values[seat]=own_copy(value) end
+		elseif key~=1 or Seat.Get()<ALL then
+			set(key,value)
+		else
+			for _,seat in ipairs(Seat.Opponents()) do values[seat]=own_copy(value) end
+		end
+	end
+	return read,write
+end
+-- A list of the script with a value for each player: s.names[0], s.names[1], s.names[tp]
+local lists=setmetatable({},{__mode="k"})
+local function list_by_seat(list)
+	local read,write=by_seat({})
+	local res=setmetatable({},{
+		__index=function(_,key) if is_player(key) then return read(key) end end,
+		__newindex=function(t,key,value) if is_player(key) then write(key,value) else rawset(t,key,value) end end,
+	})
+	for key,value in pairs(list) do res[key]=value end
+	return res
+end
+
+local preparing
+function Seat.FindLists(source)
+	for name in source:gmatch("%f[%w_]s%.([%w_]+)%[0%]%s*=") do
+		if preparing and source:find("%f[%w_]s%."..name.."%[1%]%s*=") then
+			lists[preparing]=lists[preparing] or {}
+			lists[preparing][name]=true
+		end
+	end
+end
 function Seat.Prepare(script)
+	preparing=script
 	limit_mixed_groups()
 	local values={}
 	local card_rules=Seat.Rules[self_code]
 	-- the numbered value of the script that is a player
 	local slot=card_rules and math.tointeger(tonumber(card_rules.player_slot))
 	local is_player=card_rules and card_rules.shared and function() return false end or is_player
-	local function read(key)
-		return values[Seat.Decode(key)]
-	end
-	local function write(key,value)
-		values[Seat.Decode(key)]=value
-	end
+	local read,write=by_seat(values)
 	setmetatable(script,{
 		__tostring=script.__tostring,
 		__index=function(_,key)
@@ -791,24 +947,17 @@ function Seat.Prepare(script)
 				return seat and Seat.Self() and Seat.Encode(seat) or seat
 			end
 			if not is_player(key) then return Card[key] end
-			if not Seat.Self() then return values[key] end
-			if key~=1 or Seat.Get()<ALL then return read(key) end
-			return (each_opponent("values",read,key))
+			return read(key)
 		end,
 		__newindex=function(t,key,value)
 			if slot and key==slot then values[slot]=value and Seat.Self() and Seat.Decode(value) or value return end
 			if not is_player(key) then
 				local rule=card_rules and type(value)=="function" and card_rules[key]
 				if rule then value=with_rule(value,rule,card_rules) end
+				if type(value)=="table" and not getmetatable(value) and lists[script] and lists[script][key] then value=list_by_seat(value) end
 				rawset(t,key,value)
-			elseif not Seat.Self() then
-				-- while the script loads, s[0] and s[1] stand for all the players
-				if key==0 then values[0]=value return end
-				for seat=1,7 do values[seat]=value end
-			elseif key~=1 or Seat.Get()<ALL then
-				write(key,value)
 			else
-				each_opponent("values",write,key,value)
+				write(key,value)
 			end
 		end,
 	})

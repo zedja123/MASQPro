@@ -1159,6 +1159,81 @@ def nazuki_target_on_any_field_without_declaring_an_opponent():
 	eq([(x["cur"]["con"], abs(x["cur"]["seq"] - 2)) for x in moves], [(6, 1)], "moves")
 
 
+@ground
+def share_the_pain_one_opponent_tributes():
+	d = scene((56830749, 0, "hand"), (WARWOLF, 0, "mzone"), (WARWOLF, 1, "mzone"), (WARWOLF, 6, "mzone"))
+	p = stage(d, Play([56830749], opponent=6))
+	eq(p.asked, [(0, [1, 6])], "asked")
+	eq(monsters(d), {0: 0, 1: 1, 6: 0, 7: 0}, "monsters")
+
+
+@ground
+def durendal_every_hand_in_the_turn_of_an_opponent():
+	d = scene((69840739, 0, "extra"), *[(WARWOLF, 0, "grave")] * 2, *[(FILLER, s, "hand") for s in (0, 1, 1, 6, 7)])
+	stage(d, Play([]), Play([], {0: 69840739}, turn=1), lua=SUMMON_XYZ)
+	link = next(i for i, m in enumerate(d.messages) if m.name == "CHAINING" and m.data["code"] == 69840739)
+	drawn = {}
+	for m in d.messages[link:]:
+		if m.type == 74:
+			break
+		if m.type == 90:
+			drawn[m.raw[0]] = drawn.get(m.raw[0], 0) + int.from_bytes(m.raw[1:5], "little")
+	eq(drawn, {0: 2, 1: 2, 6: 1, 7: 1}, "cards drawn")
+
+
+@ground
+def smile_action_every_player_banishes():
+	d = scene((47870325, 0, "hand"), *[(55144522, s, "grave") for s in SEATS])
+	stage(d, Play([47870325]))
+	eq({s: len(d.cards(s, "removed")) for s in SEATS}, {s: 1 for s in SEATS}, "banished")
+
+
+@ground
+def only_one_of_each_type_for_each_player():
+	d = scene((24207889, 0, "szone", 0, 1), *one_each())
+	stage(d, Play([]))
+	eq(monsters(d), {s: 1 for s in SEATS}, "monsters of the same Type, one for each player")
+	d = scene((24207889, 0, "szone", 0, 1), *one_each(), (WARWOLF, 6, "mzone", 1))
+	stage(d, Play([]))
+	eq(monsters(d), {s: 1 for s in SEATS}, "after player 3 had two")
+
+
+@ground
+def dark_magical_curtain_every_player_summons():
+	d = scene((41350417, 0, "hand"), *[(46986414, s, "deck") for s in SEATS])
+	stage(d, Play([41350417]))
+	eq(monsters(d), {s: 1 for s in SEATS}, "monsters")
+
+
+@ground
+def revived_sky_god_every_hand_up_to_six():
+	d = scene((59094601, 0, "szone", 0, 8), (10000020, 0, "grave"), *[(FILLER, s, "hand") for s in (0, 1, 1, 6, 6, 6)], *[(FILLER, s, "deck") for s in SEATS * 6])
+	stage(d, Play([59094601]))
+	eq({s: len(d.cards(s, "hand")) for s in SEATS}, {s: 6 for s in SEATS}, "hands")
+	eq(monsters(d), {0: 1, 1: 0, 6: 0, 7: 0}, "monsters")
+
+
+@ground
+def girsu_tokens_for_you_and_a_chosen_opponent():
+	d = scene((69811710, 0, "mzone"))
+	p = stage(d, Play([69811710], opponent=6))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq(monsters(d), {0: 2, 1: 0, 6: 1, 7: 0}, "monsters")
+
+
+@ground
+def lists_with_a_value_for_each_player():
+	# "you can only use this effect ... once per turn for each Attribute": each player has their own list
+	d = scene((60018643, 0, "mzone"))
+	d.start()
+	d.run(Play([]), max_prompts=6)
+	d.lua("""local s=c60018643 s.attr_list[0]=0 s.attr_list[1]=0
+	for _,p in ipairs{0,1,6,7} do local e=Effect.CreateEffect(Duel.GetFieldGroup(0,LOCATION_MZONE,0):GetFirst()) e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_ADJUST) e:SetCountLimit(1)
+	e:SetOperation(function(e,tp) s.attr_list[tp]=s.attr_list[tp]|(1<<p) Debug.Message("LIST "..p.." "..s.attr_list[tp]) end) Duel.RegisterEffect(e,p) end""", "lists.lua")
+	d.run(Play([], turn=1), max_prompts=20)
+	eq(sorted({x for x in d.script_log if x.startswith("LIST")}), [f"LIST {p} {1 << p}" for p in SEATS], "lists")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0
