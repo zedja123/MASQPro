@@ -74,6 +74,8 @@ Multirole. Online tests with real players are stage 5.
   - Summon Reactor ・SK counts the first Summon on the side of each opponent (ruling 23).
 - "Each player ... their opponent's GY" is the GY of the next player (manual p. 14): Soul Demolition
   (`around_targets`) and Exchange of Despair and Hope (`around`). Dice Jar compares all rolls (`highest_roll`).
+- "Its controller's opponent" (Angel of Blue Tears, Ebisu Shinsen Matsuri) is one opponent of that player, chosen by the
+  player of the effect when the monster is targeted (`chooses_their_opponent`, `their_opponent`).
 
 ## Not tested
 

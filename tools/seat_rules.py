@@ -46,6 +46,8 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
               script about themselves
   apart       an effect that isn't activated ("each time your opponent ...") and does something to
               the opponent: it runs for each opponent that meets the condition
+  their_opponent  "its controller's opponent": the player of the effect chooses one ("chooses_their_opponent" is its
+              target function, where they do it)
   noted       the same, when it is done after the chain, from flags left on the card ("notes")
 
 "players" marks scripts that keep a player in the label of an effect or in the value of an event.
@@ -143,6 +145,9 @@ CORRECTIONS = {
 	76297408: {"rmtg": "around_targets", "rmop": "everyone"},	# Soul Demolition
 	25209168: {"tgop": "around"},			# Exchange of Despair and Hope
 	3549275: {"operation": "highest_roll"},	# Dice Jar: the highest roll wins, all others lose
+	# "its controller's opponent": chosen by the player of the effect (ruling of 2026-12-23)
+	91706817: {"target": "chooses_their_opponent", "activate": "their_opponent"},	# Angel of Blue Tears
+	94384774: {"shinsensptg": "chooses_their_opponent", "shinsenspop": "their_opponent"},	# Ebisu Shinsen Matsuri
 	89493368: {"summons": "first_of_each"},	# Summon Reactor ・SK: the first time on the side of each opponent
 }
 # a target function that chooses among the opponent's cards or players

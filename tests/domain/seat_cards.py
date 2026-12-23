@@ -2629,6 +2629,27 @@ def dice_jar_highest_roll_wins():
 	eq(list(d.lp().values()), [8000 if r == max(last) else 8000 - damage for r in last], "LP")
 
 
+@ground
+def controllers_opponent_is_chosen():
+	"""Ruling of 2026-12-23: "its controller's opponent" is one of them, chosen by the player of the effect."""
+	for owner, victim in ((1, 6), (1, 7), (1, 0), (7, 1), (0, 7)):
+		d = scene((91706817, 0, "hand"), (26202165, owner, "mzone", 0, 1), *[(FILLER, s, "hand") for s in SEATS])
+		p = play(d, Play([91706817], opponent=victim))
+		eq([(seat, sorted(seats)) for seat, seats in p.asked], [(0, [s for s in SEATS if s != owner])], "choices")
+		hand = 1 if victim else 2	# seat 0 also draws for the turn
+		eq({s: lp for s, lp in d.lp().items() if lp != 8000}, {victim: 8000 - 200 * hand}, f"{owner}, {victim}: LP")
+
+
+@ground
+def ebisu_token_goes_to_a_chosen_opponent():
+	"""The same words on Ebisu Shinsen Matsuri. The monster is summoned by seat `owner` in its own turn."""
+	for owner, field in ((0, 7), (0, 1), (1, 7), (1, 0)):
+		d = scene((94384774, 0, "szone", 0, 1), (83764719, owner, "hand"), (26202165, owner, "grave"))
+		p = play(d, Play([83764719], opponent=field, turn=owner), prompts=200)
+		eq([(seat, sorted(seats)) for seat, seats in p.asked], [(0, [s for s in SEATS if s != owner])], "choices")
+		eq([s for s in SEATS if 94384775 in d.codes(s, "mzone")], [field], f"{owner}, {field}: Token")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0
