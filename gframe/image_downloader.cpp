@@ -150,6 +150,12 @@ void ImageDownloader::DownloadPic() {
 		for(auto& src : pic_urls) {
 			if(src.type != type)
 				continue;
+			// the usual image waits for this one: don't let every card wait for a server that doesn't answer
+			if(type == imgType::DOMAIN_ART && IsUnreachable(src.url))
+				continue;
+			curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, type == imgType::DOMAIN_ART ? 5L : 30L);
+			curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, type == imgType::DOMAIN_ART ? 1000L : 0L);
+			curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, type == imgType::DOMAIN_ART ? 5L : 0L);
 			auto fp = fileopen(name.data(), "wb");
 			if(fp == nullptr) {
 				if(gGameConfig->logDownloadErrors) {
@@ -168,6 +174,8 @@ void ImageDownloader::DownloadPic() {
 					Utils::FileDelete(name);
 				break;
 			}
+			if(type == imgType::DOMAIN_ART && res != CURLE_HTTP_RETURNED_ERROR)
+				SetUnreachable(src.url);
 			if(gGameConfig->logDownloadErrors) {
 				ygo::ErrorLog("Failed downloading pic for {}", code);
 				ygo::ErrorLog("Curl error: ({}) {} ({})", res, curl_easy_strerror(res), curl_error_buffer);
@@ -182,10 +190,19 @@ void ImageDownloader::DownloadPic() {
 			map_elem.status = downloadStatus::DOWNLOAD_ERROR;
 	}
 }
+bool ImageDownloader::IsUnreachable(const std::string& url) {
+	std::lock_guard<epro::mutex> lk(domain_lock);
+	const auto found = unreachable_until.find(url);
+	return found != unreachable_until.end() && std::chrono::steady_clock::now() < found->second;
+}
+void ImageDownloader::SetUnreachable(const std::string& url) {
+	std::lock_guard<epro::mutex> lk(domain_lock);
+	unreachable_until[url] = std::chrono::steady_clock::now() + std::chrono::minutes(5);
+}
 // <passcode>-<FNV-1a of the Domain text>, the same as in tools/domain_images/cards.py: a corrected text has a new
 // name, so the image of an older text is never shown
 const std::string& ImageDownloader::GetDomainPicName(uint32_t code) {
-	std::lock_guard<epro::mutex> lk(domain_names_lock);
+	std::lock_guard<epro::mutex> lk(domain_lock);
 	const auto found = domain_names.find(code);
 	if(found != domain_names.end())
 		return found->second;

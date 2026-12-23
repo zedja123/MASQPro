@@ -10,6 +10,7 @@
 #include "utils.h"
 #include "windbot.h"
 #include "windbot_panel.h"
+#include "ranked.h"
 #if IRRLICHT_VERSION_MAJOR==1 && IRRLICHT_VERSION_MINOR==9
 #include "IrrlichtCommonIncludes1.9/CFileSystem.h"
 #else
@@ -99,6 +100,9 @@ void DataHandler::LoadPicUrls() {
 			}
 		}
 	}
+	// the server of the ranked matches also has the images for Domain with 3 or 4 players
+	if(const auto service = Ranked::GetServiceUrl(); !service.empty())
+		imageDownloader->AddDownloadResource({ service + "/cards/{}.jpg", imgType::DOMAIN_ART });
 }
 void DataHandler::LoadZipArchives() {
 	irr::io::IFileArchive* tmp_archive = nullptr;
