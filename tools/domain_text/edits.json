@@ -855,7 +855,7 @@
 				"of each opponent's first"
 			]
 		],
-		"note": "OPEN: the first of each opponent, or the first of all.",
+		"note": "Ruling 18: the first of each opponent.",
 		"on": "rules"
 	},
 	"87769556": {
@@ -867,7 +867,7 @@
 				"of each opponent's first"
 			]
 		],
-		"note": "OPEN: the first of each opponent, or the first of all.",
+		"note": "Ruling 18: the first of each opponent.",
 		"on": "rules"
 	},
 	"14166715": {
@@ -1487,7 +1487,7 @@
 				"your Life Points and that opponent's both become half your combined Life Points"
 			]
 		],
-		"note": "OPEN: only the two who shake hands, otherwise 4 players would go to 16000.",
+		"note": "Ruling 20: only the two who shake hands.",
 		"on": "rules"
 	},
 	"83116692": {
@@ -1627,7 +1627,7 @@
 				"half of your opponents' combined LP"
 			]
 		],
-		"note": "OPEN: LP of all opponents together (the engine adds them).",
+		"note": "Ruling 19: all opponents' LP together.",
 		"on": "rules"
 	},
 	"42141493": {
@@ -1833,7 +1833,7 @@
 				"to another player of your choice instead"
 			]
 		],
-		"note": "OPEN: which other player."
+		"note": "Ruling 21: another player of your choice."
 	},
 	"38811586": {
 		"name": "Albion the Sanctifire Dragon",
@@ -2187,21 +2187,6 @@
 			]
 		],
 		"note": "Row 3F; the response part is about every opponent."
-	},
-	"83982270": {
-		"name": "Cloudian - Poison Cloud",
-		"official": "78008957d38bbe5d",
-		"edits": [
-			[
-				"If this card is destroyed by battle and sent to the GY: ",
-				"If this card is destroyed by battle and sent to the GY, target an opponent: "
-			],
-			[
-				"inflict 800 damage to your opponent.\r\n\r\n* The above text is unofficial and describes the card's functionality in the OCG.",
-				"inflict 800 damage to that opponent.\r\n\r\n* The above text is unofficial and describes the card's functionality in the OCG."
-			]
-		],
-		"note": "Trial wording, approved by Miguel; the group \"battle condition without the word opponent\" is open."
 	},
 	"73148972": {
 		"name": "Ruthless Denial",
@@ -2912,7 +2897,7 @@
 				"negate each opponent's first effect"
 			]
 		],
-		"note": "OPEN: the first of each opponent, or the first of all.",
+		"note": "Ruling 18: the first of each opponent.",
 		"on": "rules"
 	},
 	"85065943": {
@@ -2924,7 +2909,7 @@
 				"The opponent you battled takes any battle damage you would have taken"
 			]
 		],
-		"note": "OPEN with the group 'reflected battle damage': the opponent battled.",
+		"note": "Ruling 15: the opponent battled.",
 		"on": "rules"
 	},
 	"6659193": {
@@ -2936,7 +2921,7 @@
 				"An opponent of your choice takes any effect damage"
 			]
 		],
-		"note": "OPEN: effect damage names no opponent; it can't be dealt twice, so one of your choice takes it.",
+		"note": "Ruling 22: one opponent of your choice takes it.",
 		"on": "rules"
 	},
 	"18158397": {
