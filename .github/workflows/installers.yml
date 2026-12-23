@@ -242,34 +242,45 @@ jobs:
         path: MASQPro
         retention-days: 5
         if-no-files-found: error
-  macOS:
+  # GitHub often has no free Mac of one kind, so this job doesn't need the same kind as the tests.
+  Apple-package:
     needs: [Windows, Apple-program]
     # A failure of iOS must not stop macOS.
     if: ${{ !cancelled() && needs.Windows.result == 'success' }}
-    # GitHub often has no free Mac with an Apple chip.
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     steps:
     - uses: actions/checkout@v6
     - uses: actions/download-artifact@v4
       with:
         path: parts
-    - name: Package
+    - name: Package for macOS
       run: |
         lipo -create -output MASQPro parts/macos-x64/MASQPro parts/macos-arm64/MASQPro
-        ./installer/macos/package.sh parts/game MASQPro out
-        ls -l out
+        ./installer/macos/package.sh parts/game MASQPro macos
+        ls -l macos
     - uses: actions/upload-artifact@v6
       with:
         name: macos
-        path: out
+        path: macos
+        if-no-files-found: error
+    - name: Package for iOS
+      if: ${{ !cancelled() }}
+      run: |
+        ./installer/ios/package.sh parts/game parts/ios-arm64/MASQPro ios
+        ls -l ios
+    - uses: actions/upload-artifact@v6
+      if: ${{ !cancelled() }}
+      with:
+        name: ios
+        path: ios
         if-no-files-found: error
   macOS-start:
-    needs: macOS
-    if: ${{ !cancelled() && needs.macOS.result == 'success' }}
+    needs: Apple-package
+    if: ${{ !cancelled() && needs.Apple-package.result != 'cancelled' && needs.Apple-package.result != 'skipped' }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/download-artifact@v4
@@ -296,7 +307,7 @@ jobs:
       with:
         name: ${{ matrix.os }}-start
         path: shots
-  iOS:
+  iOS-start:
     needs: [Windows, Apple-program]
     if: ${{ !cancelled() && needs.Windows.result == 'success' }}
     # The simulator program is for Intel.
@@ -306,15 +317,6 @@ jobs:
     - uses: actions/download-artifact@v4
       with:
         path: parts
-    - name: Package
-      run: |
-        ./installer/ios/package.sh parts/game parts/ios-arm64/MASQPro out
-        ls -l out
-    - uses: actions/upload-artifact@v6
-      with:
-        name: ios
-        path: out
-        if-no-files-found: error
     - name: Start in the simulator
       run: |
         mkdir shots
