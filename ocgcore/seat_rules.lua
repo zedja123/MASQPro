@@ -188,6 +188,7 @@ R[21496848]={operation="or_everyone"}
 R[21501961]={activate="then_everyone",thop="activation"}
 R[21521304]={atkop="activation"}
 R[21623008]={operation="together"}
+R[21672573]={tdop="everyone"}
 R[21727231]={mixed="one"}
 R[21861412]={mixed="one"}
 R[21915012]={damop="activation"}
@@ -231,7 +232,7 @@ R[27420823]={thop="activation"}
 R[27769400]={desop="activation",shared="shared"}
 R[27911549]={operation="activation"}
 R[28168628]={atlimit="own_monsters"}
-R[28297833]={rmop="all"}
+R[28297833]={rmop="everyone"}
 R[28653611]={effop="activation"}
 R[28754338]={spop="activation"}
 R[28929131]={tdop="battled"}
@@ -373,6 +374,7 @@ R[45247637]={line_21="activation",turns="own"}
 R[45349196]={damop="battled"}
 R[45488703]={mixed="one"}
 R[45653036]={activate="activation"}
+R[45742626]={operation="everyone"}
 R[45801022]={operation="activation"}
 R[45950291]={activate="all"}
 R[46008667]={spop="activation"}
@@ -471,11 +473,13 @@ R[57314798]={desop="together"}
 R[57319935]={activate="activation"}
 R[57346400]={operation="activation"}
 R[57585212]={activate="together"}
+R[57666212]={operation="own_part"}
 R[57823578]={atlimit="own_monsters",thop="activation"}
 R[58071123]={damop="everyone"}
 R[58092907]={op="activation"}
 R[58270977]={activate="activation"}
 R[58297729]={activate="activation"}
+R[58551308]={spop="everyone"}
 R[58851034]={activate="activation"}
 R[58938528]={atkop="activation"}
 R[58988903]={activate="all"}
@@ -506,7 +510,7 @@ R[62070231]={operation="all"}
 R[62242678]={limop="activation"}
 R[62320425]={tgop="together"}
 R[62503746]={mixed="one"}
-R[62632427]={activate="around"}
+R[62632427]={activate="or_around"}
 R[62714453]={spop="activation"}
 R[62784717]={turns="own"}
 R[62893810]={operation="activation"}
@@ -622,6 +626,7 @@ R[76630812]={activate="activation"}
 R[76848240]={operation="activation"}
 R[76895648]={operation="activation"}
 R[76948970]={mixed="one"}
+R[77066768]={declop="together"}
 R[77092311]={operation="together"}
 R[77363314]={thop="battled"}
 R[77498348]={retop="apart"}
@@ -685,7 +690,9 @@ R[83319610]={spop="all"}
 R[83461421]={activate="activation"}
 R[83528184]={mixed="one",tdop="activation"}
 R[83589191]={atkop="activation"}
+R[83888009]={damop="together"}
 R[84117021]={activate="activation"}
+R[84136000]={activate="everyone"}
 R[84173492]={turns="own"}
 R[84211599]={operation="activation"}
 R[84262395]={operation="activation"}
@@ -752,6 +759,7 @@ R[92034192]={xyzspop="activation"}
 R[92065772]={operation="all"}
 R[92182447]={turns="own"}
 R[92204263]={seqop="all"}
+R[92219931]={disop="everyone"}
 R[92362073]={atkop="activation"}
 R[92365601]={activate="all"}
 R[92435533]={tdop="battled"}
@@ -776,7 +784,9 @@ R[94160895]={spop="activation"}
 R[94220427]={activate="all"}
 R[94344242]={defop="activation"}
 R[94431029]={activate="everyone"}
+R[94446564]={activate="together"}
 R[94626871]={atkop="activation"}
+R[94667532]={damop="all_everyone"}
 R[94919024]={operation="everyone"}
 R[95200102]={activate="together"}
 R[95207988]={damop="everyone"}

@@ -59,7 +59,10 @@ class Watch:
 		opponents = [s for s in self.d.seats[1:] if s not in self.out]
 		self.living = opponents
 		for loc_, name in PLACES.items():
-			if name in ("deck", "extra"):
+			if name == "deck":  # (in another order, but every Deck has the same kinds of cards)
+				self.same[loc_] = min((len(self.content(s, name)) for s in opponents), default=0) >= 8
+				continue
+			if name == "extra":
 				continue
 			seen = {self.content(s, name) for s in opponents}
 			self.same[loc_] = len(seen) == 1

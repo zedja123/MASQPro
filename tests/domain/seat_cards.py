@@ -1030,6 +1030,8 @@ def armed_dragon_opponent_declared_before_the_cost():
 	eq(monsters(d), {0: 1, 1: 1, 6: 0, 7: 0}, "monsters")
 
 
+IN_STANDBY = """local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE+PHASE_STANDBY) e:SetCountLimit(1)
+e:SetOperation(function(e,tp) if Duel.GetTurnCount()==1 then %s end end) Duel.RegisterEffect(e,0)"""
 SUMMON_XYZ = """local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE+PHASE_STANDBY) e:SetCountLimit(1)
 e:SetOperation(function(e,tp) local c=Duel.GetFieldGroup(tp,LOCATION_EXTRA,0):GetFirst() if not c then return end
 Duel.SpecialSummon(c,SUMMON_TYPE_XYZ,tp,tp,true,true,POS_FACEUP_ATTACK) Duel.Overlay(c,Duel.GetFieldGroup(tp,LOCATION_GRAVE,0)) end) Duel.RegisterEffect(e,0)"""
@@ -1239,6 +1241,78 @@ def dark_scheme_one_opponent_can_negate_it():
 	d = scene(*cards)
 	stage(d, Play([69402394], opponent=6, yes=False))
 	eq(hands(d), {0: 3, 1: 2, 6: 2, 7: 2}, "player 3 says no and everyone discards 2")
+
+
+@ground
+def margin_trading_one_opponent_can_negate_it():
+	cards = [(62632427, 0, "szone", 0, 8), *[(FILLER, s, loc) for s in SEATS for loc in ("hand", "deck", "deck", "deck", "deck")]]
+	hands = lambda d: {s: (len(d.cards(s, "hand")), len(d.cards(s, "grave"))) for s in SEATS}
+	d = scene(*cards)
+	p = stage(d, Play([62632427], opponent=6, yes=True))
+	eq(hands(d), {0: (2, 1), 1: (1, 0), 6: (0, 1), 7: (1, 0)}, "player 3 discards 1 card and nothing else happens")
+	d = scene(*cards)
+	p = stage(d, Play([62632427], opponent=6, yes=False))
+	eq(hands(d), {0: (3, 1), 1: (2, 0), 6: (2, 0), 7: (2, 0)}, "player 3 says no and everyone gets a card")
+
+
+@ground
+def each_player_sends_cards_from_the_deck():
+	decks = [(FILLER, s, "deck") for s in SEATS * 8]
+	graves = lambda d: {s: len(d.cards(s, "grave")) for s in SEATS}
+	d = scene((92219931, 0, "szone", 0, 8), *decks)
+	stage(d, Play([92219931]))
+	eq(graves(d), {0: 2, 1: 1, 6: 1, 7: 1}, "Simultaneous Loss: 1 card of every Deck")
+	d = scene((45742626, 0, "extra"), *[(FILLER, 0, "grave")] * 2, *decks)
+	stage(d, Play([]), Play([45742626]), lua=SUMMON_XYZ)
+	eq({s: n for s, n in graves(d).items() if s}, {1: 5, 6: 5, 7: 5}, "Pilgrim Reaper: 5 cards of every Deck")
+
+
+@ground
+def card_scanner_reads_every_deck():
+	d = scene((77066768, 0, "szone", 0), *[(FILLER, s, "deck") for s in SEATS * 3])
+	stage(d, Play([77066768]))
+	eq({len(d.cards(s, "hand")) for s in (1, 6, 7)}, {1}, "everyone adds the bottom card, a monster")
+
+
+@ground
+def matching_outfits_reads_every_deck():
+	d = scene((94446564, 0, "szone", 0, 8), *[(FILLER, s, "deck") for s in SEATS * 3])
+	stage(d, Play([94446564]))
+	eq({len(d.cards(s, "hand")) for s in (1, 6, 7)}, {1}, "everyone adds the top card")
+
+
+@ground
+def kuraz_lets_the_owners_of_the_destroyed_cards_draw():
+	d = scene((57666212, 0, "hand"), (FILLER, 0, "mzone", 0), (WARRIOR, 6, "mzone"), (WARWOLF, 7, "mzone"), *[(FILLER, s, "deck") for s in SEATS * 3])
+	stage(d, Play([], yes=True, select_card=lambda duel, m: resp_cards(list(range(m.data["max"])))), lua=IN_STANDBY % "Duel.SpecialSummon(Duel.GetFieldGroup(tp,LOCATION_HAND,0):Filter(Card.IsCode,nil,57666212),0,tp,tp,true,true,POS_FACEUP)")
+	lost = {s: len(d.cards(s, "grave")) for s in SEATS}
+	eq((sum(lost.values()), {s: len(d.cards(s, "hand")) - (s == 0) for s in SEATS}), (2, lost), "cards drawn, as many as each player lost")
+
+
+@ground
+def grave_of_enkindling_brings_back_a_monster_of_everyone():
+	d, p = battle_scene(7, (84136000, 0, "szone", 0, 8), (WARRIOR, 0, "mzone"), (FILLER, 1, "mzone"), (FILLER, 6, "mzone"), (WARWOLF, 7, "mzone"), *[(WARRIOR, s, "grave") for s in SEATS], attack=WARWOLF, answers={0: 84136000}, opponent=0,
+	                    select_card=lambda duel, m: resp_cards([[c["con"] for c in m.data["cards"]].index(0) if 0 in [c["con"] for c in m.data["cards"]] else 0]))
+	play(d, p, 300)
+	eq({s: sum(c[1] == WARRIOR for c in d.cards(s, "mzone")) for s in SEATS}, dict.fromkeys(SEATS, 1), "monsters back")
+
+
+@ground
+def mecha_dog_marron_hurts_everyone_or_one_opponent():
+	d = scene((94667532, 0, "mzone"))
+	stage(d, Play([], opponent=6), lua=IN_STANDBY % "Duel.Destroy(Duel.GetFieldGroup(tp,LOCATION_MZONE,0),REASON_EFFECT)")
+	eq(d.lp(), {0: 8000, 1: 8000, 6: 7000, 7: 8000}, "not destroyed by battle: one opponent")
+
+
+@ground
+def seventh_emperors_damage_for_the_own_hand():
+	d = scene((83888009, 0, "hand"), *[(FILLER, s, "hand") for s in (1, 6, 6, 7, 7, 7)])
+	d.start()
+	d.lua("""local e=Effect.CreateEffect(Duel.GetFieldGroup(0,LOCATION_HAND,0):GetFirst()) e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE+PHASE_END)
+e:SetCountLimit(1) e:SetOperation(c83888009.damop) Duel.RegisterEffect(e,0)""")
+	p = Play([])
+	d.run(p, max_prompts=60, until=lambda duel, m: duel.lp()[7] < 8000)
+	eq(d.lp(), {0: 8000 - 300 * len(d.cards(0, "hand")), 1: 7700, 6: 7400, 7: 7100}, "LP")
 
 
 @ground

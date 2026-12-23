@@ -2942,7 +2942,9 @@ LUA_STATIC_FUNCTION(SetOperationInfo) {
 		opt.op_cards = pduel->new_group(pobj);
 		// spear creting and similar stuff, they set CATEGORY_SPECIAL_SUMMON with PLAYER_ALL to increase the summon counters
 		// and the core always assume the group is exactly 2 cards
-		if(cate == 0x200 && playerid == PLAYER_ALL && opt.op_cards->container.size() != 2)
+		// (with more players there is one card for each of them)
+		if(cate == 0x200 && playerid == PLAYER_ALL && opt.op_cards->container.size() != 2
+		   && !(pduel->game_field->table.multi && opt.op_cards->container.size() > 2))
 			lua_error(L, "Called Duel.SetOperationInfo with CATEGORY_SPECIAL_SUMMON and PLAYER_ALL but the group size wasn't exactly 2.");
 		opt.op_cards->is_readonly = true;
 	}

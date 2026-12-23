@@ -20,6 +20,10 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   battled     about the opponent that the monster battled
   then_everyone  "your opponent ..., then each player ...": the chosen opponent, and everyone after the "then"
   or_everyone    "your opponent can ... to negate this effect, otherwise both players ..."
+  or_around      the same, where cards then go from one player to another
+  all_everyone   one operation for "your opponent" and for "both players": everyone when it is about PLAYER_ALL
+  own_part    "each player ... for each of the cards they controlled": each player only does the part of the
+              script about themselves
   apart       an effect that isn't activated ("each time your opponent ...") and does something to
               the opponent: it runs for each opponent that meets the condition
   noted       the same, when it is done after the chain, from flags left on the card ("notes")
@@ -77,6 +81,8 @@ CORRECTIONS = {
 	61622107: {"activate": "together"},		# Bubble Crash: down to 5 cards for each player
 	78679226: {"activate": "again"},		# Future Silence: up to 6 cards in each hand
 	59094601: {"activate": "again"},		# The Revived Sky God: the same
+	83888009: {"damop": "together"},		# Rebirth of the Seventh Emperors: for each card in that player's hand
+	57666212: {"operation": "own_part"},	# Kuraz the Light Monarch: for each of the cards that player controlled
 	5141117: {"mixed": "one"},				# "1 card in the Field Zone and 1 monster your opponent controls or in their GY"
 }
 OWN_TURN = re.compile(r"\byour next (?:turn|(?:\d )?(?:draw|standby|main|battle|end) phase)", re.I)
@@ -213,7 +219,22 @@ def sides(op):
 		if name in ACTIONS:
 			mine[name] += "tp" in args
 			theirs[name] += "1-tp" in args
+			# "Duel.DiscardDeck(0,1) Duel.DiscardDeck(1,1)"
+			mine[name] += args[:1] == ["0"]
+			theirs[name] += args[:1] == ["1"]
 	return +mine, +theirs
+
+
+def same_cards(op):
+	"""Whether the operation looks at the same cards of tp and of 1-tp, on their own, to do the same with both."""
+	groups = set(re.findall(r"Duel\.(Get\w*Group\((?:tp|1-tp),(?!0)[^()]*\))", op))
+	return any(g.replace("1-tp", "tp") in groups for g in groups if "1-tp" in g)
+
+
+def same_targets(target):
+	"""Whether both players target the same among their own cards."""
+	picks = {re.sub(r"\s", "", ",".join(args)) for name, args, _ in calls(target) if name == "SelectTarget"}
+	return any(p.replace("1-tp", "tp") in picks for p in picks if p.startswith("1-tp"))
 
 
 def is_symmetric(op):
@@ -336,12 +357,17 @@ def classify(card):
 		if helpers := each_text and not symmetric and helpers_for_each(op):
 			rules.update({h: "each" for h in helpers})
 			symmetric = True
+		looks_alike = each_text and not symmetric and same_cards(op)
 		if symmetric and goes_around(op) and each_text:
 			rule = "around"
 		elif symmetric and (each_text or not card.text or ("PLAYER_ALL" in target and not YOURS.search(card.text) and "to both players' fields" not in card.text)):
-			rule = "together" if is_identical(op) and not only_life_points(op) else "everyone"
+			rule = "all_everyone" if re.search(r"==\s*PLAYER_ALL\s*then", op) else "together" if is_identical(op) and not only_life_points(op) else "everyone"
 			if not each_text:
 				notes.append(f"{name}: both players in the script, but the text doesn't say \"each player\"")
+		elif looks_alike:
+			rule = "together" if re.search(r"GetFirst|Select", op) else "everyone"
+		elif each_text and not uses and same_targets(target):
+			rule = "everyone"  # "each player targets 1 monster in their GY"
 		elif re.search(r"GetBattledGroup", condition + target + op) and (uses or declared):
 			rule = "battled"
 		elif "affects" in uses and not declared:
@@ -354,6 +380,8 @@ def classify(card):
 				notes.append(f"{name}: the script affects the opponent, but the text doesn't mention one")
 		elif each_text and goes_around(op):
 			notes.append(f"{name}: cards change hands, but the script isn't the same for both players")
+		if rule == "around" and OR_EACH.search(card.text) and "SelectYesNo(1-tp" in op:
+			rule = "or_around"
 		if rule in (None, "everyone", "together", "activation"):
 			if THEN_EACH.search(card.text) and re.search(r"Duel\.(?:BreakEffect|Recover)\(", op) and EACH_PART.search(op):
 				rule = "then_everyone"

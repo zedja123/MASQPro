@@ -469,6 +469,7 @@ function ring_call(name,f,spec,...)
 	if player==1 then
 		run.mirrored[key]=(run.mirrored[key] or 0)+1
 		local res=Seat.Pause("mirror",key,run.mirrored[key])
+		if res and res.skip then return end
 		if res then return unpack(res,1,res.n) end
 		-- that run hasn't done it: this one does, and that run will take the result if it gets to it
 		res=pack(f(...))
@@ -558,8 +559,18 @@ for _,name in ipairs{"BreakEffect","Recover"} do
 		return f(...)
 	end
 end
+local chain_info=Duel.GetChainInfo
+function Duel.GetChainInfo(...)
+	local res=pack(chain_info(...))
+	for i=1,res.n do
+		if res[i]==PLAYER_ALL and select(i+1,...)==CHAININFO_TARGET_PLAYER then switch_to_everyone("all") end
+	end
+	return unpack(res,1,res.n)
+end
 local yes_or_no=Duel.SelectYesNo
 function Duel.SelectYesNo(...)
+	-- cards go around unless one opponent says yes: only that opponent is asked
+	if ring and ring.refusal and (...)==1 then return (Seat.Pause("refusal",nil,pack(...))) end
 	local res=yes_or_no(...)
 	if not res then switch_to_everyone("no") end
 	return res
@@ -619,12 +630,12 @@ local function same_card(runs)
 	end
 	return true
 end
-function Seat.Together(f,around)
+function Seat.Together(f,around,refusal,own_part)
 	return function(e,...)
 		if ring or not Seat.Self() then return f(e,...) end
 		local previous,seats=Seat.Get(),Seat.Players()
 		local me=seats[1]
-		local cur={}
+		local cur={refusal=refusal}
 		local runs={}
 		for i,seat in ipairs(seats) do
 			runs[i]={seat=seat,thread=Seat.Thread(f),own={},mirrored={},paid={}}
@@ -656,7 +667,34 @@ function Seat.Together(f,around)
 		for _,run in ipairs(runs) do
 			if around and not run.wait then return finish() end
 		end
+		-- "your opponent can ... to negate this effect, otherwise ...": the opponents who can are those asked
+		local function refuse()
+			local asking,seats={},{}
+			for _,run in ipairs(runs) do
+				if run.wait=="refusal" then
+					asking[run.next.seat]=run
+					if run.next.seat~=me then seats[#seats+1]=run.next.seat end
+				end
+			end
+			if not next(asking) then return false end
+			cur.refusal=nil
+			local no=true
+			if #seats>0 then
+				Seat.Set(LAZY,me)
+				Seat.Ask(seats)
+				local run=asking[Seat.Get()]
+				if yes_or_no(unpack(run.args,1,run.args.n)) then
+					no,runs=false,{run}
+					advance(run,true)
+				end
+			end
+			if no then
+				for _,run in pairs(asking) do advance(run,false) end
+			end
+			return true
+		end
 		local function step()
+			if cur.refusal and refuse() then return true end
 			for _,run in ipairs(runs) do
 				if run.wait=="choice" then advance(run) return true end
 				if run.wait=="mirror" then
@@ -666,7 +704,10 @@ function Seat.Together(f,around)
 			end
 			for _,run in ipairs(runs) do
 				local other=run.next
-				if run.wait=="mirror" and not (other.wait=="move" and other.name==run.name) then advance(run) return true end
+				if run.wait=="mirror" and not (other.wait=="move" and other.name==run.name) then
+					if own_part then advance(run,{n=0,skip=true}) else advance(run) end
+					return true
+				end
 			end
 			local moving={}
 			for _,run in ipairs(runs) do
@@ -755,7 +796,7 @@ end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
 Seat.Rules={}
-local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,battled=3,all=4,own_monsters=5}
+local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,or_around=2,own_part=2,all_everyone=1,battled=3,all=4,own_monsters=5}
 setmetatable(Seat.ByFunction,{__mode="k"})
 -- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
 -- condition runs for each player alone ("me", with no opponent), and the target and the operation run
@@ -871,9 +912,12 @@ end
 local function with_rule(f,rule,card_rules)
 	if rule=="condition_alone" or rule=="alone" then f=Seat.EachAlone(f,rule=="condition_alone",card_rules.masks) end
 	if rule=="around" or rule=="together" then f=Seat.Together(f,rule=="around") end
+	if rule=="own_part" then f=Seat.Together(f,false,false,true) end
+	if rule=="or_around" then f=Seat.Together(f,true,true) end
 	if rule=="again" then f=Seat.Again(f) end
 	if rule=="everyone" then f=everyone(f) end
 	if rule=="then_everyone" then f=everyone_from("then")(f) end
+	if rule=="all_everyone" then f=everyone_from("all")(f) end
 	if rule=="or_everyone" then f=everyone_from("no")(f) end
 	if rule=="each" then f=each(f) end
 	if rule=="apart" then f=Seat.Apart(f) end
