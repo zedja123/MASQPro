@@ -469,9 +469,9 @@ void Ranked::CreateWindows() {
 	const auto addText = [&](const irr::core::recti& rect, irr::gui::IGUIWindow* parent) {
 		return env->addStaticText(L"", rect, false, true, parent);
 	};
-	window = addWindow(Scale(240, 150, 780, 480), Str(7170, L"Ranked"));
+	window = addWindow(Scale(240, 134, 780, 496), Str(7170, L"Ranked"));
 	text_alone = Scale(15, 35, 525, 185);
-	text_below = Scale(15, 157, 525, 185);
+	text_below = Scale(15, 189, 525, 217);
 	stText = addText(text_alone, window);
 	const epro::wstringview headers[]{ L"", Str(7197, L"Deck"), Str(7198, L"Rating"), Str(7199, L"Won-lost-drawn"), Str(7200, L"Place") };
 	static constexpr irr::s32 columns[]{ 15, 175, 340, 390, 490, 530 };
@@ -506,14 +506,14 @@ void Ranked::CreateWindows() {
 		imgMenuPhoto = env->addImage(Scale(3, 3, 27, 27), mainGame->btnAccount);
 		imgMenuPhoto->setUseAlphaChannel(true);
 	}
-	stStatus = addText(Scale(15, 190, 525, 235), window);
+	stStatus = addText(Scale(15, 222, 525, 267), window);
 	ebCode = env->addEditBox(L"", Scale(15, 145, 165, 170), true, window, EDITBOX_RANKED_CODE);
 	ebCode->setMax(12);
 	ebCode->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-	btnMain = env->addButton(Scale(15, 245, 265, 280), window, BUTTON_RANKED_MAIN, L"");
-	btnAccount = env->addButton(Scale(275, 245, 525, 280), window, BUTTON_RANKED_SIGN_OUT, L"");
-	btnDelete = env->addButton(Scale(15, 287, 265, 317), window, BUTTON_RANKED_DELETE, Str(7171, L"Delete account").data());
-	btnBack = env->addButton(Scale(275, 287, 525, 317), window, BUTTON_RANKED_BACK, Str(7172, L"Back").data());
+	btnMain = env->addButton(Scale(15, 277, 265, 312), window, BUTTON_RANKED_MAIN, L"");
+	btnAccount = env->addButton(Scale(275, 277, 525, 312), window, BUTTON_RANKED_SIGN_OUT, L"");
+	btnDelete = env->addButton(Scale(15, 319, 265, 349), window, BUTTON_RANKED_DELETE, Str(7171, L"Delete account").data());
+	btnBack = env->addButton(Scale(275, 319, 525, 349), window, BUTTON_RANKED_BACK, Str(7172, L"Back").data());
 	prompt = addWindow(Scale(330, 220, 690, 390), Str(7173, L"Your match is ready"));
 	stPrompt = addText(Scale(15, 35, 345, 120), prompt);
 	btnJoin = env->addButton(Scale(15, 125, 175, 157), prompt, BUTTON_RANKED_JOIN, Str(7174, L"Join").data());

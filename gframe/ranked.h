@@ -158,7 +158,7 @@ private:
 	std::string shown; // match in the prompt
 	bool return_here{ false };
 	bool return_to_rooms{ false };
-	// A line for each ranking: the service has three.
+	// A line for each ranking: the service has four.
 	struct Row {
 		std::string id;
 		std::wstring deck; // chosen the last time
@@ -166,7 +166,7 @@ private:
 		irr::gui::IGUIComboBox* cbDeck{ nullptr };
 		std::array<irr::gui::IGUIStaticText*, 3> stNumbers{}; // rating, matches, place
 	};
-	std::array<Row, 3> rows;
+	std::array<Row, 4> rows;
 	std::array<irr::gui::IGUIStaticText*, 5> stHeaders{};
 	irr::core::recti text_alone, text_below;
 	irr::gui::IGUIStaticText* stText{ nullptr };
