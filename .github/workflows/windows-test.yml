@@ -166,13 +166,26 @@ jobs:
           Shot "start-$i"
           if ($p.HasExited) { throw "MASQPro closed with code $($p.ExitCode)" }
         }
+        Click 305 56
+        Start-Sleep 2
+        Shot 'version'
+        Click 305 56
+        Start-Sleep 1
         Click 518 238
         Start-Sleep 5
+        Click 545 110
+        Start-Sleep 1
         Shot 'servers'
-        Get-ChildItem C:\MASQPro\repositories
-        # The core in use must be the one of MASQPro, not the one of a repository.
-        & C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -Command "(Get-Process MASQPro).Modules | Where-Object ModuleName -like 'ocgcore*' | ForEach-Object FileName" | Tee-Object -Variable core
-        if ("$core" -ne 'C:\MASQPro\ocgcore.dll') { throw "Wrong core: $core" }
+        Click 545 110
+        Start-Sleep 1
+        Click 545 230
+        Start-Sleep 1
+        Shot 'lists'
+        # The core in use must be the one of MASQPro, not the one of a repository: Windows keeps a used file closed.
+        function InUse($path) { try { [IO.File]::Open($path, 'Open', 'ReadWrite', 'None').Close(); $false } catch [System.Management.Automation.MethodInvocationException] { $true } }
+        $cores = Get-ChildItem C:\MASQPro -Recurse -Filter ocgcore.dll | ForEach-Object { [pscustomobject]@{ InUse = InUse $_.FullName; Path = $_.FullName } }
+        $cores | Format-Table -AutoSize
+        if ("$(($cores | Where-Object InUse).Path)" -ne 'C:\MASQPro\ocgcore.dll') { throw 'Wrong core' }
         Stop-Process $p
     - name: Keep the log
       if: always()
