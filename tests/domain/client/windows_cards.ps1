@@ -25,7 +25,7 @@ $origin = New-Object Win.Window+Point
 function Point-At($x, $y) { [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point ($origin.X + $x), ($origin.Y + $y) }
 function Press($x, $y) { Click ($origin.X + $x) ($origin.Y + $y) }
 Shot 'cards-menu'
-Press 509 385   # Replays
+Press 509 420   # Replays
 Start-Sleep 2
 Press 349 142   # the only replay
 Start-Sleep 1
