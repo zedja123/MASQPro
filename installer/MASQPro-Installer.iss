@@ -76,6 +76,7 @@ Name: "{app}\fonts"
 ;=====================================================
 
 ; Whoever installs over an earlier version keeps the settings.
+Source: "{#GameDir}\*"; Excludes: "\config\system.conf"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#GameDir}\config\system.conf"; DestDir: "{app}\config"; Flags: onlyifdoesntexist
 
 [Icons]
