@@ -382,7 +382,8 @@ local function wrap(name,f,spec)
 			if opponent==ALL or not sides or sides[1]==0 then return f(...) end
 			local mine,theirs=select(sides[2],...),select(sides[3],...)
 			if (select(sides[1],...))~=0 or is_set(mine) or not is_set(theirs) then return f(...) end
-			if not Seat.CanAsk() then return f(...) end
+			-- (a condition is met by any opponent, so nobody is declared for it)
+			if not Seat.CanAsk() or name:find("^Duel%.IsExisting") then return f(...) end
 			Seat.Ask(fitting(name,f,...))
 			return f(...)
 		end

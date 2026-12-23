@@ -380,6 +380,7 @@ R[25926710]={mlop="everyone"}
 R[25988873]={spop="all"}
 R[26205777]={operation="activation"}
 R[26259179]={spop="activation"}
+R[26273196]={desop="activation"}
 R[26302107]={atkop="activation"}
 R[26443791]={atkop="activation"}
 R[26495087]={tgop="activation"}

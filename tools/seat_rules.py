@@ -184,7 +184,11 @@ class Card:
 def opponent_uses(body, conditions=False):
 	"""How a function uses "my opponent": 'answers' or 'affects', one per use ("conditions": also what it only checks)."""
 	uses = []
+	# "local p=won and 1-tp or tp", or "p=1-tp" in one branch
+	maybe = set(re.findall(r"\b(\w+)\s*=[^=\n][^\n]*\b(?:and|or)\s+1-tp\b(?!\s*[,.)])", body)) | set(re.findall(r"\b(\w+)\s*=\s*1-tp\b", body))
 	for name, args, _ in calls(body):
+		if name in ("Damage", "Recover", "Draw", "DiscardDeck") and args[0] in maybe:
+			uses.append("affects")
 		if not conditions and name in ("IsExistingMatchingCard", "IsExistingTarget"):
 			continue  # only a condition: any opponent who meets it is enough, and nobody is declared
 		for i, a in enumerate(args):
@@ -383,7 +387,7 @@ def classify(card):
 			rule = "battled"
 		elif "affects" in uses and not declared:
 			rule = "activation"
-			if card.text and (THEIRS.search(card.text) or "either player's Deck" in card.text and not YOURS.search(card.text)):
+			if card.text and (THEIRS.search(card.text) or re.search(r"\beither player's Deck\b|\bmake 1 player\b", card.text) and not YOURS.search(card.text)):
 				rule = None
 			elif "SpecialSummon" in op and TO_EITHER.search(card.text):
 				rule = None  # that opponent is only needed when the monster goes to the other field
