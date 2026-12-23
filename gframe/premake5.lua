@@ -39,6 +39,9 @@ local ygopro_config=function(static_core)
 	if _OPTIONS["covers"] then
 		defines { 'DEFAULT_COVER_URL="' .. _OPTIONS["covers"] .. '"' }
 	end
+	if _OPTIONS["domain-pics"] then
+		defines { 'DEFAULT_DOMAIN_PIC_URL="' .. _OPTIONS["domain-pics"] .. '"' }
+	end
 	if _OPTIONS["discord"] and not os.istarget("ios") then
 		defines { 'DISCORD_APP_ID="' .. _OPTIONS["discord"] .. '"' }
 	end

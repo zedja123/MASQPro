@@ -37,6 +37,11 @@ newoption {
 	description = "Default URL for cover images"
 }
 newoption {
+	trigger = "domain-pics",
+	value = "url_template",
+	description = "Default URL for card images with the text for Domain with 3 or 4 players"
+}
+newoption {
 	trigger = "prebuilt-core",
 	value = "path",
 	description = "Path to library folder containing libocgcore"

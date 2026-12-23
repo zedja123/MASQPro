@@ -2120,9 +2120,13 @@ bool Game::MainLoop() {
 			if(dInfo.isInDuel)
 				dField.RefreshAllCards();
 		}
-		// the card in the information panel changes its text when such a duel starts or ends
-		if(std::exchange(current_domain_texts, dInfo.ShowsDomainTexts()) != dInfo.ShowsDomainTexts() && showingcard)
-			ShowCardInfo(showingcard, true);
+		// cards change their image, and the one in the information panel its text, when such a duel starts or ends
+		if(std::exchange(current_domain_texts, dInfo.ShowsDomainTexts()) != dInfo.ShowsDomainTexts()) {
+			imageManager.SetDomainPics(current_domain_texts);
+			ClearTextures();
+			if(showingcard)
+				ShowCardInfo(showingcard, true);
+		}
 		if(const auto view = dField.next_front_view.exchange(0))
 			dField.SetFrontView(view);
 		if(dInfo.isInDuel) {

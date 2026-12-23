@@ -79,11 +79,18 @@ void DataHandler::LoadPicUrls() {
 #else
 							continue;
 #endif
+						} else if(type == "domain") {
+#ifdef DEFAULT_DOMAIN_PIC_URL
+							imageDownloader->AddDownloadResource({ DEFAULT_DOMAIN_PIC_URL, imgType::DOMAIN_ART });
+#else
+							continue;
+#endif
 						}
 					} else {
 						imageDownloader->AddDownloadResource({ url, type == "field" ?
 																imgType::FIELD : (type == "pic") ?
-																imgType::ART : imgType::COVER });
+																imgType::ART : (type == "domain") ?
+																imgType::DOMAIN_ART : imgType::COVER });
 					}
 				}
 				catch(const std::exception& e) {

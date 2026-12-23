@@ -17,6 +17,7 @@ enum imgType {
 	ART,
 	FIELD,
 	COVER,
+	DOMAIN_ART, // the card with its text for Domain with 3 or 4 players
 	THUMB
 };
 #endif
@@ -39,6 +40,8 @@ public:
 	downloadStatus GetDownloadStatus(uint32_t code, imgType type);
 	epro::path_stringview GetDownloadPath(uint32_t code, imgType type);
 	void AddToDownloadQueue(uint32_t code, imgType type);
+	// name (without extension) of the image of a card with its Domain text, empty if the text is the printed one
+	const std::string& GetDomainPicName(uint32_t code);
 private:
 	struct downloadParam {
 		uint32_t code;
@@ -50,10 +53,12 @@ private:
 	};
 	using downloading_map = std::map<uint32_t/*code*/, downloadReturn>; /*if the value is not found, the download hasn't started yet*/
 	void DownloadPic();
-	downloading_map downloading_images[3];
+	downloading_map downloading_images[4];
 	std::deque<downloadParam> to_download;
 	std::pair<std::atomic<int>, std::atomic<int>> sizes[3];
 	epro::mutex pic_download;
+	epro::mutex domain_names_lock;
+	std::map<uint32_t/*code*/, std::string> domain_names;
 	epro::condition_variable cv;
 	bool stop_threads;
 	std::vector<PicSource> pic_urls;

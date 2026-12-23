@@ -7,6 +7,7 @@
 #include "file_stream.h"
 #include "fmt.h"
 #include "curl.h"
+#include "data_manager.h"
 
 namespace ygo {
 
@@ -137,8 +138,14 @@ void ImageDownloader::DownloadPic() {
 				name.append(EPRO_TEXT("_c"));
 				break;
 			}
+			case imgType::DOMAIN_ART: {
+				dest = EPRO_TEXT("./pics/domain/{}"sv);
+				name.append(EPRO_TEXT("_d"));
+				break;
+			}
 		}
-		auto dest_folder = epro::format(dest, code);
+		const auto pic_name = type == imgType::DOMAIN_ART ? GetDomainPicName(code) : epro::format("{}", code);
+		auto dest_folder = epro::format(dest, Utils::ToPathString(pic_name));
 		CURLcode res{ static_cast<CURLcode>(1) };
 		for(auto& src : pic_urls) {
 			if(src.type != type)
@@ -151,7 +158,7 @@ void ImageDownloader::DownloadPic() {
 				}
 				continue;
 			}
-			SetPayloadAndUrl(epro::format(src.url, code), fp);
+			SetPayloadAndUrl(epro::format(src.url, pic_name), fp);
 			res = curl_easy_perform(curl);
 			fclose(fp);
 			if(res == CURLE_OK) {
@@ -174,6 +181,23 @@ void ImageDownloader::DownloadPic() {
 		} else
 			map_elem.status = downloadStatus::DOWNLOAD_ERROR;
 	}
+}
+// <passcode>-<FNV-1a of the Domain text>, the same as in tools/domain_images/cards.py: a corrected text has a new
+// name, so the image of an older text is never shown
+const std::string& ImageDownloader::GetDomainPicName(uint32_t code) {
+	std::lock_guard<epro::mutex> lk(domain_names_lock);
+	const auto found = domain_names.find(code);
+	if(found != domain_names.end())
+		return found->second;
+	auto& name = domain_names[code];
+	const auto text = gDataManager->GetDomainText(code);
+	if(!text.empty()) {
+		uint32_t hash = 0x811c9dc5;
+		for(const auto c : text)
+			hash = (hash ^ static_cast<uint8_t>(c)) * 0x01000193;
+		name = epro::format("{}-{:08x}", code, hash);
+	}
+	return name;
 }
 void ImageDownloader::AddToDownloadQueue(uint32_t code, imgType type) {
 	if(type == imgType::THUMB)

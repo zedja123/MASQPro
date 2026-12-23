@@ -547,6 +547,7 @@ namespace ygo {
 		createResourceDirAndLogIfFailure(MakeDirectory, EPRO_TEXT("pics"));
 		createResourceDirAndLogIfFailure(MakeDirectory, EPRO_TEXT("pics/field"));
 		createResourceDirAndLogIfFailure(MakeDirectory, EPRO_TEXT("pics/cover"));
+		createResourceDirAndLogIfFailure(MakeDirectory, EPRO_TEXT("pics/domain"));
 		createResourceDirAndLogIfFailure(MakeDirectory, EPRO_TEXT("pics/temp/"));
 		createResourceDirAndLogIfFailure(ClearDirectory, EPRO_TEXT("pics/temp/"));
 		createResourceDirAndLogIfFailure(MakeDirectory, Replay::GetReplayFolder());

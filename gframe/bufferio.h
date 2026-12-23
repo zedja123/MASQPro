@@ -176,7 +176,7 @@ public:
 	}
 	static std::wstring DecodeUTF8(epro::stringview source) {
 		std::wstring res(source.size() + 1, '\0');
-		res.resize(DecodeUTF8internal<false>(source.data(), &res[0]));
+		res.resize(DecodeUTF8internal<false>(source, &res[0]));
 		return res;
 	}
 	// UTF-16 to UTF-16/UTF-32
