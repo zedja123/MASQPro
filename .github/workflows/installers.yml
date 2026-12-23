@@ -246,7 +246,8 @@ jobs:
     needs: [Windows, Apple-program]
     # A failure of iOS must not stop macOS.
     if: ${{ !cancelled() && needs.Windows.result == 'success' }}
-    runs-on: macos-15
+    # GitHub often has no free Mac with an Apple chip.
+    runs-on: macos-15-intel
     steps:
     - uses: actions/checkout@v6
     - uses: actions/download-artifact@v4
