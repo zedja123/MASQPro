@@ -205,6 +205,20 @@ void Game::DrawSideCard(const ClientCard* pcard, const irr::core::recti& cell) {
 		Outline(pcard->is_selected ? 0xffff8000 : skin::DUELFIELD_SELECTABLE_CARD_OUTLINE_VAL);
 	else if(pcard->is_showequip || pcard->is_showtarget || pcard->is_showchaintarget)
 		Outline(skin::DUELFIELD_LINKED_VAL);
+	// a tick, for who can't tell the two colors apart
+	if(pcard->is_selectable && pcard->is_selected) {
+		const auto size = std::max(static_cast<irr::s32>(length * 0.4f), 8);
+		const irr::core::recti badge{ card.LowerRightCorner.X - size, card.UpperLeftCorner.Y, card.LowerRightCorner.X, card.UpperLeftCorner.Y + size };
+		driver->draw2DRectangle(0xff000000, badge);
+		const auto Point = [&](int x, int y) {
+			return irr::core::vector2di{ badge.UpperLeftCorner.X + size * x / 10, badge.UpperLeftCorner.Y + size * y / 10 };
+		};
+		const auto thickness = std::max(size / 6, 2);
+		for(irr::core::vector2di shift{ 0, -thickness / 2 }; shift.Y < thickness - thickness / 2; ++shift.Y) {
+			driver->draw2DLine(Point(2, 5) + shift, Point(4, 8) + shift, 0xffffffff);
+			driver->draw2DLine(Point(4, 8) + shift, Point(8, 3) + shift, 0xffffffff);
+		}
+	}
 }
 void Game::DrawSideBoard(int view) {
 	irr::core::recti board;

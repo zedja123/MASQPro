@@ -755,7 +755,27 @@ void Game::DrawStatus(ClientCard* pcard) {
 	const auto padding_1111 = Resize(1, 1, 1, 1);
 	const auto padding_1011 = Resize(1, 0, 1, 1);
 
+	// A triangle above a raised value, or upside down below a lowered one: the color alone doesn't tell everyone.
+	const auto DrawChange = [&](int32_t value, int32_t base, int left, int width, irr::video::SColor color) {
+		if(value == base)
+			return;
+		const bool raised = value > base;
+		const int rows = std::max(static_cast<int>(atk.Height) / 4, 3);
+		const int center = left + width / 2;
+		// the line of text has some empty space over and under the digits
+		const int top = raised ? y1 - rows + static_cast<int>(atk.Height) / 8 : y1 + static_cast<int>(atk.Height) - static_cast<int>(atk.Height) / 16;
+		const auto Triangle = [&](int border, irr::video::SColor fill) {
+			for(int row = -border; row < rows + border; ++row) {
+				const int half = std::min(std::max(raised ? row : rows - 1 - row, 0), rows - 1) + border;
+				driver->draw2DRectangle(fill, { center - half, top + row, center + half + 1, top + row + 1 });
+			}
+		};
+		Triangle(1, 0xff000000);
+		Triangle(0, color);
+	};
+
 	if(pcard->type & TYPE_LINK) {
+		DrawChange(pcard->attack, pcard->base_attack, x1 - static_cast<int>(atk.Width / 2), atk.Width, GetAtkColor());
 		DrawShadowText(adFont, pcard->atkstring, irr::core::recti(x1 - std::floor(atk.Width / 2), y1, x1 + std::floor(atk.Width / 2), y1 + 1),
 					   padding_1111, GetAtkColor(), 0xff000000, true);
 	} else {
@@ -764,6 +784,8 @@ void Game::DrawStatus(ClientCard* pcard) {
 					   padding_1111, GetAtkColor(), 0xff000000);
 		DrawShadowText(adFont, pcard->defstring, irr::core::recti(x1 + half_slash_width + slash.Width, y1, x1 - half_slash_width, y1 + 1),
 					   padding_1111, GetDefColor(), 0xff000000);
+		DrawChange(pcard->attack, pcard->base_attack, x1 - half_slash_width - atk.Width - slash.Width, atk.Width, GetAtkColor());
+		DrawChange(pcard->defense, pcard->base_defense, x1 + half_slash_width + slash.Width, adFont->getDimensionustring(pcard->defstring).Width, GetDefColor());
 	}
 
 	if (pcard->level != 0 && pcard->rank != 0) {
