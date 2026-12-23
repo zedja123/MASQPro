@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       discord:
-        description: Discord Application ID, to test the status and the invites
+        description: Another Discord Application ID (public) for the status and the invites
         required: false
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
       DXSDK_DIR: /c/d3d9sdk/
       VCPKG_ROOT: /c/vcpkg2
       ARCH: x86
-      DISCORD_APP_ID: ${{ inputs.discord || vars.DISCORD_APP_ID }}
+      DISCORD_APP_ID: ${{ inputs.discord || vars.DISCORD_APP_ID || '1523725249252687953' }}
       PICS_URL: ${{ secrets.PICS_URL }}
       FIELDS_URL: ${{ secrets.FIELDS_URL }}
       COVERS_URL: ${{ secrets.COVERS_URL }}
