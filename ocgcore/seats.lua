@@ -1305,6 +1305,31 @@ function Seat.One(f)
 	end
 end
 
+-- "then if your opponent controls 2 or more monsters, you can ...": one opponent who meets the condition is enough,
+-- so what the script counts is what the opponent with the most has
+local one_is_enough=setmetatable({},{__mode="k"})
+for name,player in pairs{GetFieldGroupCount=1,GetMatchingGroupCount=2,GetLP=1,GetCustomActivityCount=2} do
+	local count=Duel[name]
+	local most=of_each(function(f,_,...) return (f(...)) end,math.max)
+	Duel[name]=function(...)
+		if not one_is_enough[Seat.Running()] then return count(...) end
+		local about=name=="GetLP" or name=="GetCustomActivityCount"
+		about=about and select(player,...)==1 or not about and not is_set((select(player+1,...))) and is_set((select(player+2,...)))
+		if not about then return count(...) end
+		return most(count,...)
+	end
+end
+function Seat.Any(f)
+	return function(...)
+		if not Seat.Self() then return f(...) end
+		local thread=Seat.Running()
+		one_is_enough[thread]=true
+		local res=pack(f(...))
+		one_is_enough[thread]=nil
+		return unpack(res,1,res.n)
+	end
+end
+
 -- "If both players have 5 or more monsters in their GYs": every opponent
 function Seat.Every(f)
 	return function(...)
@@ -1341,6 +1366,7 @@ local function with_rule(f,rule,card_rules)
 	if rule=="field_pairs" then f=Seat.FieldPairs(f) end
 	if rule=="one" then f=Seat.One(f) end
 	if rule=="every" then f=Seat.Every(f) end
+	if rule=="any" then f=Seat.Any(f) end
 	if rule=="chosen" then same_opponent[f]=true end
 	if rules[rule] then Seat.ByFunction[f]=rules[rule] end
 	return f

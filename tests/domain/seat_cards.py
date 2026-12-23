@@ -1927,15 +1927,47 @@ def chengying_banishes_from_the_field_and_gy_of_one_opponent():
 
 
 @ground
-def later_parts_of_fusion_and_ritual_summons_choose_on_activation():
-	"""Ultimate Fusion: "Fusion Summon ..., then, you can destroy cards your opponent controls"."""
+def after_then_the_opponent_is_chosen_while_resolving():
+	"""Nothing before "then" is about an opponent, so that part chooses one: Ultimate Fusion, and Xyz Reflect without "you can"."""
+	def chosen(p):
+		when, ask = [], p.on_select_opponent
+		p.on_select_opponent = lambda duel, m: when.append(MSG_CHAIN_SOLVING in [x.type for x in duel.messages]) or ask(duel, m)
+		return when
 	d = scene((71143015, 0, "hand"), (23995346, 0, "extra"), *[(FILLER, 0, "mzone", i) for i in range(3)], *one_each(seats=(1, 6, 7)))
 	d.start()
-	p, when = Play([71143015], opponent=6), []
-	ask = p.on_select_opponent
-	p.on_select_opponent = lambda duel, m: when.append(MSG_CHAIN_SOLVING in [x.type for x in duel.messages]) or ask(duel, m)
+	p = Play([71143015], opponent=6)
+	when = chosen(p)
 	play(d, p)
-	eq((when, [len(d.cards(s, "mzone")) for s in (1, 6, 7)]), ([False], [1, 0, 1]), "chosen while resolving, and monsters")
+	eq((when, [len(d.cards(s, "mzone")) for s in (1, 6, 7)]), ([True], [1, 0, 1]), "Ultimate Fusion: chosen while resolving, and monsters")
+	# "it gains 600 ATK, then you can destroy all monsters your opponent controls with lower original ATK"
+	d = scene((15725501, 0, "hand"), (70781052, 0, "mzone", 0), *one_each(seats=(1, 6, 7)))
+	d.start()
+	p = Play([15725501], opponent=6)
+	when = chosen(p)
+	play(d, p)
+	eq((when, [len(d.cards(s, "mzone")) for s in (1, 6, 7)]), ([True], [1, 0, 1]), "Makourai: chosen while resolving, and monsters")
+
+
+@ground
+def shaddoll_schism_chooses_after_the_fusion_summon():
+	"""Only an opponent with a monster of the same Attribute is offered."""
+	schism, construct, beast = 21011044, 20366274, 3717252
+	d = scene((schism, 0, "szone", 0, 10), (construct, 0, "extra"), (beast, 0, "mzone", 0), (FILLER, 0, "mzone", 1), (FILLER, 1, "mzone"), (WARWOLF, 6, "mzone"), (FILLER, 7, "mzone"))
+	p = Play([schism], opponent=7)
+	stage(d, p)
+	eq((p.asked, [monsters(d)[s] for s in (1, 6, 7)]), ([(0, [1, 7])], [1, 1, 0]), "asked, and monsters")
+
+
+@ground
+def one_opponent_is_enough_for_a_condition_after_then():
+	"""Whirlwind Fur Hire, "if your opponent controls 2 or more monsters": three opponents with 1 each aren't enough."""
+	whirlwind = 53557529
+	for monsters_of, summoned_monsters in (((1, 1, 1), 1), ((0, 2, 0), 2)):
+		d = scene((whirlwind, 0, "hand"), *[(WARWOLF, s, "mzone", i) for s, n in zip((1, 6, 7), monsters_of) for i in range(n)],
+			*[(c, 0, "deck") for c in (31467949, 36205132, 94073244)])
+		p = Play([whirlwind])
+		stage(d, p)
+		eq((p.asked, monsters(d)[0]), ([], summoned_monsters), f"asked, and monsters summoned {monsters_of}")
 
 
 @ground

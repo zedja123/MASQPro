@@ -26,6 +26,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   or_around      the same, where cards then go from one player to another
   all_everyone   one operation for "your opponent" and for "both players": everyone when it is about PLAYER_ALL
   facing      about a column of the opponent: the player in front
+  any         only a condition about "your opponent": one opponent who meets it is enough
   every       a condition about both players: every opponent has to meet it
   own_part    "each player ... for each of the cards they controlled": each player only does the part of the
               script about themselves
@@ -262,6 +263,51 @@ def checks_both(check):
 	return False
 
 
+OPPONENT = re.compile(r"\bopponents?\b", re.I)
+# conditions that only check something about an opponent: nobody is chosen for them
+IF_OPPONENT = re.compile(
+	r"\b(?:if|while|and) (?:only )?(?:your|an) opponent (?:controls?|has|have)\b[^,.;:()]*+(?!, (?:make them|[^.;]*\bthey (?:currently )?control|[^.;]*\bequal number)\b)"
+	r"|\b(?:if|while) you control (?:fewer|less|more)[^,.;:]*than your opponent[^,.;:]*"
+	r"|\bif your LP (?:is|are)[^,.;:]*than your opponent's"
+	r"|\b(?:during|in|if it is) (?:your|an) opponent's (?:turn|(?:Main|Battle|Draw|Standby|End) Phase(?: [12])?)", re.I)
+
+
+def resolutions(text):
+	"""The parts of each effect in the text: what comes before it resolves, and what it does then."""
+	text = re.sub(r"\s+", " ", text)
+	# ("... from your Deck. Then, you can ..." is still the same effect)
+	for effect in re.split(r"(?<=[.●])\s+(?!Then\b)|●", text):
+		# a colon or semicolon in a card name is inside quotes
+		plain = re.sub(r'"[^"]*"', lambda name: "_" * len(name[0]), effect)
+		at = max(plain.rfind(":"), plain.rfind(";")) + 1
+		yield effect[:at], effect[at:]
+
+
+def later_part(text):
+	"""When an effect gets to its opponent: "then" (after that word, so the opponent is chosen there) or "if" (only a condition)."""
+	found, involved = None, False
+	for before, effect in resolutions(text):
+		# (a sentence without a colon goes on with the effect before it)
+		if before:
+			involved = bool(OPPONENT.search(IF_OPPONENT.sub("", before + effect)))
+		elif involved:
+			continue
+		if not OPPONENT.search(effect) or OPPONENT.search(IF_OPPONENT.sub("", before)):
+			continue
+		left = IF_OPPONENT.sub("", effect)
+		first = OPPONENT.search(left)
+		if not first:
+			found = found or "if"
+		elif re.search(r"\bthen\b", left[:first.start()], re.I):
+			return "then"
+	return found
+
+
+def only_counts(op):
+	"""Whether the operation only counts cards of the opponent."""
+	return "affects" not in opponent_uses(re.sub(r"\bDuel\.Get(?:LP|(?:FieldGroup|MatchingGroup|CustomActivity|Activity)Count)\(", "Duel.IsExistingMatchingCard(", op))
+
+
 def helpers_for_each(op):
 	"""Functions of the script that the operation calls once for tp and once for 1-tp, and otherwise alike."""
 	called = {}
@@ -490,6 +536,11 @@ def classify(card):
 				notes.append(f"{name}: the script affects the opponent, but the text doesn't mention one")
 			if rule == "activation" and "ColumnGroup" in op and re.search(r"\bcolumns?\b", card.text) and "turn player" not in card.text:
 				rule = "facing"
+			elif rule == "activation" and (later := later_part(card.text)):
+				if later == "if" and only_counts(op):
+					rule = "any"
+				elif later == "then" and "BreakEffect" in op:
+					rule = "one"
 		elif each_text and goes_around(op):
 			notes.append(f"{name}: cards change hands, but the script isn't the same for both players")
 		if rule == "around" and OR_EACH.search(card.text) and "SelectYesNo(1-tp" in op:
@@ -550,7 +601,12 @@ def classify(card):
 	# "Fusion Summon ..., then, you can destroy cards your opponent controls": the helper files run the operation
 	for name in re.findall(r"\bstage2=s\.(\w+)", card.source):
 		if rules.get(name) is None and "affects" in opponent_uses(opponent_by_name(card.body(name))) and YOURS.search(card.text):
-			rules["summon"] = "activation"
+			if later_part(card.text) != "then":
+				rules["summon"] = "activation"
+	# "Set 1 card, then you can negate ...", and the script doesn't separate the parts
+	asks = [name for name, rule in rules.items() if rule == "activation" and name != "summon"]
+	if len(asks) == 1 and "one" not in rules.values() and later_part(card.text) == "then":
+		rules[asks[0]] = "one"
 	if OWN_TURN.search(card.text) and any_turn_count(card.source):
 		rules["turns"] = "own"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))
