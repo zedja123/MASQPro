@@ -176,7 +176,7 @@ jobs:
         Click 190 108
         Start-Sleep 1
         Shot 'servers'
-        Click 190 194
+        Click 190 108
         Start-Sleep 5
         Shot 'test-server'
         Click 545 230
