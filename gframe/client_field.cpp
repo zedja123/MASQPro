@@ -908,6 +908,7 @@ void ClientField::RefreshAllCards() {
 			pcard->is_moving = false;
 			pcard->refresh_on_stop = false;
 			pcard->aniFrame = 0;
+			pcard->EndFade();
 		}
 	};
 	auto refreshloc = [&refresh](const auto& zone) {

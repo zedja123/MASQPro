@@ -400,9 +400,7 @@ void Game::StepCard(ClientCard* pcard) {
 		if(pcard->aniFrame <= 0) {
 			pcard->aniFrame = 0;
 			pcard->is_moving = false;
-			// a movement that starts meanwhile can end before the card is fully visible
-			if(std::exchange(pcard->is_fading, false) && pcard->dAlpha > 0.0f)
-				pcard->curAlpha = 255.0f;
+			pcard->EndFade();
 			if(std::exchange(pcard->refresh_on_stop, false))
 				pcard->UpdateDrawCoordinates(true);
 		}

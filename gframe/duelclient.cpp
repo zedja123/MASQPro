@@ -4577,6 +4577,15 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			}
 		}
 		mainGame->WaitFrameSignal(40, lock);
+		// the big field shows someone who still plays
+		if(player == mainGame->dInfo.front_view) {
+			for(int view = 1; view < mainGame->dInfo.views; ++view) {
+				if(!mainGame->dInfo.eliminated[view]) {
+					mainGame->dField.next_front_view = view;
+					break;
+				}
+			}
+		}
 		return true;
 	}
 	case MSG_MATCH_KILL: {
