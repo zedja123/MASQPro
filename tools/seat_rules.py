@@ -38,6 +38,10 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   two_or_more  "if there are 2 cards in the Field Zones", written as a number equal to 2: also with 3 or 4 of them
   in_their_turn  "during your opponent's turn" on a card whose script only checks that it isn't the player's own:
               it is about the turn player
+  in_response  "if you activated this effect in response to your opponent's activation": the player of that chain link
+  each_side   "an equal number of monsters on each side": every field gets one each time
+  after_loss  "if your monster was destroyed by battle this turn": the opponent it battled ("notes_losses" remembers them,
+              for monsters of the archetype in "lost")
   own_part    "each player ... for each of the cards they controlled": each player only does the part of the
               script about themselves
   apart       an effect that isn't activated ("each time your opponent ...") and does something to
@@ -55,6 +59,7 @@ cards of the opponents are of the same one.
 "line_N" is a function without a name, written on line N of the script inside the call that uses it.
 "summon" is the rule of an effect whose target function and operation are in the helper files.
 "resolving" marks "your opponent's first Trap Card that resolves each turn": the first of each opponent.
+"summons" marks "the first time a monster is Summoned to your opponent's side each turn": on the side of each opponent.
 "shared" marks scripts that keep one counter for the whole duel where others keep one per player.
 
 Effects where text and script don't agree are listed in the report, for a person to look at.
@@ -128,6 +133,11 @@ CORRECTIONS = {
 	88482761: {"atkop": "field_pairs"},		# Dice Roll Battle: the two battle
 	93655221: {"activate": "field_pairs"},	# Shield Handler: theirs is negated, mine is equipped
 	5141117: {"mixed": "one"},				# "1 card in the Field Zone and 1 monster your opponent controls or in their GY"
+	15967552: {"spop": "facing"},			# Small Scuffle: 2 zones in the same column
+	40343749: {"target": "each_side", "operation": "each_side"},	# House Duston: "an equal number of monsters on each side"
+	81167171: {"condition": "after_loss", "checkop1": "notes_losses", "lost": "0x3008"},	# Hero Spirit
+	86682165: {"immop": "in_response"},		# Icejade Gymir Aegirine: "in response to your opponent's activation"
+	89493368: {"summons": "first_of_each"},	# Summon Reactor ・SK: the first time on the side of each opponent
 }
 # a target function that chooses among the opponent's cards or players
 SELECTS_THEIRS = re.compile(r"\bSelect\w*\([^\n]*(?:\b1-tp\b|\btp,(?:0|[\w|]*LOCATION_[\w|]*),[\w|]*LOCATION_)|SetTargetPlayer\(1-tp\)|:Select")

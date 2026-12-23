@@ -428,6 +428,9 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 	// "when this card declares an attack: ... your opponent controls" is about the opponent it battles
 	if(const auto seat = game_field->battled_opponent(playerid, e); touched && seat != PLAYER_NONE && rule != seat_rule::ANYONE && rule != seat_rule::EVERYONE)
 		res &= 1u << seat;
+	// about a column: only the player in front
+	if(rule == seat_rule::FACING && touched)
+		res &= 1u << game_field->facing_seat(playerid);
 	if(const auto* phandler = get_handler(); rule == seat_rule::BATTLED && phandler) {
 		uint32_t battled = phandler->battled_seats & all;
 		if(!battled) {
@@ -518,7 +521,10 @@ int32_t effect::is_activate_ready(effect* reason_effect, uint8_t playerid, const
 	if(!game_field->table.multi)
 		return is_activate_ready_for(reason_effect, playerid, e, neglect_cond, neglect_cost, neglect_target, PLAYER_NONE, touched);
 	// what every player does needs every opponent to be able to do it, the rest needs one
-	const bool everyone = pduel->lua->seat_rule(operation) == seat_rule::EVERYONE;
+	const auto rule = pduel->lua->seat_rule(operation);
+	const bool everyone = rule == seat_rule::EVERYONE;
+	// about a column: it needs the player in front
+	const auto front = rule == seat_rule::FACING ? game_field->facing_seat(playerid) : playerid;
 	// the condition of a trigger is not checked again, but it still tells which opponents it is about
 	const bool known = e.met_effect == this && e.met_player == playerid;
 	// (for what every player does, the opponents that the condition is not about don't have to meet it)
@@ -533,6 +539,11 @@ int32_t effect::is_activate_ready(effect* reason_effect, uint8_t playerid, const
 		const bool ready = is_activate_ready_for(reason_effect, playerid, e, neglect_cond, neglect_cost, neglect_target, seat, touched);
 		if(!touched)
 			return ready;
+		if(front != playerid) {
+			if(seat == front)
+				return ready;
+			continue;
+		}
 		if(ready != everyone)
 			return ready;
 	}

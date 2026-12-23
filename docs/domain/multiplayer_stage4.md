@@ -32,7 +32,7 @@ Multirole. Online tests with real players are stage 5.
 | Two-player Deck Master test of the client | passes |
 | On screen, on Linux with a Multirole server and automatic opponents | hosting, lobby, spectating 4 players, a whole 3-player duel, replay, a two-player duel |
 | Two-player random duels, engine before and after | 410, 0 different (60 of them on the final version) |
-| Card tests with 3 and 4 players | 178 of 178 (`seat_cards.py`) |
+| Card tests with 3 and 4 players | 185 of 185 (`seat_cards.py`) |
 | Server test | 36 runs, 0 problems |
 
 `table_test.py` needs replays of `test/multiplayer/server_test.py` (Multirole).
@@ -66,7 +66,11 @@ Multirole. Online tests with real players are stage 5.
     Right Hand, Goddess Bow, Angelica's Angelic Ring, Grand Spiritual Art - Ichirin.
   - Yu-Jo Friendship asks one opponent; Mystical Refpanel any other player, the one who uses it included
     (`MSG_SELECT_OPPONENT` can list the player who answers); Performage Trapeze High Magician asks for each damage.
-  - Known gap: Hero Spirit asks for an opponent, and doesn't remember who destroyed the monster earlier in the turn.
+  - Hero Spirit is about the opponent who destroyed the "Elemental HERO" monster in battle this turn.
+  - Small Scuffle is with the player in front (one column). House Duston Summons to every field, the same number to each.
+  - Icejade Gymir Aegirine banishes cards of the player whose activation it answers, and asks nobody.
+  - Summon Reactor ・SK counts the first Summon on the side of each opponent. By analogy with ruling 18: no ruling names
+    this card.
 
 ## Not tested
 

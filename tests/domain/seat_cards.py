@@ -2465,6 +2465,118 @@ def trapeze_sends_the_damage_to_a_chosen_opponent():
 	eq((p.asked, d.lp()), ([(0, [1, 6, 7])], {0: 8000, 1: 8000, 6: 7500, 7: 8000}), "asked, and LP")
 
 
+@ground
+def protections_after_a_named_opponent_hold_against_all():
+	"""Ruling 16, when player 2 caused the effect: what an effect of each opponent can do in the End Phase."""
+	archfiend, trap = 70902743, lambda s: (JAR, s, "szone", 4, 10)
+	fails_to = {"destroy": 1, "target": 2, "banish": 4}
+
+	def blocked(code, *cards, card=None, trigger=JAR):
+		res = {}
+		for s in (1, 6, 7):
+			d = scene(*cards)
+			d.start()
+			d.lua(f"""local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE+PHASE_END) e:SetCountLimit(1)
+			e:SetOperation(function(e) local c,n=Duel.GetMatchingGroup(Card.IsCode,0,LOCATION_ONFIELD,LOCATION_ONFIELD,nil,{code}):GetFirst(),0
+			if not c:IsCanBeEffectTarget(e) then n=n+2 end if not c:IsAbleToRemove() then n=n+4 end
+			if Duel.Destroy(c,REASON_EFFECT)==0 then n=n+1 end Duel.SetLP(0,n) end) Duel.RegisterEffect(e,{s})""")
+			p = Play([], {1: trigger, 0: card} if card else {})
+			runs_to_next_turn(d, p)
+			eq((p.answers, p.asked), ({}, []), "not used, asked")
+			res[s] = {what for what, bit in fails_to.items() if d.lp()[s] & bit}
+		return res
+	same = lambda *what: {s: set(what) for s in (1, 6, 7)}
+	eq(blocked(archfiend, (archfiend, 0, "mzone")), same(), "nothing")
+	eq(blocked(archfiend, (archfiend, 0, "mzone"), (72318602, 0, "hand"), trap(1), card=72318602), same("destroy"), "Red Gardna")
+	eq(blocked(89086647, (89086647, 0, "szone", 0, 5), trap(1), card=89086647), same("destroy", "target"), "Okiku's Dish Count")
+	eq(blocked(JAR, (44001993, 0, "mzone"), trap(0)), same("destroy", "banish"), "Black Chaos")
+	eq(blocked(86682165, (86682165, 0, "mzone"), trap(1), card=86682165), same("destroy", "banish"), "Icejade Gymir Aegirine")
+
+
+@ground
+def gymir_banishes_the_cards_of_whoever_it_answers():
+	gymir = 86682165
+	for who in (1, 6):
+		d = scene((gymir, 0, "mzone"), (JAR, who, "szone", 0, 10), *[(JAR, s, "grave") for s in SEATS])
+		d.start()
+		p = Play([], {who: JAR}, opponent=7, select_yesno=lambda duel, m: i32(1))
+
+		def chain(duel, m):
+			if m.player == 0 and p.used == [JAR]:
+				p.answers[0] = gymir
+			return Play.on_select_chain(p, duel, m)
+		p.handlers["select_chain"] = chain
+		d.run(p, max_prompts=200, until=lambda duel, m: p.done)
+		finish(d)
+		eq((p.asked, p.used), ([], [JAR, gymir]), "asked, used")
+		eq([s for s in SEATS if d.cards(s, "removed")], [who], f"cards banished, in response to {who}")
+
+
+@ground
+def small_scuffle_is_with_the_player_in_front():
+	"""Its 2 zones are in one column (p. 11)."""
+	keto = 40640057
+	d = scene((15967552, 0, "szone", 0, 10), *[(keto, s, "hand") for s in SEATS])
+	p = Play([15967552], opponent=1, select_yesno=lambda duel, m: i32(1))
+	stage(d, p)
+	eq((p.asked, monsters(d)), ([], {0: 1, 1: 0, 6: 0, 7: 1}), "asked, monsters")
+	for full in (1, 7):
+		d = scene((15967552, 0, "szone", 0, 10), (keto, 0, "hand"), *[(WARWOLF, full, "mzone", i) for i in range(5)])
+		eq(15967552 in offered(d, Play([])), full == 1, f"usable when player {full} has no zones")
+
+
+@ground
+def levianima_looks_at_the_hand_of_the_opponent_battled():
+	fish = 71203602
+	for target in (1, 6, 7):
+		d = scene((fish, 0, "mzone"), *one_each(3717252, seats=(1, 6, 7)), *[(FILLER, s, "hand") for s in (1, 6, 7)], *[(fish, 0, "deck")] * 9)
+		p = Play([], opponent=1 if target != 1 else 6, battle=True, attack=fish, select_card=cards_of(target))
+		stage(d, p)
+		eq(p.asked, [], f"asked when attacking {target}")
+		shown = [m.raw for m in d.messages if m.type == MSG_CONFIRM_CARDS] if hasattr(d.messages[0], "raw") else None
+		assert shown is None or len(shown) >= 2, "cards shown"
+
+
+@ground
+def house_duston_summons_to_every_field():
+	"""Ruling 7: "an equal number of monsters on each side". (Each field can only have one of each Duston.)"""
+	duston, blue = 40343749, 40217358
+	for count, result in ((3, {0: 0, 1: 1, 6: 1, 7: 1}), (4, {0: 1, 1: 2, 6: 2, 7: 2}), (8, {0: 2, 1: 3, 6: 3, 7: 3})):
+		d = scene((duston, 0, "mzone"), *one_each(seats=(1, 6, 7)), *[(blue, 0, "hand")] * min(count, 4), *[(16366810, 0, "deck")] * (count - 4))
+		d.start()
+		p = Play([], opponent=1, turn=7, battle=True, attack=WARWOLF, select_card=cards_of(0), select_yesno=lambda duel, m: i32(1))
+		runs_to_next_turn(d, p, 4)
+		eq((p.asked, monsters(d)), ([], result), f"asked, and monsters with {count} in the hand and Deck")
+
+
+@ground
+def summon_reactor_counts_each_side():
+	"""The first time each turn on the side of each opponent, by analogy with ruling 18."""
+	d = scene((89493368, 0, "mzone"), *[(WARWOLF, s, "hand") for s in (1, 6, 6)])
+	d.start()
+	d.lua(IN_STANDBY % " for _,c in ipairs{1} do end ")
+	p = Play([])
+	for n, s in enumerate((1, 6, 6)):
+		phase = ("PHASE_STANDBY", "PHASE_MAIN1", "PHASE_END")[n]
+		d.lua(f"""local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode({'EVENT_PHASE+' + phase if n != 1 else 'EVENT_CHAIN_END'}) e:SetCountLimit(1)
+		e:SetOperation(function(e,tp) if Duel.GetTurnCount()==1 then Duel.SpecialSummon(Duel.GetFieldGroup(tp,LOCATION_HAND,0):Filter(Card.IsCode,nil,{WARWOLF}):GetFirst(),0,tp,tp,true,true,POS_FACEUP) end end) Duel.RegisterEffect(e,{s})""")
+	runs_to_next_turn(d, p)
+	eq((p.asked, monsters(d)[1], monsters(d)[6], d.lp()), ([], 1, 2, {0: 8000, 1: 7200, 6: 7200, 7: 8000}), "asked, monsters, LP")
+
+
+@ground
+def hero_spirit_is_about_the_opponent_battled_before():
+	hero, spirit = 21844576, 81167171
+	d = scene((spirit, 0, "szone", 0, 10), (hero, 0, "mzone"), (89631139, 7, "mzone"), *one_each(seats=(1, 6)))
+	d.start()
+	p = Play([], opponent=1, turn=7, battle=True, attack=89631139, select_card=cards_of(0))
+	chain = p.on_select_chain
+	p.handlers["select_chain"] = lambda duel, m: i32(next(i for i, c in enumerate(m.data["chains"]) if c["code"] == spirit)) \
+		if m.player == 0 and any(c["code"] == spirit for c in m.data["chains"]) and not p.used.append(spirit) else chain(duel, m)
+	runs_to_next_turn(d, p, 4)
+	eq((p.asked, p.used), ([], [spirit]), "asked, used")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0

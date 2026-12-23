@@ -1187,7 +1187,7 @@ end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
 Seat.Rules={}
-local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,or_around=2,own_part=2,compare=2,compare_numbers=2,all_everyone=1,battled=3,all=4,own_monsters=5,facing=6,fields=2,field_pairs=2,look_ahead=7,add_up=4,lp_difference=4,each_opponent=4,anyone=8}
+local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,or_around=2,own_part=2,compare=2,compare_numbers=2,all_everyone=1,battled=3,all=4,own_monsters=5,facing=6,fields=2,field_pairs=2,look_ahead=7,add_up=4,lp_difference=4,each_opponent=4,anyone=8,in_response=4,each_side=2}
 setmetatable(Seat.ByFunction,{__mode="k"})
 -- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
 -- condition runs for each player alone ("me", with no opponent), and the target and the operation run
@@ -1337,10 +1337,31 @@ local function first_of_each(e)
 	end)
 	first_of.limit(e,255)
 end
+-- "The first time a monster is Summoned to your opponent's side of the field each turn": the same, for the side of each
+-- opponent. The three kinds of Summons of the card count together.
+local first_summons=setmetatable({},{__mode="k"})
+local function first_on_each_side(e)
+	local condition,target=e:GetCondition(),e:GetTarget()
+	local function used(c)
+		local cur=first_summons[c]
+		if not cur or cur.turn~=Duel.GetTurnCount() or cur.field~=c:GetFieldID() then
+			cur={turn=Duel.GetTurnCount(),field=c:GetFieldID()}
+			first_summons[c]=cur
+		end
+		return cur
+	end
+	first_of.condition(e,function(e,...) return condition(e,...) and not used(e:GetHandler())[Seat.Get()] end)
+	Effect.SetTarget(e,function(e,tp,eg,ep,ev,re,r,rp,chk,...)
+		if chk~=0 then used(e:GetHandler())[Seat.Get()]=true end
+		return target(e,tp,eg,ep,ev,re,r,rp,chk,...)
+	end)
+	first_of.limit(e,255)
+end
 local register_effect=Card.RegisterEffect
 function Card.RegisterEffect(c,e,...)
 	local card_rules=Seat.Rules[c:GetOriginalCode()]
 	if card_rules and card_rules.resolving=="first_of_each" and e:GetCode()==EVENT_CHAIN_SOLVING then first_of_each(e) end
+	if card_rules and card_rules.summons=="first_of_each" and e:IsHasType(EFFECT_TYPE_TRIGGER_F) then first_on_each_side(e) end
 	return register_effect(c,e,...)
 end
 
@@ -1358,6 +1379,82 @@ function Duel.ChangeTargetPlayer(ev,p)
 	if not another or another~=Seat.Running() then return change_player(ev,p) end
 	local was=Seat.Decode(Duel.GetChainInfo(ev,CHAININFO_TARGET_PLAYER))
 	return change_player(ev,Seat.Encode(Seat.AskFor(Seat.Self(),was)))
+end
+
+-- "If you activated this effect in response to your opponent's activation, ...": the player of that chain link.
+-- What comes before it only protects, so with no such chain link nobody is chosen.
+function Seat.InResponse(f)
+	return function(...)
+		if Seat.Self() then
+			local link=Duel.GetCurrentChain()-1
+			local seat=link>0 and Seat.Decode(Duel.GetChainInfo(link,CHAININFO_TRIGGERING_PLAYER))
+			if seat and seat~=Seat.Self() then Seat.Set(seat) end
+		end
+		return f(...)
+	end
+end
+
+-- "Special Summon any monsters to anywhere on the field, but an equal number on each side": every field gets one each
+-- time, and there have to be enough monsters for that.
+local each_side=setmetatable({},{__mode="k"})
+do
+	local exists,choose,summon,picked=Duel.IsExistingMatchingCard,Duel.SelectMatchingCard,Duel.SpecialSummon,nil
+	function Duel.IsExistingMatchingCard(f,player,mine,theirs,count,...)
+		if each_side[Seat.Running()] then count=count*#Seat.Opponents() end
+		return exists(f,player,mine,theirs,count,...)
+	end
+	function Duel.SelectMatchingCard(...)
+		if each_side[Seat.Running()] then picked=pack(...) end
+		return choose(...)
+	end
+	function Duel.SpecialSummon(cards,how,player,to,...)
+		if to~=1 or not each_side[Seat.Running()] or Seat.Get()<ALL then return summon(cards,how,player,to,...) end
+		local opponent,total=Seat.Get(),0
+		for i,seat in ipairs(Seat.Opponents()) do
+			Seat.Set(seat)
+			if i>1 then cards=choose(unpack(picked,1,picked.n)) end
+			total=total+summon(cards,how,player,to,...)
+		end
+		Seat.Set(opponent)
+		return total
+	end
+end
+function Seat.EachSide(f)
+	return function(...)
+		local thread=Seat.Running()
+		each_side[thread]=Seat.Self() and true or nil
+		local res=pack(f(...))
+		each_side[thread]=nil
+		return unpack(res,1,res.n)
+	end
+end
+
+-- "If a monster you controlled was destroyed by battle this turn: ... your opponent": the opponent it battled.
+-- (rule "lost" is the archetype of those monsters)
+local lost_to={}
+function Seat.NotesLosses(f,archetype)
+	return function(e,tp,eg,...)
+		if Seat.Self() then
+			local turn=Duel.GetTurnCount()
+			for card in eg:Iter() do
+				local loser,winner=Seat.Decode(card:GetPreviousControler()),Seat.Decode(card:GetReasonPlayer())
+				if card:IsPreviousSetCard(archetype) and loser~=winner then
+					lost_to[loser]=lost_to[loser] or {}
+					lost_to[loser][winner]=turn
+				end
+			end
+		end
+		return f(e,tp,eg,...)
+	end
+end
+function Seat.AfterLoss(f)
+	return function(...)
+		local res=f(...)
+		if not res or not Seat.Self() or Seat.Get()>=ALL then return res end
+		Seat.Touch()
+		local mine=lost_to[Seat.Self()]
+		return mine~=nil and mine[Seat.Get()]==Duel.GetTurnCount()
+	end
 end
 
 -- "Once, during this End Phase": the opponent is chosen when it applies, among those it can apply to
@@ -1494,6 +1591,10 @@ local function with_rule(f,rule,card_rules)
 	if rule=="lp_difference" then f=Seat.LPDifference(f) end
 	if rule=="apart" or rule=="add_up" then f=Seat.Apart(f) end
 	if rule=="each_opponent" then f=Seat.Apart(f,true) end
+	if rule=="in_response" then f=Seat.InResponse(f) end
+	if rule=="each_side" then f=Seat.EachField(Seat.EachSide(f)) end
+	if rule=="notes_losses" then f=Seat.NotesLosses(f,math.tointeger(tonumber(card_rules.lost))) end
+	if rule=="after_loss" then f=Seat.AfterLoss(f) end
 	if rule=="noted" then f=Seat.Noted(f) end
 	if rule=="another" then f=Seat.Another(f) end
 	if rule=="fields" or rule=="then_fields" then f=Seat.EachField(f) end
