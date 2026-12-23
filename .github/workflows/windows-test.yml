@@ -63,14 +63,15 @@ jobs:
         msbuild.exe -m -p:Configuration=Release -p:Platform=Win32 ./build/ygo.sln -t:ygopro -t:ocgcoreshared -verbosity:minimal -p:EchoOff=true
     - name: Collect
       run: |
-        mkdir -p out/script
+        mkdir -p out/script out/lflists
         cp bin/release/MASQPro.exe bin/release/ocgcore.dll out/
         cp ocgcore/seats.lua ocgcore/seat_rules.lua out/script/
+        cp lflists/Domain.lflist.conf lflists/Genesys.lflist.conf out/lflists/
         if [[ -z "$UPDATE_URL" ]]; then
           git rev-parse --short=7 HEAD > out/test-version.txt
         else
           # The updater extracts this file over the folder of the player.
-          (cd out && 7z a -tzip MASQPro.zip MASQPro.exe ocgcore.dll script && rm -r MASQPro.exe ocgcore.dll script)
+          (cd out && 7z a -tzip MASQPro.zip MASQPro.exe ocgcore.dll script lflists && rm -r MASQPro.exe ocgcore.dll script lflists)
           md5sum out/MASQPro.zip
         fi
     - uses: actions/upload-artifact@v6
@@ -80,7 +81,8 @@ jobs:
         retention-days: 30
         if-no-files-found: error
   Start:
-    # Puts the new files over an installed MASQPro, as the updater does, and looks at the window.
+    # Installs MASQPro as a player has it, puts the new files over it and looks at the window.
+    # A release is installed by the updater of the published version instead.
     needs: Windows
     runs-on: windows-2022
     defaults:
@@ -89,7 +91,9 @@ jobs:
     steps:
     - uses: actions/checkout@v6
       with:
-        sparse-checkout: installer
+        sparse-checkout: |
+          installer
+          updates
     - uses: actions/download-artifact@v4
       with:
         name: ${{ inputs.release && 'MASQPro-release' || 'MASQPro-test' }}
@@ -97,25 +101,74 @@ jobs:
     - name: Install
       run: |
         Start-Process installer/Output/MASQProSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\MASQPro' -Wait
-        if (Test-Path new/MASQPro.zip) { Expand-Archive new/MASQPro.zip C:\MASQPro -Force } else { Copy-Item new/* C:\MASQPro -Recurse -Force }
-        Get-ChildItem C:\MASQPro
-        Get-Content C:\MASQPro\config\configs.json
-    - name: Start
-      run: |
-        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
         New-Item -ItemType Directory shots | Out-Null
-        $p = Start-Process C:\MASQPro\MASQPro.exe -ArgumentList '-i-want-to-be-admin' -WorkingDirectory C:\MASQPro -PassThru
-        foreach ($i in 1..6) {
-          Start-Sleep 15
+        @'
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        Add-Type -Namespace Win -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(int flags, int x, int y, int data, int extra);'
+        function Shot($name) {
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          $bmp.Save("$PWD\shots\$i.png")
-          if ($p.HasExited) { break }
+          $bmp.Save("$PWD\shots\$name.png")
         }
-        Copy-Item C:\MASQPro\*.log shots -ErrorAction SilentlyContinue
-        if ($p.HasExited) { throw "MASQPro closed with code $($p.ExitCode)" }
+        function Click($x, $y) {
+          [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point $x, $y
+          Start-Sleep 1
+          [Win.Mouse]::mouse_event(2, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 200
+          [Win.Mouse]::mouse_event(4, 0, 0, 0, 0)
+        }
+        '@ | Set-Content tools.ps1
+    - name: Copy the test client
+      if: ${{ !inputs.release }}
+      run: Copy-Item new/* C:\MASQPro -Recurse -Force
+    - name: Update the published version
+      if: ${{ inputs.release }}
+      run: |
+        . ./tools.ps1
+        $old = Get-Content updates/update.json -Raw | ConvertFrom-Json
+        Invoke-WebRequest $old.files[0].url -OutFile old.zip
+        Expand-Archive old.zip C:\MASQPro -Force
+        @{ version = '999.0.0'; files = @(@{ name = 'MASQPro.zip'; url = 'http://127.0.0.1:8000/MASQPro.zip'; md5 = (Get-FileHash new/MASQPro.zip -Algorithm MD5).Hash.ToLower() }) } |
+          ConvertTo-Json -Depth 5 | Set-Content new/update.json
+        $web = Start-Process python -ArgumentList '-m','http.server','8000','--bind','127.0.0.1','--directory','new' -PassThru
+        Start-Process C:\MASQPro\MASQPro.exe -ArgumentList '-i-want-to-be-admin','-u','http://127.0.0.1:8000/update.json' -WorkingDirectory C:\MASQPro
+        Start-Sleep 40
+        Shot 'update-1'
+        # "Yes" in the question about the update, in the middle of the window.
+        Click 418 528
+        Start-Sleep 2
+        Shot 'update-2'
+        Start-Sleep 30
+        Shot 'update-3'
+        Get-Process MASQPro -ErrorAction SilentlyContinue | Stop-Process
+        Stop-Process $web
+        Expand-Archive new/MASQPro.zip expected
+        foreach ($file in Get-ChildItem expected -Recurse -File) {
+          $path = $file.FullName.Substring((Resolve-Path expected).Path.Length)
+          if ((Get-FileHash $file).Hash -ne (Get-FileHash "C:\MASQPro$path").Hash) { throw "The updater did not install $path" }
+          "Updated: $path"
+        }
+    - name: Start
+      run: |
+        . ./tools.ps1
+        $p = Start-Process C:\MASQPro\MASQPro.exe -ArgumentList '-i-want-to-be-admin' -WorkingDirectory C:\MASQPro -PassThru
+        foreach ($i in 1..5) {
+          Start-Sleep 30
+          Shot "start-$i"
+          if ($p.HasExited) { throw "MASQPro closed with code $($p.ExitCode)" }
+        }
+        Click 518 238
+        Start-Sleep 5
+        Shot 'servers'
+        Get-ChildItem C:\MASQPro\repositories
+        # The core in use must be the one of MASQPro, not the one of a repository.
+        & C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -Command "(Get-Process MASQPro).Modules | Where-Object ModuleName -like 'ocgcore*' | ForEach-Object FileName" | Tee-Object -Variable core
+        if ("$core" -ne 'C:\MASQPro\ocgcore.dll') { throw "Wrong core: $core" }
         Stop-Process $p
+    - name: Keep the log
+      if: always()
+      run: Copy-Item C:\MASQPro\*.log shots -ErrorAction SilentlyContinue
     - uses: actions/upload-artifact@v6
       if: always()
       with:
