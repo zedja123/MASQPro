@@ -79,6 +79,7 @@ bool DeckManager::LoadLFListSingle(const epro::path_string& path) {
 			lflist.whitelist = false;
 			lflist.genesys = false;
 			lflist.genesys_cap = 0;
+			lflist.genesys_ocg = false;
 			lflist.points.clear();
 			lflist.domain = false;
 			lflist.domain_data.clear();
@@ -103,6 +104,9 @@ bool DeckManager::LoadLFListSingle(const epro::path_string& path) {
 			}
 			lflist.genesys = true;
 			lflist.genesys_cap = cap;
+			// Not in the hash: older versions read the same list without
+			// knowing the word.
+			lflist.genesys_ocg = str.find(" ocg") != std::string::npos;
 			lflist.hash ^= GenesysCapSalt(cap);
 			continue;
 		}
