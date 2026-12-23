@@ -2865,6 +2865,9 @@ void Game::LoadServers() {
 							tmp_server.protocol = ServerInfo::GetProtocol(protocolIt->get_ref<std::string&>());
 						}
 					}
+					// This server is closed for good, but it is in the configuration that the installer brings.
+					if(tmp_server.address == "zedja-edopro.vps-kinghost.net")
+						continue;
 					add_server(std::move(tmp_server));
 				}
 				catch(const std::exception& e) {
