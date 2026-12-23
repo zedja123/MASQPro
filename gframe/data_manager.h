@@ -166,6 +166,13 @@ public:
 	inline epro::wstringview GetSysString(uint32_t code)  const {
 		return _sysStrings.GetLocale(code);
 	}
+	//strings 1900 to 1908, the last 4 aren't in the strings.conf that players have
+	inline epro::wstringview GetAllowedCardsString(uint32_t code) const {
+		constexpr epro::wstringview fallbacks[]{ L"OCG + Custom", L"TCG + Custom", L"OCG/TCG + Custom", L"OCG/TCG + Prerelease + Custom" };
+		if(code >= 1905 && code <= 1908)
+			return _sysStrings.GetLocale(code, fallbacks[code - 1905]);
+		return _sysStrings.GetLocale(code);
+	}
 	inline bool HasSysString(uint32_t code)  const {
 		return _sysStrings.HasLocale(code);
 	}

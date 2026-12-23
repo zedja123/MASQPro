@@ -3666,10 +3666,10 @@ void Game::ReloadCBLimit() {
 		cbLimit->addItem(gDataManager->GetSysString(1902).data(), DeckBuilder::LIMITATION_FILTER_TCG_OCG);
 		cbLimit->addItem(gDataManager->GetSysString(1903).data(), DeckBuilder::LIMITATION_FILTER_PRERELEASE);
 		cbLimit->addItem(gDataManager->GetSysString(1268).data(), DeckBuilder::LIMITATION_FILTER_CUSTOM);
-		cbLimit->addItem(gDataManager->GetSysString(1905).data(), DeckBuilder::LIMITATION_FILTER_OCG_CUSTOM);
-		cbLimit->addItem(gDataManager->GetSysString(1906).data(), DeckBuilder::LIMITATION_FILTER_TCG_CUSTOM);
-		cbLimit->addItem(gDataManager->GetSysString(1907).data(), DeckBuilder::LIMITATION_FILTER_OCG_TCG_CUSTOM);
-		cbLimit->addItem(gDataManager->GetSysString(1908).data(), DeckBuilder::LIMITATION_FILTER_PRERELEASE_CUSTOM);
+		cbLimit->addItem(gDataManager->GetAllowedCardsString(1905).data(), DeckBuilder::LIMITATION_FILTER_OCG_CUSTOM);
+		cbLimit->addItem(gDataManager->GetAllowedCardsString(1906).data(), DeckBuilder::LIMITATION_FILTER_TCG_CUSTOM);
+		cbLimit->addItem(gDataManager->GetAllowedCardsString(1907).data(), DeckBuilder::LIMITATION_FILTER_OCG_TCG_CUSTOM);
+		cbLimit->addItem(gDataManager->GetAllowedCardsString(1908).data(), DeckBuilder::LIMITATION_FILTER_PRERELEASE_CUSTOM);
 		if(chkAnime->isChecked()) {
 			cbLimit->addItem(gDataManager->GetSysString(1265).data(), DeckBuilder::LIMITATION_FILTER_ANIME);
 			cbLimit->addItem(gDataManager->GetSysString(1266).data(), DeckBuilder::LIMITATION_FILTER_ILLEGAL);
@@ -3710,7 +3710,7 @@ void Game::ReloadCBFilterRule() {
 	cbFilterRule->clear();
 	cbFilterRule->addItem(epro::format(L"[{}]", gDataManager->GetSysString(1225)).data());
 	for (auto i = 1900; i <= 1908; ++i)
-		cbFilterRule->addItem(gDataManager->GetSysString(i).data());
+		cbFilterRule->addItem(gDataManager->GetAllowedCardsString(i).data());
 }
 void Game::ReloadCBDuelRule(irr::gui::IGUIComboBox* cb) {
 	if (!cb) cb = cbDuelRule;
@@ -3729,7 +3729,7 @@ void Game::ReloadCBDuelRule(irr::gui::IGUIComboBox* cb) {
 void Game::ReloadCBRule() {
 	cbRule->clear();
 	for (auto i = 1900; i <= 1908; ++i)
-		cbRule->addItem(gDataManager->GetSysString(i).data());
+		cbRule->addItem(gDataManager->GetAllowedCardsString(i).data());
 }
 void Game::ReloadCBCurrentSkin() {
 	gSettings.cbCurrentSkin->clear();
