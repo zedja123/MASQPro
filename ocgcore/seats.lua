@@ -1182,7 +1182,7 @@ end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
 Seat.Rules={}
-local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,or_around=2,own_part=2,compare=2,compare_numbers=2,all_everyone=1,battled=3,all=4,own_monsters=5,facing=6,fields=2,field_pairs=2}
+local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,or_around=2,own_part=2,compare=2,compare_numbers=2,all_everyone=1,battled=3,all=4,own_monsters=5,facing=6,fields=2,field_pairs=2,look_ahead=7,add_up=4,lp_difference=4}
 setmetatable(Seat.ByFunction,{__mode="k"})
 -- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
 -- condition runs for each player alone ("me", with no opponent), and the target and the operation run
@@ -1362,6 +1362,44 @@ function Seat.TwoOrMore(f)
 	end
 end
 
+-- "Destroy ..., then ... your opponent controls": the opponent is chosen when that part resolves, so the target
+-- function, which only looks ahead, asks nothing. What it counts is what the opponent with the most has.
+function Seat.LookAhead(f)
+	local look=Seat.Any(f)
+	return function(...)
+		if not Seat.Self() or Seat.Get()~=LAZY then return f(...) end
+		Seat.Set(ALL)
+		local res=pack(look(...))
+		Seat.Set(LAZY)
+		return unpack(res,1,res.n)
+	end
+end
+
+-- "If your LP are lower than your opponent's: ... the difference": the differences with those who have more add up
+local lp_difference=setmetatable({},{__mode="k"})
+do
+	local get=Duel.GetLP
+	function Duel.GetLP(player)
+		if player~=1 or not lp_difference[Seat.Running()] then return get(player) end
+		local opponent,mine,sum=Seat.Get(),get(0),0
+		for _,seat in ipairs(Seat.Opponents()) do
+			Seat.Set(seat)
+			sum=sum+math.max(get(1)-mine,0)
+		end
+		Seat.Set(opponent)
+		return mine+sum
+	end
+end
+function Seat.LPDifference(f)
+	return function(...)
+		local thread=Seat.Running()
+		lp_difference[thread]=true
+		local res=pack(f(...))
+		lp_difference[thread]=nil
+		return unpack(res,1,res.n)
+	end
+end
+
 -- "If both players have 5 or more monsters in their GYs": every opponent
 function Seat.Every(f)
 	return function(...)
@@ -1400,7 +1438,9 @@ local function with_rule(f,rule,card_rules)
 	if rule=="all_everyone" then f=everyone_from("all")(f) end
 	if rule=="or_everyone" then f=everyone_from("no")(f) end
 	if rule=="each" then f=each(f) end
-	if rule=="apart" then f=Seat.Apart(f) end
+	if rule=="look_ahead" then f=Seat.LookAhead(f) end
+	if rule=="lp_difference" then f=Seat.LPDifference(f) end
+	if rule=="apart" or rule=="add_up" then f=Seat.Apart(f) end
 	if rule=="noted" then f=Seat.Noted(f) end
 	if rule=="fields" or rule=="then_fields" then f=Seat.EachField(f) end
 	if rule=="sum" then f=Seat.Sum(f,math.tointeger(tonumber(card_rules.max))) end
@@ -1423,6 +1463,9 @@ for _,name in ipairs{"SetCondition","SetOperation","SetTarget","SetValue"} do
 			local card_rules=Seat.Rules[math.tointeger(tonumber(file:match("c(%d+)%.lua")))]
 			local rule=card_rules and card_rules["line_"..line]
 			if rule then f=with_rule(f,rule,card_rules) end
+			-- a target function written in the helper files
+			local ahead=name=="SetTarget" and not file:match("c%d+%.lua") and Seat.Self() and Seat.Rules[e:GetOwner():GetOriginalCode()]
+			if ahead and ahead.summon=="look_ahead" then f=with_rule(f,"look_ahead",ahead) end
 			-- the operation of a Fusion or Ritual Summon, written in the helper files
 			local summoning=name=="SetOperation" and file:find("proc_") and Seat.Rules[e:GetOwner():GetOriginalCode()]
 			if summoning and summoning.summon=="activation" then Seat.ByFunction[f]=rules.activation end

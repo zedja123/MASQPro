@@ -3714,6 +3714,15 @@ bool field::declare_opponent(chain& clit) {
 	clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, FALSE, FALSE, FALSE, touched);
 	if(!clit.opponents)
 		clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, TRUE, FALSE, FALSE, touched);
+	// "..., then ... your opponent": the target function only looked ahead
+	const auto target_rule = pduel->lua->seat_rule(clit.triggering_effect->target);
+	if(target_rule == seat_rule::LATER)
+		return false;
+	// the differences with every opponent, added up
+	if(target_rule == seat_rule::ALL) {
+		clit.opponent = seat_view::ALL;
+		return false;
+	}
 	// "1 monster on the field": the script handles the number of its controller, whoever that is
 	if((touched & seat_view::HARD) && rule == seat_rule::NONE && clit.opponents == opponents_mask(clit.triggering_player)
 	   && clit.triggering_effect->is_about_nobody(clit.triggering_player, clit.evt))

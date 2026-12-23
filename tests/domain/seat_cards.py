@@ -421,10 +421,12 @@ def stage(d, *plays, prompts=250, lua=None):
 	return plays[-1]
 
 
-def offered(d, *plays, key="activate"):
+def offered(d, *plays, key="activate", lua=None):
 	"""Passcodes that seat plays[-1].turn can use in its Main Phase."""
 	seen = []
 	d.start()
+	if lua:
+		d.lua(lua)
 	for p in plays[:-1]:
 		d.run(p, max_prompts=250, until=lambda duel, m: p.done)
 	last = plays[-1]
@@ -1727,6 +1729,7 @@ def primera_primus_destroys_one_card_of_a_chosen_opponent():
 	d = scene((8841431, 0, "extra"), (JAR, 0, "szone", 0, 10), (61950680, 0, "grave"), *one_each(seats=(1, 6, 7)))
 	p = Play([], opponent=6, select_unselect_card=lambda duel, m: struct.pack("<ii", 1, len(m.data["select"]) - 1) if m.data["select"] else None)
 	stage(d, p, lua=summoned(8841431, "SUMMON_TYPE_SYNCHRO", "LOCATION_EXTRA"))
+	eq([m.type for m in d.messages if m.type in (MSG_CHAIN_SOLVING, MSG["SELECT_OPPONENT"])], [MSG_CHAIN_SOLVING, MSG["SELECT_OPPONENT"]], "chosen on resolution")
 	eq((p.asked, [monsters(d)[s] for s in (1, 6, 7)], monsters(d)[0] + spells(d)[0]), ([(0, [1, 6, 7])], [1, 0, 1], 1), "asked, monsters left, and own cards left")
 
 
@@ -2211,6 +2214,91 @@ def two_cards_in_the_field_zones_means_two_or_more():
 		can = query(d, target)
 		finish(d)
 		eq(can, [str(zones < 2).lower()], f"Jungle Dweller can be targeted with {zones} Field Spells")
+
+
+def set_(code, seat, zone=0):
+	return code, seat, "szone", zone, 10
+
+
+def when_asked(*cards, card, opponent=6, players=4, lua=None, **more):
+	"""Seat 0 uses `card`. ("activation" or "resolution" for each time an opponent was asked for, duel, policy)"""
+	d = scene(*cards, players=players)
+	p, when = Play([card], opponent=opponent, **more), []
+	ask = p.on_select_opponent
+	p.on_select_opponent = lambda duel, m: when.append("resolution" if MSG_CHAIN_SOLVING in [x.type for x in duel.messages] else "activation") or ask(duel, m)
+	stage(d, p, lua=lua)
+	return when, d, p
+
+
+@ground
+def after_then_the_target_function_does_not_ask():
+	"""Ruling 10, for scripts whose target function already looks at the opponent's cards."""
+	each = one_each(seats=(1, 6, 7))
+	# Storm: 2 of mine, then as many of the chosen one
+	when, d, p = when_asked((13210191, 0, "hand"), set_(JAR, 0, 1), set_(JAR, 0, 2), *[set_(JAR, s, z) for s in (1, 6, 7) for z in (1, 2, 3)], card=13210191,
+	                        select_card=lambda duel, m: resp_cards(list(range(m.data["min"]))))
+	eq((when, spells(d)), (["resolution"], {0: 0, 1: 3, 6: 1, 7: 3}), "Storm")
+	# Runick: the option with "then"
+	first = lambda duel, m: i32(0)
+	decks = lambda d: {s: len(d.cards(s, "removed")) for s in SEATS}
+	when, d, p = when_asked((31562086, 0, "hand"), *[(68957034, 0, "deck")] * 5, card=31562086, select_option=first)
+	eq((when, decks(d)), (["resolution"], {0: 0, 1: 0, 6: 1, 7: 0}), "Runick Tip")
+	when, d, p = when_asked((67835547, 0, "hand"), *each, card=67835547, select_option=first, select_card=cards_of(1))
+	eq((when, decks(d)), (["resolution"], {0: 0, 1: 0, 6: 3, 7: 0}), "Runick Slumber")
+	# the number of monsters that can be targeted is about the opponent with the most
+	when, d, p = when_asked((73304257, 0, "mzone", 0), (WARWOLF, 0, "mzone", 1), (WARWOLF, 0, "mzone", 2), *each, (WARWOLF, 6, "mzone", 1), card=73304257,
+	                        select_card=lambda duel, m: resp_cards(list(range(m.data["max"]))))
+	eq((when, monsters(d)), (["resolution"], {0: 1, 1: 1, 6: 0, 7: 1}), "Alpha")
+	when, d, p = when_asked((97642679, 0, "mzone", 0), *each, card=97642679)
+	eq(set(when) <= {"resolution"}, True, "Dark Master - Zorc")
+	when, d, p = when_asked(set_(82428674, 0), (70095154, 0, "grave"), *each, card=82428674)
+	eq((when, monsters(d)), (["resolution"], {0: 0, 1: 1, 6: 0, 7: 1}), "Cybernetic Overflow")
+	when, d, p = when_asked(set_(43219114, 0), (89631139, 0, "hand"), *each, card=43219114)
+	eq((when, monsters(d)), (["resolution"], {0: 0, 1: 1, 6: 0, 7: 1}), "Majesty of the White Dragons")
+	when, d, p = when_asked(set_(50147815, 0), (23856331, 0, "hand"), (50251045, 0, "mzone", 1), *[(70095154, s, "mzone") for s in (1, 6, 7)], card=50147815)
+	eq((when, monsters(d)), (["resolution"], {0: 2, 1: 1, 6: 0, 7: 1}), "Sacred Beasts Combined Assault")
+
+	# Dogmatikamacabre: my Extra Deck or an opponent's
+	zoa, knight, relic, fusion = 51522296, 40352445, 48654323, 41209827
+	when, d, p = when_asked((60921537, 0, "hand"), (zoa, 0, "hand"), (knight, 0, "mzone", 0), (relic, 0, "mzone", 1), (89631139, 0, "hand"), (WARWOLF, 0, "hand"),
+	                        *[(fusion, s, "extra") for s in (1, 6, 7)], card=60921537)
+	eq((when, {s: len(d.cards(s, "extra")) for s in SEATS}), (["resolution"], {0: 0, 1: 1, 6: 0, 7: 1}), "Dogmatikamacabre")
+
+
+@ground
+def the_opponent_the_effect_is_about_is_asked_on_activation():
+	each = one_each(seats=(1, 6, 7))
+	when, d, p = when_asked((7845138, 0, "hand"), card=7845138, lua=IN_STANDBY % "Duel.SetLP(0,1000) Duel.SetLP(6,5000)", players=4)
+	eq((when, attack_of(d, 0)), (["activation"], 2500), "Endless Decay")
+	when, d, p = when_asked((10925955, 0, "hand"), (2118022, 0, "mzone"), *[(JAR, s, "szone", 0, 10) for s in (1, 6, 7)], card=10925955)
+	eq(when, ["activation"], "Contact with the Aquamirror")
+	joy, terror = 74665651, 1050355
+	when, d, p = when_asked(set_(25964547, 0), (joy, 0, "hand"), (terror, 0, "hand"), card=25964547)
+	eq((when, {s: [c[1] for c in d.cards(s, "szone")] for s in SEATS}), (["activation"], {0: [joy], 1: [], 6: [terror], 7: []}), "Dream Mirror Hypnagogia")
+
+
+@ground
+def differences_with_each_opponent_add_up():
+	"""Ruling 2, in effects that are activated. Nobody is asked."""
+	bride, spell, hero = 71545247, 85787173, 89943723
+	d = scene((bride, 0, "mzone"), *[(FILLER, 0, "deck")] * 6, *[(FILLER, 1, "deck")] * 20)
+	seen = []
+	p = Play([], battle=True)
+	p.handlers["select_battlecmd"] = lambda duel, m: seen.append((attack_of(d, 0), {s: len(d.cards(s, "deck")) for s in SEATS})) if m.player == 0 else None
+	stage(d, p)
+	atk, deck = seen[0]
+	more = sum(max(deck[0] - deck[s], 0) for s in (1, 6, 7))
+	eq((p.asked, more > 6, (atk - more * 300)), ([], True, 0), "Cursed Bride Doll")
+	low = IN_STANDBY % "Duel.SetLP(0,3000) Duel.SetLP(1,4000) Duel.SetLP(6,2000) Duel.SetLP(7,%d)"
+	# 3000 against 4000, 2000 and 4500: 1000 + 1500
+	for lp, found in ((4500, True), (4400, False)):
+		d = scene((spell, 0, "hand"), *[(hero, 0, "deck")] * 6)
+		eq(spell in offered(d, Play([]), lua=low % lp), found, f"Generation Next with {lp} LP")
+		if found:
+			d = scene((spell, 0, "hand"), *[(hero, 0, "deck")] * 6)
+			p = Play([spell])
+			stage(d, p, lua=low % lp)
+			eq(p.asked, [], "Generation Next: asked")
 
 
 def main():

@@ -28,6 +28,10 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   facing      about a column of the opponent: the player in front
   any         only a condition about "your opponent": one opponent who meets it is enough
   every       a condition about both players: every opponent has to meet it
+  look_ahead  "..., then ... your opponent ...", when the target function already looks at the opponent's cards: it asks
+              nothing, and the opponent is chosen while resolving
+  add_up      "if there are more cards in your Deck than your opponent's: ... the difference": once for each opponent
+  lp_difference  the same with LP, when the script needs one number
   two_or_more  "if there are 2 cards in the Field Zones", written as a number equal to 2: also with 3 or 4 of them
   in_their_turn  "during your opponent's turn" on a card whose script only checks that it isn't the player's own:
               it is about the turn player
@@ -46,7 +50,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
 "mixed" marks "1 card you control and 1 card your opponent controls" chosen from a single group: the
 cards of the opponents are of the same one.
 "line_N" is a function without a name, written on line N of the script inside the call that uses it.
-"summon" is the rule of a Fusion or Ritual Summon whose operation is in the helper files.
+"summon" is the rule of an effect whose target function and operation are in the helper files.
 "shared" marks scripts that keep one counter for the whole duel where others keep one per player.
 
 Effects where text and script don't agree are listed in the report, for a person to look at.
@@ -108,12 +112,18 @@ CORRECTIONS = {
 	80230510: {"otcon": "fields", "sumtg": "fields"},	# Tribute Burial: a Tribute Summon, not an effect
 	30752324: {"actop": "activation"},		# Ancient Secrets: two of its effects are about an opponent
 	49407319: {"damop1": "activation", "damop2": "activation"},	# Star Mine: destroyed by an effect, its condition names nobody
+	10925955: {"activate": "activation"},	# Contact with the Aquamirror: its other effect is about either player
+	25964547: {"operation": "activation"},	# Dream Mirror Hypnagogia: one card for each Field Zone, in a loop
+	71545247: {"atkop": "add_up"},			# Cursed Bride Doll
+	85787173: {"target": "lp_difference", "activate": "lp_difference"},	# Generation Next
 	59419719: {"stage2": "fields"},			# Fossil Fusion: what happens after the Fusion Summon
 	71863024: {"atkop": "field_pairs", "atkop2": "field_pairs"},	# Performapal Radish Horse: my target and theirs
 	88482761: {"atkop": "field_pairs"},		# Dice Roll Battle: the two battle
 	93655221: {"activate": "field_pairs"},	# Shield Handler: theirs is negated, mine is equipped
 	5141117: {"mixed": "one"},				# "1 card in the Field Zone and 1 monster your opponent controls or in their GY"
 }
+# a target function that chooses among the opponent's cards or players
+SELECTS_THEIRS = re.compile(r"\bSelect\w*\([^\n]*(?:\b1-tp\b|\btp,(?:0|[\w|]*LOCATION_[\w|]*),[\w|]*LOCATION_)|SetTargetPlayer\(1-tp\)|:Select")
 # "if there are 2 cards in the Field Zones": as many as two players can have, but not with more players
 BOTH_FIELD_ZONES = re.compile(r"\bGetFieldGroupCount\([^,()]+(?:\(\))?,LOCATION_FZONE,LOCATION_FZONE\)==2\b")
 # "during your opponent's turn", written as "it isn't my turn"
@@ -216,7 +226,7 @@ class Card:
 			return ""
 		seen.add(name)
 		# functions given to another effect run later, not here
-		text = re.sub(r":Set(?:Condition|Target|Operation|Cost|Value)\([^\n]*", "", self.functions[name])
+		text = re.sub(r":Set(?:Condition|Target|Operation|Cost|Value)\((?!Duel\.)[^\n]*", "", self.functions[name])
 		return text + "".join(self.body(n, seen) for n in re.findall(r"\bs\.(\w+)", text))
 
 	def of(self, effect, part):
@@ -277,7 +287,8 @@ def checks_both(check):
 	return False
 
 
-OPPONENT = re.compile(r"\bopponents?\b", re.I)
+# ("2 cards (1 on each field)" is one of the player and one of an opponent)
+OPPONENT = re.compile(r"\bopponents?\b|\(1 on each field\)", re.I)
 # conditions that only check something about an opponent: nobody is chosen for them
 IF_OPPONENT = re.compile(
 	r"\b(?:if|while|and) (?:only )?(?:your|an) opponent (?:controls?|has|have)\b[^,.;:()]*+(?!, (?:make them|[^.;]*\bthey (?:currently )?control|[^.;]*\bequal number)\b)"
@@ -565,6 +576,10 @@ def classify(card):
 					rule = "one"
 		elif each_text and goes_around(op):
 			notes.append(f"{name}: cards change hands, but the script isn't the same for both players")
+		if rule is None and "affects" in uses and declared and not symmetric and card.text and not opponent_uses(condition, True) \
+		   and "Cost" not in effect and (look := re.fullmatch(r"s\.(\w+)", effect.get("Target", ""))) \
+		   and not SELECTS_THEIRS.search(target) and not TO_EITHER.search(card.text) and later_part(card.text) == "then":
+			rules.setdefault(look.group(1), "look_ahead")
 		if rule == "around" and OR_EACH.search(card.text) and "SelectYesNo(1-tp" in op:
 			rule = "or_around"
 		if rule in (None, "everyone", "together", "activation"):
@@ -625,6 +640,10 @@ def classify(card):
 		if rules.get(name) is None and "affects" in opponent_uses(opponent_by_name(card.body(name))) and YOURS.search(card.text):
 			if later_part(card.text) != "then":
 				rules["summon"] = "activation"
+			else:
+				rules["summon"] = "look_ahead"
+	if "Effect.CreateMysteruneQPEffect(" in card.source and later_part(card.text) == "then":
+		rules["summon"] = "look_ahead"
 	# "Set 1 card, then you can negate ...", and the script doesn't separate the parts
 	asks = [name for name, rule in rules.items() if rule == "activation" and name != "summon"]
 	if len(asks) == 1 and "one" not in rules.values() and later_part(card.text) == "then":

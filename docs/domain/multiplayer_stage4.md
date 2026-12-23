@@ -31,8 +31,8 @@ Multirole. Online tests with real players are stage 5.
 | Client's table against the engine (`tests/domain/client/table_test.py`) | 37 replays, 120 tables seen from every seat, 0 differences |
 | Two-player Deck Master test of the client | passes |
 | On screen, on Linux with a Multirole server and automatic opponents | hosting, lobby, spectating 4 players, a whole 3-player duel, replay, a two-player duel |
-| Two-player random duels, engine before and after | 310, 0 different (70 of them on the final version) |
-| Card tests with 3 and 4 players | 167 of 167 (`seat_cards.py`) |
+| Two-player random duels, engine before and after | 350, 0 different (40 of them on the final version) |
+| Card tests with 3 and 4 players | 170 of 170 (`seat_cards.py`) |
 | Server test | 36 runs, 0 problems |
 
 `table_test.py` needs replays of `test/multiplayer/server_test.py` (Multirole).
@@ -47,6 +47,14 @@ Multirole. Online tests with real players are stage 5.
   and Jungle Dweller, whose scripts compare the number with 2.
 - Rules: a message to the opponent on activation doesn't declare them, so Duel Academy asks on activation. "The target
   changed hands" doesn't involve an opponent, so Rank-Up-Magic Zexal Force asks nobody. 20 cards changed.
+- Comparing the Domain card texts with the engine showed 13 more cards that didn't follow the recorded rulings. The rules
+  that fix them also cover 9 similar cards:
+  - `look_ahead`: a target function that only looks at the opponent's cards doesn't choose one when the opponent first
+    appears after "then" (Storm, Runick Tip, Runick Slumber, Alpha, Dogmatikamacabre, Shaddoll Schism). The engine keeps
+    the choice open (`seat_rule::LATER`). Centur-Ion Primera Primus, "(1 on each field)", is chosen at the same point.
+  - The opponent the effect is about from the start is asked on activation (Endless Decay, Contact with the Aquamirror,
+    Dream Mirror Hypnagogia).
+  - `add_up`, `lp_difference`: differences with each opponent add up (Cursed Bride Doll, Generation Next).
 
 ## Not tested
 
