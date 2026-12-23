@@ -1194,11 +1194,15 @@ void Game::PopulateGameHostWindows() {
 #define WStr(i) epro::to_wstring<int>(i).data()
 		ebTeam1 = env->addEditBox(WStr(gGameConfig->team1count), Scale(140, 65, 170, 90), true, tDuelSettings, EDITBOX_TEAM_COUNT);
 		ebTeam1->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-		auto vsstring = env->addStaticText(gDataManager->GetSysString(1380).data(), Scale(175, 65, 195, 90), false, false, tDuelSettings);
+		auto vsstring = stTeamsVersus = env->addStaticText(gDataManager->GetSysString(1380).data(), Scale(175, 65, 195, 90), false, false, tDuelSettings);
 		defaultStrings.emplace_back(vsstring, 1380);
 		vsstring->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 		ebTeam2 = env->addEditBox(WStr(gGameConfig->team2count), Scale(200, 65, 230, 90), true, tDuelSettings, EDITBOX_TEAM_COUNT);
 		ebTeam2->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		cbDomainPlayers = AddComboBox(env, Scale(140, 65, 230, 90), tDuelSettings, COMBOBOX_DOMAIN_PLAYERS);
+		for(int count = 2; count <= MAX_VIEWS; ++count)
+			cbDomainPlayers->addItem(GetPlayersText(count).data());
+		cbDomainPlayers->setVisible(false);
 		vsstring = env->addStaticText(gDataManager->GetSysString(1381).data(), Scale(235, 65, 280, 90), false, false, tDuelSettings);
 		defaultStrings.emplace_back(vsstring, 1381);
 		vsstring->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
@@ -1962,18 +1966,29 @@ irr::core::vector3df getUpVector() {
 	return { 0.f, 0.f, 1.f };
 }
 
+// 3 or 4 players: moves the picture of the field to the left and makes it smaller
+static irr::core::matrix4 TableProjection(irr::core::matrix4 projection) {
+	constexpr float move_x = TABLE_SCALE_X - 1.f + 2.f * TABLE_X / 1024.f;
+	constexpr float move_y = 1.f - TABLE_SCALE_Y - 2.f * TABLE_Y / 640.f;
+	for(int i = 0; i < 16; i += 4) {
+		projection[i] = projection[i] * TABLE_SCALE_X + projection[i + 3] * move_x;
+		projection[i + 1] = projection[i + 1] * TABLE_SCALE_Y + projection[i + 3] * move_y;
+	}
+	return projection;
+}
+
 static const auto defaultProjection = BuildProjectionMatrix(CAMERA_LEFT, CAMERA_RIGHT);
 
 bool Game::MainLoop() {
 	irr::core::matrix4 mProjection;
 	camera = smgr->addCameraSceneNode(0);
 	auto UpdateAspectRatio = [this]() {
-		if(!gGameConfig->keep_aspect_ratio) {
-			camera->setProjectionMatrix(defaultProjection);
-			return;
+		auto projection = defaultProjection;
+		if(gGameConfig->keep_aspect_ratio) {
+			const float ratio = ((float)window_size.Width / (float)window_size.Height);
+			projection = BuildProjectionMatrix(CAMERA_BOTTOM, CAMERA_TOP, ratio);
 		}
-		const float ratio = ((float)window_size.Width / (float)window_size.Height);
-		camera->setProjectionMatrix(BuildProjectionMatrix(CAMERA_BOTTOM, CAMERA_TOP, ratio));
+		camera->setProjectionMatrix(dInfo.isMultiplayer ? TableProjection(projection) : projection);
 	};
 	auto UpdateCameraPosition = [this] {
 		camera->setPosition(getPosition());
@@ -1985,6 +2000,7 @@ bool Game::MainLoop() {
 
 	current_topdown = gGameConfig->topdown_view;
 	current_keep_aspect_ratio = gGameConfig->keep_aspect_ratio;
+	bool current_multiplayer = false;
 
 	camera->setTarget(irr::core::vector3df(FIELD_X, 0, 0));
 	UpdateCameraPosition();
@@ -2097,6 +2113,14 @@ bool Game::MainLoop() {
 		atkdy = (float)sin(atkframe);
 		driver->beginScene(true, true, irr::video::SColor(0, 0, 0, 0));
 		gMutex.lock();
+		if(std::exchange(current_multiplayer, dInfo.isMultiplayer) != dInfo.isMultiplayer) {
+			UpdateAspectRatio();
+			ResizePhaseButtons();
+			if(dInfo.isInDuel)
+				dField.RefreshAllCards();
+		}
+		if(const auto view = dField.next_front_view.exchange(0))
+			dField.SetFrontView(view);
 		if(dInfo.isInDuel) {
 			if(dInfo.isReplay)
 				discord.UpdatePresence(DiscordWrapper::REPLAY);
@@ -2114,9 +2138,9 @@ bool Game::MainLoop() {
 				gSoundManager->PlayBGM(SoundManager::BGM::WIN, gGameConfig->loopMusic);
 			else if (showcardcode == 2)
 				gSoundManager->PlayBGM(SoundManager::BGM::LOSE, gGameConfig->loopMusic);
-			else if (dInfo.lp[0] > 0 && dInfo.lp[0] <= dInfo.lp[1] / 2)
+			else if (dInfo.lp[0] > 0 && dInfo.lp[0] <= dInfo.lp[dInfo.front_view] / 2)
 				gSoundManager->PlayBGM(SoundManager::BGM::DISADVANTAGE, gGameConfig->loopMusic);
-			else if (dInfo.lp[0] > 0 && dInfo.lp[0] >= dInfo.lp[1] * 2)
+			else if (dInfo.lp[0] > 0 && dInfo.lp[0] >= dInfo.lp[dInfo.front_view] * 2)
 				gSoundManager->PlayBGM(SoundManager::BGM::ADVANTAGE, gGameConfig->loopMusic);
 			else
 				gSoundManager->PlayBGM(SoundManager::BGM::DUEL, gGameConfig->loopMusic);
@@ -2309,7 +2333,7 @@ bool Game::MainLoop() {
 			fpsCounter->setText(epro::format(gDataManager->GetSysString(1444), fps).data());
 			fps = 0;
 			cur_time -= 1000;
-			if(dInfo.time_player == 0 || dInfo.time_player == 1)
+			if(dInfo.time_player < MAX_VIEWS)
 				if(dInfo.time_left[dInfo.time_player])
 					dInfo.time_left[dInfo.time_player]--;
 		}
@@ -2932,7 +2956,7 @@ void Game::RefreshCardInfoTextPositions() {
 	stText->setRelativePosition(irr::core::recti(xLeft, offset, xRight, stText->getParent()->getAbsolutePosition().getHeight() - Scale(1)));
 }
 void Game::ClearCardInfo(int player) {
-	imgCard->setImage(imageManager.tCover[player]);
+	imgCard->setImage(imageManager.tCover[Side(player)]);
 	stName->setText(L"");
 	stInfo->setText(L"");
 	stDataInfo->setText(L"");
@@ -3103,7 +3127,19 @@ void Game::PopupSaveWindow(epro::wstringview caption, epro::wstringview text, ep
 	PopupElement(wFileSave);
 }
 uint8_t Game::LocalPlayer(uint8_t player) {
+	if(dInfo.isMultiplayer) {
+		for(int view = 0; view < dInfo.views; ++view) {
+			if(dInfo.seats[view] == player)
+				return view;
+		}
+		return 0;
+	}
 	return dInfo.isFirst ? player : 1 - player;
+}
+uint8_t Game::CorePlayer(uint8_t view) {
+	if(dInfo.isMultiplayer)
+		return dInfo.seats[view];
+	return LocalPlayer(view);
 }
 void Game::UpdateDuelParam() {
 	ReloadCBDuelRule();
@@ -3202,6 +3238,12 @@ void Game::UpdateDuelParam() {
 	duel_param = flag;
 	forbiddentypes = flag2;
 }
+int Game::GetDomainPlayers() const {
+	return isHostingOnline && cbDomainPlayers->isVisible() ? cbDomainPlayers->getSelected() + 2 : 2;
+}
+std::wstring Game::GetPlayersText(int count) {
+	return epro::format(gDataManager->HasSysString(7120) ? gDataManager->GetSysString(7120) : L"{} players"sv, count);
+}
 // A Genesys banlist forces the Genesys rule (original field layout without
 // Pendulum Zones or Extra Monster Zones) and a Domain banlist the Domain rule.
 // The rule selector and the options fixed by the rule are locked while such a
@@ -3242,6 +3284,15 @@ void Game::ApplyFormatHostRules(bool rule_changed) {
 		menuHandler.OnEvent(event);
 	}
 	cbDuelRule->setEnabled(!genesys && !domain);
+	// Domain: 2 players, or 3 and 4 in the rooms of an online server.
+	for(auto* elem : std::initializer_list<irr::gui::IGUIElement*>{ ebTeam1, stTeamsVersus, ebTeam2 })
+		elem->setVisible(!domain);
+	cbDomainPlayers->setVisible(domain);
+	cbDomainPlayers->setEnabled(isHostingOnline);
+	if(!isHostingOnline)
+		cbDomainPlayers->setSelected(0);
+	ebBestOf->setEnabled(GetDomainPlayers() == 2);
+	btnRelayMode->setEnabled(!domain);
 	// Domain: the field, card types and deck sizes are those of the rule.
 	for(auto* chk : chkCustomRules)
 		chk->setEnabled(!domain);
@@ -3350,7 +3401,12 @@ bool Game::HasTallPhaseWindow() const {
 }
 void Game::ResizePhaseButtons() {
 	if(gGameConfig->alternative_phase_layout) {
-		wPhase->setRelativePosition(Resize(940, 80, 990, 340));
+		wPhase->setRelativePosition(ResizeHud(940, 80, 990, 340));
+		return;
+	} else if(dInfo.isMultiplayer && !gGameConfig->keep_aspect_ratio) {
+		auto Table = [](float x, float y) { return irr::core::vector2df{ TABLE_X + x * TABLE_SCALE_X, TABLE_Y + y * TABLE_SCALE_Y }; };
+		const auto middle = Table(665.f, 320.f);
+		wPhase->setRelativePosition(Resize(middle.X - 185, middle.Y - 30, middle.X + 190, middle.Y + 30));
 		return;
 	} else if(!gGameConfig->keep_aspect_ratio) {
 		if(HasTallPhaseWindow())

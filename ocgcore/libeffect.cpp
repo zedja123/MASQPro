@@ -87,10 +87,14 @@ LUA_FUNCTION(SetTargetRange) {
 }
 LUA_FUNCTION(SetAbsoluteRange) {
 	check_param_count(L, 4);
-	auto playerid = lua_get<uint8_t>(L, 2);
+	auto playerid = lua_get_player(L, 2);
 	auto s = lua_get<uint16_t>(L, 3);
 	auto o = lua_get<uint16_t>(L, 4);
-	if(playerid == 0) {
+	if(pduel->game_field->table.multi) {
+		self->absolute_seat = playerid;
+		self->s_range = s;
+		self->o_range = o;
+	} else if(playerid == 0) {
 		self->s_range = s;
 		self->o_range = o;
 	} else {
@@ -140,6 +144,7 @@ LUA_FUNCTION(SetReset) {
 		c = 1;
 	if(v & (RESET_PHASE) && !(v & (RESET_SELF_TURN | RESET_OPPO_TURN)))
 		v |= (RESET_SELF_TURN | RESET_OPPO_TURN);
+	c = pduel->lua->own_turn_count(v, c);
 	self->reset_flag = v;
 	self->reset_count = c;
 	return 0;
@@ -175,7 +180,7 @@ LUA_FUNCTION(SetLabel) {
 	check_param_count(L, 2);
 	self->label.clear();
 	lua_iterate_table_or_stack(L, 2, lua_gettop(L), [&] {
-		self->label.push_back(lua_get<lua_Integer>(L, -1));
+		self->label.push_back(player_value(pduel, lua_get<lua_Integer>(L, -1)));
 	});
 	return 0;
 }
@@ -252,7 +257,9 @@ LUA_FUNCTION(SetValue) {
 				}, 1);
 				self->value = interpreter::get_function_handle(L, -1);
 				self->flag[0] |= EFFECT_FLAG_FUNC_VALUE;
-			} else
+			} else if(self->code == EFFECT_SET_CONTROL)
+				self->value = decode_player(pduel, value);
+			else
 				self->value = static_cast<int32_t>(value);
 		}
 	}
@@ -269,8 +276,8 @@ LUA_FUNCTION(SetOperation) {
 	return 0;
 }
 LUA_FUNCTION(SetOwnerPlayer) {
-	auto p = lua_get<uint8_t>(L, 2);
-	if(p != 0 && p != 1)
+	auto p = lua_get_player(L, 2);
+	if(!pduel->game_field->is_seat(p))
 		return 0;
 	self->effect_owner = p;
 	return 0;
@@ -321,8 +328,12 @@ LUA_FUNCTION(GetLabel) {
 		return 1;
 	}
 	luaL_checkstack(L, static_cast<int>(label.size()), nullptr);
-	for(const auto& lab : label)
-		lua_pushinteger(L, lab);
+	for(const auto& lab : label) {
+		if(seat_view::is_player_value(lab) && pduel->lua->view.self != seat_view::RAW)
+			lua_pushinteger(L, show_player_value(pduel, lab));
+		else
+			lua_pushinteger(L, lab);
+	}
 	return static_cast<int32_t>(label.size());
 }
 LUA_FUNCTION(GetLabelObject) {
@@ -350,11 +361,11 @@ LUA_FUNCTION(GetHandler) {
 	return 1;
 }
 LUA_FUNCTION(GetOwnerPlayer) {
-	lua_pushinteger(L, self->get_owner_player());
+	lua_push_player(L, self->get_owner_player());
 	return 1;
 }
 LUA_FUNCTION(GetHandlerPlayer) {
-	lua_pushinteger(L, self->get_handler_player());
+	lua_push_player(L, self->get_handler_player());
 	return 1;
 }
 LUA_FUNCTION(GetHintTiming) {
@@ -413,7 +424,7 @@ LUA_FUNCTION(IsHasType) {
 }
 LUA_FUNCTION(IsActivatable) {
 	check_param_count(L, 2);
-	auto playerid = lua_get<uint8_t>(L, 2);
+	auto playerid = lua_get_player(L, 2);
 	bool neglect_loc = lua_get<bool, false>(L, 3);
 	bool neglect_target = lua_get<bool, false>(L, 4);
 	lua_pushboolean(L, self->is_activateable(playerid, pduel->game_field->nil_event, 0, 0, neglect_target, neglect_loc));
@@ -433,13 +444,13 @@ LUA_FUNCTION(GetActivateSequence) {
 }
 LUA_FUNCTION(CheckCountLimit) {
 	check_param_count(L, 2);
-	auto p = lua_get<uint8_t>(L, 2);
+	auto p = lua_get_player(L, 2);
 	lua_pushboolean(L, self->check_count_limit(p));
 	return 1;
 }
 LUA_FUNCTION(UseCountLimit) {
 	check_param_count(L, 2);
-	auto p = lua_get<uint8_t>(L, 2);
+	auto p = lua_get_player(L, 2);
 	auto count = lua_get<uint32_t, 1>(L, 3);
 	bool oath_only = lua_get<bool, false>(L, 4);
 	if (!oath_only || self->count_flag & EFFECT_COUNT_CODE_OATH)
@@ -451,7 +462,7 @@ LUA_FUNCTION(UseCountLimit) {
 }
 LUA_FUNCTION(RestoreCountLimit) {
 	check_param_count(L, 2);
-	auto p = lua_get<uint8_t>(L, 2);
+	auto p = lua_get_player(L, 2);
 	auto count = lua_get<uint32_t, 1>(L, 3);
 	bool oath_only = lua_get<bool, false>(L, 4);
 	if(!oath_only || self->count_flag & EFFECT_COUNT_CODE_OATH)

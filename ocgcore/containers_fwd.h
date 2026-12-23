@@ -25,7 +25,12 @@ using card_set = std::set<card*, card_sort>;
 class effect;
 using effect_vector = std::vector<effect*>;
 using effect_container = std::multimap<uint32_t, effect*>;
-using effect_indexer = std::unordered_map<effect*, effect_container::iterator>;
+// Collections of effects are walked in order of creation, never by address: the order can be seen in the
+// messages and in the meaning of a response, and a replay has to repeat it.
+struct effect_sort_by_creation {
+	bool operator()(const effect* e1, const effect* e2) const;
+};
+using effect_indexer = std::map<effect*, effect_container::iterator, effect_sort_by_creation>;
 using effect_set = std::vector<effect*>;
 using effect_set_v = effect_set;
 
@@ -36,12 +41,11 @@ struct effect_sort_by_id {
 struct effect_sort_by_initial_id {
 	bool operator()(effect* e1, effect* e2) const;
 };
-
 struct chain;
 using chain_array = std::vector<chain>;
 using chain_list = std::list<chain>;
 
-using instant_f_list = std::map<effect*, chain>;
+using instant_f_list = std::map<effect*, chain, effect_sort_by_creation>;
 
 struct tevent;
 using event_list = std::list<tevent>;

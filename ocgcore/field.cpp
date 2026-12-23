@@ -57,6 +57,13 @@ void chain::set_triggering_state(card* pcard) {
 	pcard->get_set_card(setcode);
 }
 bool tevent::operator< (const tevent& rhs) const {
+	// addresses only where nothing else tells two events apart: their order would not be the same in a replay
+	const auto order = [](const tevent& e) {
+		return std::make_tuple(e.global_id, e.event_code, e.trigger_card ? e.trigger_card->cardid : 0,
+							   e.reason_effect ? e.reason_effect->serial : 0);
+	};
+	if(const auto a = order(*this), b = order(rhs); a != b)
+		return a < b;
 	return std::tie(trigger_card, event_cards, reason_effect,
 					event_code, event_value, reason,
 					event_player, reason_player, global_id) <
@@ -64,7 +71,10 @@ bool tevent::operator< (const tevent& rhs) const {
 				 rhs.event_code, rhs.event_value, rhs.reason,
 				 rhs.event_player, rhs.reason_player, rhs.global_id);
 }
-field::field(duel* _pduel, const OCG_DuelOptions& options) :pduel(_pduel), player({ {options.team1, options.team2} }) {
+field::field(duel* _pduel, const OCG_DuelOptions& options, const OCG_MultiplayerOptions* extra) :pduel(_pduel), 
+	player({ { options.team1, options.team2, options.team1, options.team1, options.team1, options.team1,
+		extra ? extra->team3 : options.team1, extra ? extra->team4 : options.team1 } }),
+	table(extra ? extra->players : 2) {
 	core.duel_options = options.flags;
 	nil_event.event_code = 0;
 	nil_event.event_cards = nullptr;
@@ -77,7 +87,7 @@ field::field(duel* _pduel, const OCG_DuelOptions& options) :pduel(_pduel), playe
 void field::reload_field_info() {
 	auto message = pduel->new_message(MSG_RELOAD_FIELD);
 	message->write<uint32_t>(core.duel_options);
-	for(int32_t playerid = 0; playerid < 2; ++playerid) {
+	for(uint8_t playerid : seats()) {
 		message->write<uint32_t>(player[playerid].lp);
 		for(auto& pcard : player[playerid].list_mzone) {
 			if(pcard) {
@@ -635,6 +645,8 @@ int32_t field::is_field_location_valid(uint32_t location, uint32_t sequence) {
 }
 // return: the given slot in LOCATION_MZONE or all LOCATION_SZONE is available or not
 int32_t field::is_location_useable(uint32_t playerid, uint32_t location, uint32_t sequence) {
+	if(!is_playing(playerid))
+		return FALSE;
 	uint32_t flag = player[playerid].disabled_location | player[playerid].used_location;
 	if(location == LOCATION_EMZONE) {
 		sequence += 5;
@@ -652,7 +664,7 @@ int32_t field::is_location_useable(uint32_t playerid, uint32_t location, uint32_
 		if(flag & (0x1u << sequence))
 			return FALSE;
 		if(sequence >= 5) {
-			uint32_t oppo = player[1 - playerid].disabled_location | player[1 - playerid].used_location;
+			uint32_t oppo = player[facing_seat(playerid)].disabled_location | player[facing_seat(playerid)].used_location;
 			if(oppo & (0x1u << (11 - sequence)))
 				return FALSE;
 		}
@@ -674,12 +686,22 @@ int32_t field::is_location_useable(uint32_t playerid, uint32_t location, uint32_
 // list: store local flag in list
 // return: usable count of LOCATION_MZONE or real LOCATION_SZONE of playerid requested by uplayer (may be negative)
 int32_t field::get_useable_count(card* pcard, uint8_t playerid, uint8_t location, uint8_t uplayer, uint32_t reason, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	if(location == LOCATION_MZONE && pcard && pcard->effective_location() == LOCATION_EXTRA)
 		return get_useable_count_fromex(pcard, playerid, uplayer, zone, list);
 	else
 		return get_useable_count_other(pcard, playerid, location, uplayer, reason, zone, list);
 }
 int32_t field::get_useable_count_fromex(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	bool use_temp_card = false;
 	if(!pcard) {
 		use_temp_card = true;
@@ -696,12 +718,22 @@ int32_t field::get_useable_count_fromex(card* pcard, uint8_t playerid, uint8_t u
 	return useable_count;
 }
 int32_t field::get_spsummonable_count(card* pcard, uint8_t playerid, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	if(pcard->effective_location() == LOCATION_EXTRA)
 		return get_spsummonable_count_fromex(pcard, playerid, playerid, zone, list);
 	else
 		return get_tofield_count(pcard, playerid, LOCATION_MZONE, playerid, LOCATION_REASON_TOFIELD, zone, list);
 }
 int32_t field::get_spsummonable_count_fromex(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	bool use_temp_card = false;
 	if(!pcard) {
 		use_temp_card = true;
@@ -718,6 +750,11 @@ int32_t field::get_spsummonable_count_fromex(card* pcard, uint8_t playerid, uint
 	return spsummonable_count;
 }
 int32_t field::get_useable_count_other(card* pcard, uint8_t playerid, uint8_t location, uint8_t uplayer, uint32_t reason, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	int32_t count = get_tofield_count(pcard, playerid, location, uplayer, reason, zone, list);
 	int32_t limit;
 	if(location == LOCATION_MZONE)
@@ -745,6 +782,11 @@ int32_t field::get_tofield_count(card* pcard, uint8_t playerid, uint8_t location
 	return count;
 }
 int32_t field::get_useable_count_fromex_rule4(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	int32_t count = get_spsummonable_count_fromex_rule4(pcard, playerid, uplayer, zone, list);
 	int32_t limit = get_mzone_limit(playerid, uplayer, LOCATION_REASON_TOFIELD);
 	if(count > limit)
@@ -752,6 +794,11 @@ int32_t field::get_useable_count_fromex_rule4(card* pcard, uint8_t playerid, uin
 	return count;
 }
 int32_t field::get_spsummonable_count_fromex_rule4(card* pcard, uint8_t playerid, uint8_t uplayer, uint32_t zone, uint32_t* list) {
+	if(!is_playing(playerid)) {
+		if(list)
+			*list = 0xffffffff;
+		return 0;
+	}
 	uint32_t flag = player[playerid].disabled_location | player[playerid].used_location;
 	flag |= ~get_forced_zones(pcard, playerid, LOCATION_MZONE, uplayer, LOCATION_REASON_TOFIELD);
 	if(player[playerid].list_mzone[5] && is_location_useable(playerid, LOCATION_MZONE, 6)
@@ -790,11 +837,11 @@ int32_t field::get_mzone_limit(uint8_t playerid, uint8_t uplayer, uint32_t reaso
 			++used_count;
 	}
 	effect_set eset;
-	if(uplayer < 2)
+	if(is_seat(uplayer))
 		filter_player_effect(playerid, EFFECT_MAX_MZONE, &eset);
 	for(const auto& peff : eset) {
-		pduel->lua->add_param<LuaParam::INT>(playerid);
-		pduel->lua->add_param<LuaParam::INT>(uplayer);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(uplayer);
 		pduel->lua->add_param<LuaParam::INT>(reason);
 		int32_t v = peff->get_value(3);
 		if(max > v)
@@ -807,12 +854,12 @@ int32_t field::get_szone_limit(uint8_t playerid, uint8_t uplayer, uint32_t reaso
 	uint32_t used_flag = player[playerid].used_location;
 	used_flag = (used_flag >> 8) & 0x1f;
 	effect_set eset;
-	if(uplayer < 2)
+	if(is_seat(uplayer))
 		filter_player_effect(playerid, EFFECT_MAX_SZONE, &eset);
 	int32_t max = 5;
 	for(const auto& peff : eset) {
-		pduel->lua->add_param<LuaParam::INT>(playerid);
-		pduel->lua->add_param<LuaParam::INT>(uplayer);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(uplayer);
 		pduel->lua->add_param<LuaParam::INT>(reason);
 		int32_t v = peff->get_value(3);
 		if(max > v)
@@ -826,7 +873,7 @@ int32_t field::get_forced_zones(card* pcard, uint8_t playerid, uint8_t location,
 		return 0xff;
 	effect_set eset;
 	uint32_t res = 0xff7fff7f;
-	if(uplayer < 2)
+	if(is_seat(uplayer))
 		filter_player_effect(uplayer, EFFECT_MUST_USE_MZONE, &eset);
 	if(pcard)
 		pcard->filter_effect(EFFECT_MUST_USE_MZONE, &eset);
@@ -835,25 +882,25 @@ int32_t field::get_forced_zones(card* pcard, uint8_t playerid, uint8_t location,
 			continue;
 		if(peff->operation) {
 			pduel->lua->add_param<LuaParam::EFFECT>(peff, true);
-			pduel->lua->add_param<LuaParam::INT>(playerid);
-			pduel->lua->add_param<LuaParam::INT>(uplayer);
+			pduel->lua->add_param<LuaParam::PLAYER>(playerid);
+			pduel->lua->add_param<LuaParam::PLAYER>(uplayer);
 			pduel->lua->add_param<LuaParam::INT>(reason);
 			if(!pduel->lua->check_condition(peff->operation, 4))
 				continue;
 		}
 		if(peff->is_flag(EFFECT_FLAG_PLAYER_TARGET)) {
-			pduel->lua->add_param<LuaParam::INT>(playerid);
-			pduel->lua->add_param<LuaParam::INT>(uplayer);
+			pduel->lua->add_param<LuaParam::PLAYER>(playerid);
+			pduel->lua->add_param<LuaParam::PLAYER>(uplayer);
 			pduel->lua->add_param<LuaParam::INT>(reason);
 			res &= peff->get_value(3);
 		} else {
-			pduel->lua->add_param<LuaParam::INT>(playerid);
-			pduel->lua->add_param<LuaParam::INT>(uplayer);
+			pduel->lua->add_param<LuaParam::PLAYER>(playerid);
+			pduel->lua->add_param<LuaParam::PLAYER>(uplayer);
 			pduel->lua->add_param<LuaParam::INT>(reason);
 			res &= peff->get_value(pcard, 3);
 		}
 	}
-	if(uplayer == playerid || uplayer > 1)
+	if(uplayer == playerid || !is_seat(uplayer))
 		res &= 0xff;
 	else
 		(res >>= 16 )&= 0xff;
@@ -880,11 +927,11 @@ uint32_t field::get_linked_zone(int32_t playerid, bool free, bool actually_linke
 			zones |= pcard->get_linked_zone(free);
 	}
 	uint32_t oppzones = 0;
-	for(auto& pcard : player[1 - playerid].list_mzone) {
+	for(auto& pcard : player[facing_seat(playerid)].list_mzone) {
 		if(pcard)
 			oppzones |= pcard->get_linked_zone(free);
 	}
-	for(auto& pcard : player[1 - playerid].list_szone) {
+	for(auto& pcard : player[facing_seat(playerid)].list_szone) {
 		if(pcard)
 			oppzones |= pcard->get_linked_zone(free);
 	}
@@ -896,7 +943,12 @@ uint32_t field::get_linked_zone(int32_t playerid, bool free, bool actually_linke
 		for(const auto& peff : eset) {
 			value = peff->get_value();
 			if(value) {
-				zones |= (value >> (16 * playerid)) & 0x7f;
+				if(!table.multi)
+					zones |= (value >> (16 * playerid)) & 0x7f;
+				else if(playerid == peff->get_handler_player())
+					zones |= value & 0x7f;
+				else if(playerid == opponent_of(playerid == peff->get_handler_player() ? next_seat(playerid) : peff->get_handler_player(), peff))
+					zones |= (value >> 16) & 0x7f;
 			}
 		}
 	}
@@ -904,7 +956,7 @@ uint32_t field::get_linked_zone(int32_t playerid, bool free, bool actually_linke
 }
 void field::get_linked_cards(uint8_t self, uint8_t location1, uint8_t location2, card_set* cset) {
 	get_cards_in_zone(cset, get_linked_zone(self), self, location1);
-	get_cards_in_zone(cset, get_linked_zone(1 - self), 1 - self, location2);
+	get_cards_in_zone(cset, get_linked_zone(facing_seat(self)), facing_seat(self), location2);
 }
 int32_t field::check_extra_link(int32_t playerid, card* pcard, int32_t sequence) {
 	if(!pcard)
@@ -1271,7 +1323,7 @@ bool field::is_flag(uint64_t flag) const {
 }
 // Domain: the Deck Master of playerid, if it is in the Deck Master Zone
 card* field::dmz_card(uint8_t playerid) const {
-	if(playerid > 1)
+	if(!is_seat(playerid))
 		return nullptr;
 	card* pcard = player[playerid].deck_master;
 	if(pcard && pcard->in_dmz)
@@ -1426,20 +1478,11 @@ void field::add_effect(effect* peffect, uint8_t owner_player) {
 		if(peffect->is_flag(EFFECT_FLAG_COUNT_LIMIT))
 			effects.rechargeable.insert(peffect);
 		if(peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_flag(EFFECT_FLAG_CLIENT_HINT)) {
-			bool target_player[2] = {false, false};
-			if(peffect->s_range)
-				target_player[owner_player] = true;
-			if(peffect->o_range)
-				target_player[1 - owner_player] = true;
-			if(target_player[0]) {
+			for(auto p : seats()) {
+				if(!((p == owner_player) ? peffect->s_range : peffect->o_range))
+					continue;
 				auto message = pduel->new_message(MSG_PLAYER_HINT);
-				message->write<uint8_t>(0);
-				message->write<uint8_t>(PHINT_DESC_ADD);
-				message->write<uint64_t>(peffect->description);
-			}
-			if(target_player[1]) {
-				auto message = pduel->new_message(MSG_PLAYER_HINT);
-				message->write<uint8_t>(1);
+				message->write<uint8_t>(p);
 				message->write<uint8_t>(PHINT_DESC_ADD);
 				message->write<uint64_t>(peffect->description);
 			}
@@ -1487,20 +1530,11 @@ void field::remove_effect(effect* peffect) {
 			effects.rechargeable.erase(peffect);
 		core.reseted_effects.insert(peffect);
 		if(peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_flag(EFFECT_FLAG_CLIENT_HINT)) {
-			bool target_player[2] = {false, false};
-			if(peffect->s_range)
-				target_player[peffect->effect_owner] = true;
-			if(peffect->o_range)
-				target_player[1 - peffect->effect_owner] = true;
-			if(target_player[0]) {
+			for(auto p : seats()) {
+				if(!((p == peffect->effect_owner) ? peffect->s_range : peffect->o_range))
+					continue;
 				auto message = pduel->new_message(MSG_PLAYER_HINT);
-				message->write<uint8_t>(0);
-				message->write<uint8_t>(PHINT_DESC_REMOVE);
-				message->write<uint64_t>(peffect->description);
-			}
-			if(target_player[1]) {
-				auto message = pduel->new_message(MSG_PLAYER_HINT);
-				message->write<uint8_t>(1);
+				message->write<uint8_t>(p);
 				message->write<uint8_t>(PHINT_DESC_REMOVE);
 				message->write<uint64_t>(peffect->description);
 			}
@@ -1508,11 +1542,12 @@ void field::remove_effect(effect* peffect) {
 	}
 }
 void field::remove_oath_effect(effect* reason_effect) {
-	for(auto oeit = effects.oath.begin(); oeit != effects.oath.end();) {
-		auto rm = oeit++;
-		if(rm->second == reason_effect) {
-			effect* peffect = rm->first;
-			effects.oath.erase(rm);
+	effect* peffect = nullptr;
+	// removing an effect that grants others removes those too: the next one is searched for after that
+	for(auto oeit = effects.oath.begin(); oeit != effects.oath.end(); oeit = effects.oath.upper_bound(peffect)) {
+		peffect = oeit->first;
+		if(oeit->second == reason_effect) {
+			effects.oath.erase(oeit);
 			if(peffect->is_flag(EFFECT_FLAG_FIELD_ONLY))
 				remove_effect(peffect);
 			else
@@ -1526,13 +1561,14 @@ void field::release_oath_relation(effect* reason_effect) {
 			oeit.second = nullptr;
 }
 void field::reset_phase(uint32_t phase) {
-	for(auto eit = effects.pheff.begin(); eit != effects.pheff.end();) {
-		auto rm = eit++;
-		if((*rm)->reset(phase, RESET_PHASE)) {
-			if((*rm)->is_flag(EFFECT_FLAG_FIELD_ONLY))
-				remove_effect((*rm));
+	effect* peffect = nullptr;
+	for(auto eit = effects.pheff.begin(); eit != effects.pheff.end(); eit = effects.pheff.upper_bound(peffect)) {
+		peffect = *eit;
+		if(peffect->reset(phase, RESET_PHASE)) {
+			if(peffect->is_flag(EFFECT_FLAG_FIELD_ONLY))
+				remove_effect(peffect);
 			else
-				(*rm)->handler->remove_effect((*rm));
+				peffect->handler->remove_effect(peffect);
 		}
 	}
 }
@@ -1541,12 +1577,13 @@ void field::reset_chain() {
 		ensure_luaL_stack(luaL_unref, pduel->lua->lua_state, LUA_REGISTRYINDEX, ch_lim_p.function);
 	core.chain_limit_p.clear();
 	core.effect_count_code_chain.clear();
-	for(auto eit = effects.cheff.begin(); eit != effects.cheff.end();) {
-		auto rm = eit++;
-		if((*rm)->is_flag(EFFECT_FLAG_FIELD_ONLY))
-			remove_effect((*rm));
+	effect* peffect = nullptr;
+	for(auto eit = effects.cheff.begin(); eit != effects.cheff.end(); eit = effects.cheff.upper_bound(peffect)) {
+		peffect = *eit;
+		if(peffect->is_flag(EFFECT_FLAG_FIELD_ONLY))
+			remove_effect(peffect);
 		else
-			(*rm)->handler->remove_effect((*rm));
+			peffect->handler->remove_effect(peffect);
 	}
 }
 processor::effect_count_map& field::get_count_map(uint8_t flag) {
@@ -1601,7 +1638,7 @@ void field::filter_affected_cards(effect* peffect, card_set* cset) {
 		return;
 	std::vector<card_vector*> cvec;
 	uint16_t range = peffect->s_range;
-	for(uint32_t p = 0; p < 2; ++p) {
+	for(uint8_t i = 0, n = seats_from(self); i < n; ++i) {
 		if(range & LOCATION_MZONE)
 			cvec.push_back(&player[self].list_mzone);
 		if(range & LOCATION_SZONE)
@@ -1617,7 +1654,7 @@ void field::filter_affected_cards(effect* peffect, card_set* cset) {
 		if(range & LOCATION_EXTRA)
 			cvec.push_back(&player[self].list_extra);
 		range = peffect->o_range;
-		self = 1 - self;
+		self = next_seat(self);
 	}
 	for(auto& cvit : cvec) {
 		for(auto& pcard : *cvit) {
@@ -1634,7 +1671,7 @@ void field::filter_inrange_cards(effect* peffect, card_set* cset) {
 		return;
 	uint16_t range = peffect->s_range;
 	std::vector<card_vector*> cvec;
-	for(uint32_t p = 0; p < 2; ++p) {
+	for(uint8_t i = 0, n = seats_from(self); i < n; ++i) {
 		if(range & LOCATION_MZONE)
 			cvec.push_back(&player[self].list_mzone);
 		if(range & LOCATION_SZONE)
@@ -1650,7 +1687,7 @@ void field::filter_inrange_cards(effect* peffect, card_set* cset) {
 		if(range & LOCATION_EXTRA)
 			cvec.push_back(&player[self].list_extra);
 		range = peffect->o_range;
-		self = 1 - self;
+		self = next_seat(self);
 	}
 	for(auto& cvit : cvec) {
 		for(auto& pcard : *cvit) {
@@ -1663,14 +1700,14 @@ void field::filter_player_effect(uint8_t playerid, uint32_t code, effect_set* es
 	auto rg = effects.aura_effect.equal_range(code);
 	for (; rg.first != rg.second; ++rg.first) {
 		effect* peffect = rg.first->second;
-		if (peffect->is_target_player(playerid) && peffect->is_available())
+		if (peffect->is_target_player(playerid) && peffect->is_available(playerid))
 			eset->push_back(peffect);
 	}
 	if(sort)
 		std::sort(eset->begin(), eset->end(), effect_sort_id);
 }
 int32_t field::filter_matching_card(int32_t findex, uint8_t self, uint32_t location1, uint32_t location2, group* pgroup, card* pexception, group* pexgroup, uint32_t extraargs, card** pret, int32_t fcount, bool is_target) {
-	if(self != 0 && self != 1)
+	if(!is_seat(self))
 		return FALSE;
 	int32_t count = 0;
 	auto accept = [&](card* pcard)->bool {
@@ -1717,7 +1754,10 @@ int32_t field::filter_matching_card(int32_t findex, uint8_t self, uint32_t locat
 	auto check_list = [](const auto& list, auto func)->bool {
 		return std::find_if(list.begin(), list.end(), func) != list.end();
 	};
-	for(uint32_t p = 0, location = location1; p < 2; ++p, location = location2, self = 1 - self) {
+	const uint8_t viewer = self;
+	for(uint32_t p = 0, n = seats_from(self), location = location1; p < n; ++p, location = location2, self = next_seat(self)) {
+		if(p != 0 && !is_in_view(viewer, self, location1, location2))
+			continue;
 		if(location & LOCATION_MZONE) {
 			if(check_list(player[self].list_mzone, mzonechk))
 				return TRUE;
@@ -1778,11 +1818,14 @@ int32_t field::filter_matching_card(int32_t findex, uint8_t self, uint32_t locat
 }
 // Duel.GetFieldGroup(), Duel.GetFieldGroupCount()
 int32_t field::filter_field_card(uint8_t self, uint32_t location1, uint32_t location2, group* pgroup) {
-	if(self != 0 && self != 1)
+	if(!is_seat(self))
 		return 0;
 	uint32_t location = location1;
 	size_t count = 0;
-	for(uint32_t p = 0; p < 2; ++p, location = location2, self = 1 - self) {
+	const uint8_t viewer = self;
+	for(uint32_t p = 0, n = seats_from(self); p < n; ++p, location = location2, self = next_seat(self)) {
+		if(p != 0 && !is_in_view(viewer, self, location1, location2))
+			continue;
 		if(location & LOCATION_MZONE) {
 			for(auto& pcard : player[self].list_mzone) {
 				if(pcard && !pcard->get_status(STATUS_SUMMONING | STATUS_SPSUMMON_STEP)) {
@@ -1904,7 +1947,7 @@ effect* field::is_player_affected_by_effect(uint8_t playerid, uint32_t code) {
 	auto rg = effects.aura_effect.equal_range(code);
 	for (; rg.first != rg.second; ++rg.first) {
 		effect* peffect = rg.first->second;
-		if (peffect->is_target_player(playerid) && peffect->is_available())
+		if (peffect->is_target_player(playerid) && peffect->is_available(playerid))
 			return peffect;
 	}
 	return nullptr;
@@ -1912,7 +1955,7 @@ effect* field::is_player_affected_by_effect(uint8_t playerid, uint32_t code) {
 void field::get_player_effect(uint8_t playerid, uint32_t code, effect_set* eset) {
 	for (auto rg = effects.aura_effect.begin(); rg != effects.aura_effect.end(); ++rg) {
 		effect* peffect = rg->second;
-		if((code == 0 || peffect->code == code) && peffect->is_target_player(playerid) && peffect->is_available())
+		if((code == 0 || peffect->code == code) && peffect->is_target_player(playerid) && peffect->is_available(playerid))
 			eset->push_back(peffect);
 	}
 }
@@ -1940,7 +1983,7 @@ int32_t field::get_release_list(uint8_t playerid, card_set* release_list, card_s
 	}
 	int32_t ex_oneof_max = 0;
 	if(use_oppo) {
-		for(auto& pcard : player[1 - playerid].list_mzone) {
+		for(auto& pcard : opponent_monsters(playerid)) {
 			if(pcard && pcard != exc && !(exg && exg->has_card(pcard)) && (pcard->is_position(POS_FACEUP) || !fun)
 			   && pcard->is_releasable_by_nonsummon(playerid, reason) && (!fun || pduel->lua->check_matching(pcard, fun, exarg))) {
 				if(release_list)
@@ -1950,7 +1993,7 @@ int32_t field::get_release_list(uint8_t playerid, card_set* release_list, card_s
 			}
 		}
 	} else {
-		for(auto& pcard : player[1 - playerid].list_mzone) {
+		for(auto& pcard : opponent_monsters(playerid)) {
 			if(pcard && pcard != exc && !(exg && exg->has_card(pcard)) && (pcard->is_position(POS_FACEUP) || !fun)
 			   && pcard->is_releasable_by_nonsummon(playerid, reason) && (!fun || pduel->lua->check_matching(pcard, fun, exarg))) {
 				pcard->release_param = 1;
@@ -1964,7 +2007,7 @@ int32_t field::get_release_list(uint8_t playerid, card_set* release_list, card_s
 						continue;
 					pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
 					pduel->lua->add_param<LuaParam::INT>(reason);
-					pduel->lua->add_param<LuaParam::INT>(core.reason_player);
+					pduel->lua->add_param<LuaParam::PLAYER>(core.reason_player);
 					if(!peffect->check_value_condition(3))
 						continue;
 					if(ex_list_oneof)
@@ -2039,7 +2082,7 @@ int32_t field::get_summon_release_list(card* target, card_set* release_list, car
 		}
 	}
 	uint32_t ex_oneof_max = 0;
-	for(auto& pcard : player[1 - p].list_mzone) {
+	for(auto& pcard : opponent_monsters(p)) {
 		if(!pcard || !((releasable >> (pcard->current.sequence + 16)) & 1) || !pcard->is_releasable_by_summon(p, target))
 			continue;
 		if (mg && !mg->has_card(pcard))
@@ -2119,7 +2162,7 @@ void field::get_ritual_material(uint8_t playerid, effect* peffect, card_set* mat
 		if(pcard && mzonecheck(pcard) && pcard->is_releasable_by_nonsummon(playerid, REASON_EFFECT))
 			material->insert(pcard);
 	}
-	for(auto& pcard : player[1 - playerid].list_mzone) {
+	for(auto& pcard : opponent_monsters(playerid)) {
 		if(pcard && pcard->is_position(POS_FACEUP) && mzonecheck(pcard) && pcard->is_releasable_by_nonsummon(playerid, REASON_EFFECT) && pcard->is_affected_by_effect(EFFECT_EXTRA_RELEASE))
 			material->insert(pcard);
 	}
@@ -2186,8 +2229,8 @@ void field::get_overlay_group(uint8_t playerid, uint8_t self, uint8_t oppo, card
 				pset->insert(pcard->xyz_materials.begin(), pcard->xyz_materials.end());
 		}
 	} else {
-		for(int i = 0; i < 2; ++i) {
-			if((i == playerid && self) || (i == (1 - playerid) && oppo)) {
+		for(auto i : seats()) {
+			if((i == playerid && self) || is_in_view(playerid, i, self, oppo)) {
 				for(auto& pcard : player[i].list_mzone) {
 					if(pcard && !pcard->get_status(STATUS_SUMMONING | STATUS_SPSUMMON_STEP))
 						pset->insert(pcard->xyz_materials.begin(), pcard->xyz_materials.end());
@@ -2205,8 +2248,8 @@ int32_t field::get_overlay_count(uint8_t playerid, uint8_t self, uint8_t oppo, g
 		}
 		return static_cast<int32_t>(count);
 	}
-	for(int i = 0; i < 2; ++i) {
-		if((i == playerid && self) || (i == (1 - playerid) && oppo)) {
+	for(auto i : seats()) {
+		if((i == playerid && self) || is_in_view(playerid, i, self, oppo)) {
 			for(auto& pcard : player[i].list_mzone) {
 				if(pcard && !pcard->get_status(STATUS_SUMMONING | STATUS_SPSUMMON_STEP))
 					count += pcard->xyz_materials.size();
@@ -2250,7 +2293,7 @@ void field::adjust_self_destroy_set() {
 	if(core.selfdes_disabled || !core.unique_destroy_set.empty() || !core.self_destroy_set.empty() || !core.self_tograve_set.empty())
 		return;
 	int32_t p = infos.turn_player;
-	for(int32_t p1 = 0; p1 < 2; ++p1) {
+	for(uint8_t p1 = 0; p1 < seats_from(infos.turn_player); ++p1) {
 		std::vector<card*> uniq_set;
 		for(auto& ucard : core.unique_cards[p]) {
 			if(ucard->is_position(POS_FACEUP) && ucard->get_status(STATUS_EFFECT_ENABLED)
@@ -2271,15 +2314,15 @@ void field::adjust_self_destroy_set() {
 			emplace_process<Processors::SelfDestroyUnique>(pcard, p);
 			core.unique_destroy_set.insert(pcard);
 		}
-		p = 1 - p;
+		p = next_seat(p);
 	}
 	card_set cset;
-	for(p = 0; p < 2; ++p) {
-		for(auto& pcard : player[p].list_mzone) {
+	for(auto seat : seats()) {
+		for(auto& pcard : player[seat].list_mzone) {
 			if(pcard && pcard->is_position(POS_FACEUP) && !pcard->is_status(STATUS_BATTLE_DESTROYED))
 				cset.insert(pcard);
 		}
-		for(auto& pcard : player[p].list_szone) {
+		for(auto& pcard : player[seat].list_szone) {
 			if(pcard && pcard->is_position(POS_FACEUP))
 				cset.insert(pcard);
 		}
@@ -2363,7 +2406,10 @@ void field::add_unique_card(card* pcard) {
 	if(pcard->unique_pos[0])
 		core.unique_cards[con].insert(pcard);
 	if(pcard->unique_pos[1])
-		core.unique_cards[1 - con].insert(pcard);
+		for(auto p : seats()) {
+			if(p != con)
+				core.unique_cards[p].insert(pcard);
+		}
 	pcard->unique_fieldid = 0;
 }
 void field::remove_unique_card(card* pcard) {
@@ -2373,10 +2419,15 @@ void field::remove_unique_card(card* pcard) {
 	if(pcard->unique_pos[0])
 		core.unique_cards[con].erase(pcard);
 	if(pcard->unique_pos[1])
-		core.unique_cards[1 - con].erase(pcard);
+		for(auto p : seats()) {
+			if(p != con)
+				core.unique_cards[p].erase(pcard);
+		}
 }
 // return: pcard->unique_effect or 0
 effect* field::check_unique_onfield(card* pcard, uint8_t controler, uint8_t location, card* icard) {
+	if(!is_seat(controler))	// some scripts pass another value by mistake (45508030)
+		return nullptr;
 	for(auto& ucard : core.unique_cards[controler]) {
 		if((ucard != pcard) && (ucard != icard) && ucard->is_position(POS_FACEUP) && ucard->get_status(STATUS_EFFECT_ENABLED)
 			&& !ucard->get_status(STATUS_DISABLED | STATUS_FORBIDDEN)
@@ -2432,7 +2483,7 @@ chain::applied_chain_counter_t* field::check_chain_counter(effect* peffect, int3
 	for(auto& iter : core.chain_counter) {
 		auto& info = iter.second;
 		pduel->lua->add_param<LuaParam::EFFECT>(peffect);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::INT>(chainid);
 		if(!pduel->lua->check_condition(info.check_function, 3)) {
 			if(ret == nullptr)
@@ -2503,7 +2554,7 @@ int32_t field::check_lp_cost(uint8_t playerid, uint32_t lp) {
 	filter_player_effect(playerid, EFFECT_LPCOST_CHANGE, &eset);
 	for(const auto& peff : eset) {
 		pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::INT>(val);
 		val = peff->get_value(3);
 	}
@@ -2525,14 +2576,14 @@ int32_t field::check_lp_cost(uint8_t playerid, uint32_t lp) {
 }
 /*
 void field::save_lp_cost() {
-	for(uint8_t playerid = 0; playerid < 2; ++playerid) {
+	for(uint8_t playerid : seats()) {
 		if(cost[playerid].count < 8)
 			cost[playerid].lpstack[cost[playerid].count] = cost[playerid].amount;
 		++cost[playerid].count;
 	}
 }
 void field::restore_lp_cost() {
-	for(uint8_t playerid = 0; playerid < 2; ++playerid) {
+	for(uint8_t playerid : seats()) {
 		--cost[playerid].count;
 		if(cost[playerid].count < 8)
 			cost[playerid].amount = cost[playerid].lpstack[cost[playerid].count];
@@ -2540,10 +2591,10 @@ void field::restore_lp_cost() {
 }
 */
 uint32_t field::get_field_counter(uint8_t playerid, uint8_t self, uint8_t oppo, uint16_t countertype) {
-	uint8_t c = self;
 	uint32_t count = 0;
-	for(int32_t p = 0; p < 2; ++p, playerid = 1 - playerid, c = oppo) {
-		if(c) {
+	const uint8_t viewer = playerid;
+	for(uint8_t p = 0, n = seats_from(viewer); p < n; ++p, playerid = next_seat(playerid)) {
+		if((playerid == viewer && self) || is_in_view(viewer, playerid, self, oppo)) {
 			for(auto& pcard : player[playerid].list_mzone) {
 				if(pcard)
 					count += pcard->get_counter(countertype);
@@ -2570,7 +2621,7 @@ int32_t field::get_attack_target(card* pcard, card_vector* v, bool chain_attack,
 	pcard->direct_attackable = 0;
 	uint8_t p = pcard->current.controler;
 	card_vector auto_attack, only_attack, must_attack, attack_tg;
-	for(auto& atarget : player[1 - p].list_mzone) {
+	for(auto& atarget : opponent_monsters(p)) {
 		if(atarget) {
 			if(atarget->is_affected_by_effect(EFFECT_ONLY_BE_ATTACKED))
 				auto_attack.push_back(atarget);
@@ -2602,7 +2653,7 @@ int32_t field::get_attack_target(card* pcard, card_vector* v, bool chain_attack,
 		pv = &must_attack;
 	} else {
 		atype = 4;
-		for(auto& atarget : player[1 - p].list_mzone)
+		for(auto& atarget : opponent_monsters(p))
 			if(atarget != core.attacker)
 				attack_tg.push_back(atarget);
 		if(is_player_affected_by_effect(p, EFFECT_SELF_ATTACK) && (!pcard->is_affected_by_effect(EFFECT_ATTACK_ALL) || !attack_tg.size())) {
@@ -2655,13 +2706,23 @@ int32_t field::get_attack_target(card* pcard, card_vector* v, bool chain_attack,
 	}
 	//chain attack or announce count check passed
 	uint32_t mcount = 0;
+	core.direct_attack_seats = 0;
+	if(table.multi) {
+		for(auto seat : seats()) {
+			if(seat != p)
+				core.direct_attack_seats |= 1u << seat;
+		}
+	}
+	const auto all_opponents = core.direct_attack_seats;
 	for(auto& atarget : *pv) {
 		if(!atarget)
 			continue;
 		if(atype >= 2 && atarget->is_affected_by_effect(EFFECT_IGNORE_BATTLE_TARGET, pcard))
 			continue;
-		if(atarget->current.controler != p)
+		if(atarget->current.controler != p) {
 			++mcount;
+			core.direct_attack_seats &= ~(1u << atarget->current.controler);
+		}
 		if(chain_attack && core.chain_attack_target && atarget != core.chain_attack_target)
 			continue;
 		if(select_target && (atype == 2 || atype == 4)) {
@@ -2674,7 +2735,9 @@ int32_t field::get_attack_target(card* pcard, card_vector* v, bool chain_attack,
 	}
 	if(atype <= 3)
 		return atype;
-	if((mcount == 0 || pcard->is_affected_by_effect(EFFECT_DIRECT_ATTACK) || core.attack_player)
+	if(table.multi && (pcard->is_affected_by_effect(EFFECT_DIRECT_ATTACK) || core.attack_player))
+		core.direct_attack_seats = all_opponents;
+	if((mcount == 0 || core.direct_attack_seats || pcard->is_affected_by_effect(EFFECT_DIRECT_ATTACK) || core.attack_player)
 			&& !pcard->is_affected_by_effect(EFFECT_CANNOT_DIRECT_ATTACK)
 			&& !(!chain_attack && extra_count_m && pcard->announce_count > extra_count)
 			&& !(chain_attack && core.chain_attack_target))
@@ -2704,7 +2767,7 @@ void field::attack_all_target_check() {
 int32_t field::check_tribute(card* pcard, int32_t min, int32_t max, group* mg, uint8_t toplayer, uint32_t zone, uint32_t releasable, uint32_t pos) {
 	int32_t ex = FALSE;
 	uint32_t sumplayer = pcard->current.controler;
-	if(toplayer == 1 - sumplayer)
+	if(toplayer != sumplayer && is_seat(toplayer))
 		ex = TRUE;
 	card_set release_list, ex_list;
 	int32_t m = get_summon_release_list(pcard, &release_list, &ex_list, nullptr, mg, ex, releasable, pos);
@@ -2824,7 +2887,7 @@ int32_t field::is_player_can_discard_deck_as_cost(uint8_t playerid, uint32_t cou
 	if((count == 1) && topcard->is_position(POS_FACEUP))
 		return topcard->is_capable_cost_to_grave(playerid);
 	bool cant_remove_s = !is_player_can_action(playerid, EFFECT_CANNOT_REMOVE);
-	bool cant_remove_o = !is_player_can_action(1 - playerid, EFFECT_CANNOT_REMOVE);
+	bool cant_remove_o = !table.multi && !is_player_can_action(next_seat(playerid), EFFECT_CANNOT_REMOVE);
 	effect_set eset;
 	filter_field_effect(EFFECT_TO_GRAVE_REDIRECT, &eset);
 	for(const auto& peff : eset) {
@@ -2833,7 +2896,8 @@ int32_t field::is_player_can_discard_deck_as_cost(uint8_t playerid, uint32_t cou
 		if(redirect & LOCATION_REMOVED) {
 			if(topcard->is_affected_by_effect(EFFECT_CANNOT_REMOVE))
 				continue;
-			if((cant_remove_s && (p == playerid)) || (cant_remove_o && (p != playerid)))
+			if((cant_remove_s && (p == playerid)) || (cant_remove_o && (p != playerid))
+				|| (table.multi && p != playerid && is_seat(p) && !is_player_can_action(p, EFFECT_CANNOT_REMOVE)))
 				continue;
 		}
 		if((p == playerid && peff->s_range & LOCATION_DECK) || (p != playerid && peff->o_range & LOCATION_DECK))
@@ -2876,10 +2940,10 @@ int32_t field::is_player_can_summon(uint32_t sumtype, uint8_t playerid, card* pc
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::INT>(sumtype);
 		pduel->lua->add_param<LuaParam::INT>(POS_FACEUP);
-		pduel->lua->add_param<LuaParam::INT>(toplayer);
+		pduel->lua->add_param<LuaParam::PLAYER>(toplayer);
 		if(pduel->lua->check_condition(peff->target, 6))
 			return FALSE;
 	}
@@ -2895,10 +2959,10 @@ int32_t field::is_player_can_summon(uint32_t sumtype, uint8_t playerid, card* pc
 		if(eff->target) {
 			pduel->lua->add_param<LuaParam::EFFECT>(eff);
 			pduel->lua->add_param<LuaParam::CARD>(pcard);
-			pduel->lua->add_param<LuaParam::INT>(playerid);
+			pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 			pduel->lua->add_param<LuaParam::INT>(sumtype);
 			pduel->lua->add_param<LuaParam::INT>(sumpos);
-			pduel->lua->add_param<LuaParam::INT>(toplayer);
+			pduel->lua->add_param<LuaParam::PLAYER>(toplayer);
 			if(!pduel->lua->check_condition(eff->target, 6))
 				continue;
 		}
@@ -2917,9 +2981,9 @@ int32_t field::is_player_can_mset(uint32_t sumtype, uint8_t playerid, card* pcar
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::INT>(sumtype);
-		pduel->lua->add_param<LuaParam::INT>(toplayer);
+		pduel->lua->add_param<LuaParam::PLAYER>(toplayer);
 		pduel->lua->add_param<LuaParam::INT>(POS_FACEDOWN);
 		if (pduel->lua->check_condition(peff->target, 6))
 			return FALSE;
@@ -2934,7 +2998,7 @@ int32_t field::is_player_can_sset(uint8_t playerid, card* pcard) {
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		if (pduel->lua->check_condition(peff->target, 3))
 			return FALSE;
 	}
@@ -2977,10 +3041,10 @@ int32_t field::is_player_can_spsummon(effect* peffect, uint32_t sumtype, uint8_t
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(eff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::INT>(sumtype);
 		pduel->lua->add_param<LuaParam::INT>(sumpos);
-		pduel->lua->add_param<LuaParam::INT>(toplayer);
+		pduel->lua->add_param<LuaParam::PLAYER>(toplayer);
 		pduel->lua->add_param<LuaParam::EFFECT>(peffect);
 		pduel->lua->add_param<LuaParam::EFFECT>(proc_effect);
 		if(pduel->lua->check_condition(eff->target, 8))
@@ -2992,10 +3056,10 @@ int32_t field::is_player_can_spsummon(effect* peffect, uint32_t sumtype, uint8_t
 		if(eff->target) {
 			pduel->lua->add_param<LuaParam::EFFECT>(eff);
 			pduel->lua->add_param<LuaParam::CARD>(pcard);
-			pduel->lua->add_param<LuaParam::INT>(playerid);
+			pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 			pduel->lua->add_param<LuaParam::INT>(sumtype);
 			pduel->lua->add_param<LuaParam::INT>(sumpos);
-			pduel->lua->add_param<LuaParam::INT>(toplayer);
+			pduel->lua->add_param<LuaParam::PLAYER>(toplayer);
 			pduel->lua->add_param<LuaParam::EFFECT>(peffect);
 			if(!pduel->lua->check_condition(eff->target, 7))
 				continue;
@@ -3018,7 +3082,7 @@ int32_t field::is_player_can_flipsummon(uint8_t playerid, card* pcard) {
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		if (pduel->lua->check_condition(peff->target, 3))
 			return FALSE;
 	}
@@ -3038,7 +3102,7 @@ int32_t field::is_player_can_release(uint8_t playerid, card* pcard, uint32_t rea
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::INT>(reason);
 		pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
 		if (pduel->lua->check_condition(peff->target, 5))
@@ -3051,7 +3115,7 @@ int32_t field::is_player_can_spsummon_count(uint8_t playerid, uint32_t count) {
 	filter_player_effect(playerid, EFFECT_LEFT_SPSUMMON_COUNT, &eset);
 	for(const auto& peff : eset) {
 		pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		int32_t v = peff->get_value(2);
 		if(v < (int32_t)count)
 			return FALSE;
@@ -3066,7 +3130,7 @@ int32_t field::is_player_can_place_counter(uint8_t playerid, card* pcard, uint16
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::INT>(countertype);
 		pduel->lua->add_param<LuaParam::INT>(count);
 		if (pduel->lua->check_condition(peff->target, 5))
@@ -3120,7 +3184,7 @@ int32_t field::is_player_can_send_to_grave(uint8_t playerid, card* pcard, uint32
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::INT>(reason);
 		if (pduel->lua->check_condition(peff->target, 4))
 			return FALSE;
@@ -3135,7 +3199,7 @@ int32_t field::is_player_can_send_to_hand(uint8_t playerid, card* pcard) {
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
 		if(pduel->lua->check_condition(peff->target, 4))
 			return FALSE;
@@ -3152,7 +3216,7 @@ int32_t field::is_player_can_send_to_deck(uint8_t playerid, card* pcard) {
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		if(pduel->lua->check_condition(peff->target, 3))
 			return FALSE;
 	}
@@ -3166,7 +3230,7 @@ int32_t field::is_player_can_remove(uint8_t playerid, card* pcard, uint32_t reas
 			return FALSE;
 		pduel->lua->add_param<LuaParam::EFFECT>(peff);
 		pduel->lua->add_param<LuaParam::CARD>(pcard);
-		pduel->lua->add_param<LuaParam::INT>(playerid);
+		pduel->lua->add_param<LuaParam::PLAYER>(playerid);
 		pduel->lua->add_param<LuaParam::INT>(reason);
 		pduel->lua->add_param<LuaParam::EFFECT>(core.reason_effect);
 		if(pduel->lua->check_condition(peff->target, 5))
@@ -3248,13 +3312,13 @@ int32_t field::check_chain_target(uint8_t chaincount, card* pcard) {
 	if(!peffect->is_flag(EFFECT_FLAG_CARD_TARGET) || !peffect->target)
 		return FALSE;
 	pduel->lua->add_param<LuaParam::EFFECT>(peffect);
-	pduel->lua->add_param<LuaParam::INT>(tp);
+	pduel->lua->add_param<LuaParam::PLAYER>(tp);
 	pduel->lua->add_param<LuaParam::GROUP>(pchain->evt.event_cards );
-	pduel->lua->add_param<LuaParam::INT>(pchain->evt.event_player);
+	pduel->lua->add_param<LuaParam::PLAYER>(pchain->evt.event_player);
 	pduel->lua->add_param<LuaParam::INT>(pchain->evt.event_value);
 	pduel->lua->add_param<LuaParam::EFFECT>(pchain->evt.reason_effect );
 	pduel->lua->add_param<LuaParam::INT>(pchain->evt.reason);
-	pduel->lua->add_param<LuaParam::INT>(pchain->evt.reason_player);
+	pduel->lua->add_param<LuaParam::PLAYER>(pchain->evt.reason_player);
 	pduel->lua->add_param<LuaParam::INT>(0);
 	pduel->lua->add_param<LuaParam::CARD>(pcard);
 	return pduel->lua->check_condition(peffect->target, 10);
@@ -3411,7 +3475,350 @@ int32_t field::check_spself_from_hand_trigger(const chain& ch) const {
 	return TRUE;
 }
 int32_t field::is_able_to_enter_bp() {
-	return (is_flag(DUEL_ATTACK_FIRST_TURN) || infos.turn_id != 1 || is_player_affected_by_effect(infos.turn_player, EFFECT_BP_FIRST_TURN))
+	return (is_flag(DUEL_ATTACK_FIRST_TURN) || !before_first_battle() || is_player_affected_by_effect(infos.turn_player, EFFECT_BP_FIRST_TURN))
 	        && infos.phase < PHASE_BATTLE_START
 	        && !is_player_affected_by_effect(infos.turn_player, EFFECT_CANNOT_BP);
+}
+
+uint8_t field::battle_seat(uint8_t p) const {
+	if(!table.multi)
+		return 1 - p;
+	const uint8_t attacking = core.attacker ? core.attacker->current.controler : infos.turn_player;
+	const uint8_t defending = core.attack_target ? core.attack_target->current.controler : core.attacked_player;
+	if(p != attacking && is_seat(attacking))
+		return attacking;
+	if(p != defending && is_seat(defending))
+		return defending;
+	// an attack that was moved to a monster of the attacking player is still a battle with the player who was attacked
+	if(p != core.attacked_player && is_seat(core.attacked_player))
+		return core.attacked_player;
+	return next_seat(p);
+}
+// The target written in MSG_ATTACK: no location, and with 3 or 4 players the seat that is attacked.
+loc_info field::direct_attack_info() const {
+	loc_info info{};
+	if(table.multi)
+		info.controler = battle_seat(infos.turn_player);
+	return info;
+}
+uint8_t field::opponent_of(uint8_t p, effect* peffect) const {
+	if(!table.multi)
+		return 1 - p;
+	if(peffect) {
+		if(peffect->bound_opponent != p && is_seat(peffect->bound_opponent))
+			return peffect->bound_opponent;
+		const auto handler_player = peffect->get_handler_player();
+		if(handler_player != p && is_seat(handler_player))
+			return handler_player;
+	}
+	return next_seat(p);
+}
+card_vector field::opponent_monsters(uint8_t p) const {
+	card_vector res;
+	for(uint8_t i = 1, seat = next_seat(p); i < seats_from(p); ++i, seat = next_seat(seat))
+		res.insert(res.end(), player[seat].list_mzone.begin(), player[seat].list_mzone.end());
+	return res;
+}
+bool field::dm_any_moved() const {
+	return std::any_of(seats().begin(), seats().end(), [&](uint8_t p) { return player[p].dm_moved; });
+}
+void field::insert_opponent_monsters(uint8_t playerid, std::set<uint32_t>* ids) const {
+	for(auto& pcard : opponent_monsters(playerid)) {
+		if(pcard)
+			ids->insert(pcard->fieldid_r);
+	}
+}
+void field::shuffle_checked() {
+	for(auto p : seats()) {
+		if(core.shuffle_hand_check[p])
+			shuffle(p, LOCATION_HAND);
+	}
+	for(auto p : seats()) {
+		if(core.shuffle_deck_check[p])
+			shuffle(p, LOCATION_DECK);
+	}
+}
+void field::clear_shuffle_checks() {
+	for(auto p : seats()) {
+		core.shuffle_hand_check[p] = false;
+		core.shuffle_deck_check[p] = false;
+	}
+}
+bool field::all_passed() const {
+	return std::all_of(seats().begin(), seats().end(), [&](uint8_t p) { return infos.priorities[p] != 0; });
+}
+// The optional/forced triggers of the players other than the turn player go in turn order.
+void field::sort_by_seat(chain_list& chains) const {
+	if(!table.multi)
+		return;
+	chains.sort([this](const chain& c1, const chain& c2) {
+		return table.distance(infos.turn_player, c1.triggering_player) < table.distance(infos.turn_player, c2.triggering_player);
+	});
+}
+// Domain with 3-4 players: who has lost and is still in the duel
+uint32_t field::find_losses() {
+	uint32_t mask = 0;
+	for(auto p : seats()) {
+		if(!core.lost[p]) {
+			const bool no_lp = player[p].lp <= 0 && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_LP);
+			const bool no_deck = core.overdraw[p] && !is_player_affected_by_effect(p, EFFECT_CANNOT_LOSE_DECK);
+			if(!no_lp && !no_deck)
+				continue;
+			core.lost[p] = true;
+			core.lost_reason[p] = no_lp ? 1 : 2;
+		}
+		mask |= 1u << p;
+	}
+	return mask;
+}
+// The duel ends when a single player is left. Otherwise the losers are only taken out of it
+// when nothing is resolving (`eliminate`).
+void field::check_multi_win(bool eliminate) {
+	const auto losers = find_losses();
+	uint8_t count = 0, survivor = PLAYER_NONE, winner = 5, reason = 1;
+	for(auto p : seats()) {
+		if(losers >> p & 1) {
+			++count;
+			reason = core.lost_reason[p];
+		} else
+			survivor = p;
+	}
+	if(core.win_player != 5) {
+		winner = core.win_player;
+		reason = static_cast<uint8_t>(core.win_reason);
+	} else if(count == seats().size())
+		winner = PLAYER_NONE;
+	else if(count == seats().size() - 1)
+		winner = survivor;
+	if(winner == 5) {
+		if(losers && eliminate)
+			emplace_process<Processors::Eliminate>(losers);
+		return;
+	}
+	auto message = pduel->new_message(MSG_WIN);
+	message->write<uint8_t>(winner);
+	message->write<uint8_t>(reason);
+	std::fill(std::begin(core.overdraw), std::end(core.overdraw), false);
+	core.win_player = 5;
+	core.win_reason = 0;
+}
+// The last player of the first rotation has the first Battle Phase.
+bool field::before_first_battle() const {
+	if(!table.multi)
+		return infos.turn_id == 1;
+	return infos.turn_id_by_player[infos.turn_player] <= 1 && seats().size() && infos.turn_player != seats().seat[seats().size() - 1];
+}
+// An eliminated player's later turns are skipped, but what lasts until one of them still ends then.
+void field::pass_skipped_turns(uint8_t from, uint8_t to) {
+	if(!table.multi)
+		return;
+	const auto& ring = table.ring;
+	uint8_t i = 0;
+	while(ring.seat[i] != from)
+		++i;
+	const auto turn_player = infos.turn_player;
+	for(uint8_t k = 1; k < ring.size(); ++k) {
+		const auto seat = ring.seat[(i + k) % ring.size()];
+		if(seat == to)
+			break;
+		infos.turn_player = seat;
+		for(uint32_t phase : { PHASE_DRAW, PHASE_STANDBY, PHASE_MAIN1, PHASE_BATTLE_START, PHASE_BATTLE_STEP, PHASE_BATTLE, PHASE_MAIN2, PHASE_END })
+			reset_phase(phase);
+	}
+	infos.turn_player = turn_player;
+}
+void field::adjust_control(bool to_owner) {
+	if(!table.multi) {
+		get_control(core.control_adjust_set[1 - infos.turn_player], nullptr, PLAYER_NONE, infos.turn_player, 0, 0, 0xff);
+		get_control(core.control_adjust_set[infos.turn_player], nullptr, PLAYER_NONE, 1 - infos.turn_player, 0, 0, 0xff);
+		return;
+	}
+	for(uint8_t i = 0, dest = infos.turn_player; i < seats_from(infos.turn_player); ++i, dest = next_seat(dest)) {
+		card_set moving;
+		for(auto p : seats()) {
+			for(auto& pcard : core.control_adjust_set[p]) {
+				if((to_owner ? pcard->owner : std::get<uint8_t>(pcard->refresh_control_status())) == dest)
+					moving.insert(pcard);
+			}
+		}
+		if(!moving.empty())
+			get_control(std::move(moving), nullptr, PLAYER_NONE, dest, 0, 0, 0xff);
+	}
+}
+// 16 bits for each seat, in turn order
+uint64_t field::get_disabled_locations() const {
+	uint64_t res = 0;
+	uint8_t shift = 0;
+	for(auto p : table.ring) {
+		if(is_playing(p))
+			res |= static_cast<uint64_t>(player[p].disabled_location & 0xffff) << shift;
+		shift += 16;
+	}
+	return res;
+}
+void field::write_disabled_locations(uint64_t locations) const {
+	auto message = pduel->new_message(MSG_FIELD_DISABLED);
+	message->write<uint32_t>(static_cast<uint32_t>(locations));
+	if(table.multi)
+		message->write<uint32_t>(static_cast<uint32_t>(locations >> 32));
+}
+// value: low half and high half are the zones of players 0 and 1, or, in a multiplayer duel, of the
+// effect's player and of their opponent
+void field::add_disabled_locations(effect* peffect, uint32_t value) {
+	const uint8_t low = table.multi ? peffect->get_handler_player() : 0;
+	const uint8_t high = opponent_of(low, peffect);
+	player[low].disabled_location |= value & 0xff7f;
+	player[high].disabled_location |= (value >> 16) & 0xff7f;
+}
+// both players in front of each other share the Extra Monster Zones
+void field::mirror_disabled_emz() {
+	for(auto p : seats()) {
+		const auto& other = player[facing_seat(p)];
+		player[p].disabled_location |= (((other.disabled_location >> 5) & 1) << 6) | (((other.disabled_location >> 6) & 1) << 5);
+	}
+}
+// While a script runs for `viewer`, a function that only looks at the opponent's side looks at the
+// opponent of that script; one that looks at both sides looks at the whole table.
+bool field::is_in_view(uint8_t viewer, uint8_t seat, uint32_t own, uint32_t opponent) const {
+	if(viewer == seat || opponent == 0)
+		return false;
+	if(!table.multi || own != 0)
+		return true;
+	const auto& view = pduel->lua->view;
+	if(viewer == view.self) {
+		pduel->lua->view.touched |= seat_view::HARD;
+		return !view.bound() || seat == view.opponent;
+	}
+	return view.self == seat_view::RAW || seat == view.self;
+}
+uint32_t field::opponents_mask(uint8_t p) const {
+	uint32_t res = 0;
+	for(auto seat : seats()) {
+		if(seat != p)
+			res |= 1u << seat;
+	}
+	return res;
+}
+// The opponent in the battle that an event is about, if it is a battle of player p.
+uint8_t field::battled_opponent(uint8_t p, const tevent& e) const {
+	if(!table.multi || !core.attacker)
+		return PLAYER_NONE;
+	switch(e.event_code) {
+	case EVENT_ATTACK_ANNOUNCE:
+	case EVENT_BE_BATTLE_TARGET:
+	case EVENT_ATTACK_DISABLED:
+	case EVENT_BATTLE_START:
+	case EVENT_BATTLE_CONFIRM:
+	case EVENT_PRE_DAMAGE_CALCULATE:
+	case EVENT_PRE_BATTLE_DAMAGE:
+	case EVENT_BATTLED:
+	case EVENT_BATTLE_DESTROYING:
+	case EVENT_BATTLE_DESTROYED:
+	case EVENT_DAMAGE_STEP_END:
+	case EVENT_BATTLE_DAMAGE:
+		break;
+	default:
+		return PLAYER_NONE;
+	}
+	// (a monster that was destroyed is in the Graveyard of its owner)
+	const auto fighter = [](const card* pcard) {
+		return pcard->current.location == LOCATION_MZONE ? pcard->current.controler : pcard->previous.controler;
+	};
+	const auto attacking = fighter(core.attacker);
+	if(p != attacking && p != core.attacked_player && !(core.attack_target && p == fighter(core.attack_target)))
+		return PLAYER_NONE;
+	const auto seat = battle_seat(p);
+	return seat != p && is_playing(seat) ? seat : PLAYER_NONE;
+}
+uint8_t field::acting_opponent(uint8_t p, const tevent& e) const {
+	auto opponent = [&](uint8_t seat) { return is_playing(seat) && seat != p; };
+	switch(e.event_code) {
+	case EVENT_ATTACK_ANNOUNCE:
+	case EVENT_BE_BATTLE_TARGET:
+	case EVENT_ATTACK_DISABLED:
+		if(core.attacker && opponent(core.attacker->current.controler))
+			return core.attacker->current.controler;
+		return battled_opponent(p, e);
+	case EVENT_BATTLE_START:
+	case EVENT_BATTLE_CONFIRM:
+	case EVENT_PRE_DAMAGE_CALCULATE:
+	case EVENT_PRE_BATTLE_DAMAGE:
+	case EVENT_BATTLED:
+	case EVENT_BATTLE_DESTROYING:
+	case EVENT_BATTLE_DESTROYED:
+	case EVENT_DAMAGE_STEP_END:
+	case EVENT_BATTLE_DAMAGE:
+		return battled_opponent(p, e);
+	case EVENT_CHAINING:
+	case EVENT_CHAIN_SOLVING:
+	case EVENT_CHAIN_SOLVED:
+	case EVENT_SUMMON:
+	case EVENT_FLIP_SUMMON:
+	case EVENT_SPSUMMON:
+	case EVENT_SUMMON_SUCCESS:
+	case EVENT_FLIP_SUMMON_SUCCESS:
+	case EVENT_SPSUMMON_SUCCESS:
+	case EVENT_MSET:
+	case EVENT_SSET:
+	case EVENT_BECOME_TARGET:
+	case EVENT_DRAW:
+	case EVENT_PREDRAW:
+		if(opponent(e.event_player))
+			return e.event_player;
+		if(opponent(e.reason_player))
+			return e.reason_player;
+		break;
+	default:
+		break;
+	}
+	return PLAYER_NONE;
+}
+chain* field::chain_of(const effect* peffect) {
+	if(!peffect || !table.multi)
+		return nullptr;
+	for(auto it = core.continuous_chain.rbegin(); it != core.continuous_chain.rend(); ++it) {
+		if(it->triggering_effect == peffect)
+			return &*it;
+	}
+	for(auto it = core.current_chain.rbegin(); it != core.current_chain.rend(); ++it) {
+		if(it->triggering_effect == peffect)
+			return &*it;
+	}
+	return nullptr;
+}
+// before running the cost, the target or the operation of an effect
+void field::bind_opponent(effect* peffect, uint8_t playerid, const tevent& e) {
+	if(!table.multi)
+		return;
+	auto& bind = pduel->lua->bind_opponent;
+	if(const auto* ch = chain_of(peffect); ch)
+		bind = ch->opponent;
+	else if(is_seat(peffect->bound_opponent) && peffect->bound_opponent != playerid)
+		bind = peffect->bound_opponent;
+	else if(const auto seat = acting_opponent(playerid, e); seat != PLAYER_NONE)
+		bind = seat;
+	else
+		bind = seat_view::LAZY;
+}
+// An effect that applies without being activated never asks: it is about the opponent who caused
+// the event if only one fits, and about all of them otherwise.
+void field::choose_continuous_opponent(chain& ch) {
+	if(!table.multi)
+		return;
+	effect* peffect = ch.triggering_effect;
+	const auto playerid = ch.triggering_player;
+	ch.opponent = seat_view::ALL;
+	if(is_seat(peffect->bound_opponent) && peffect->bound_opponent != playerid) {
+		ch.opponent = peffect->bound_opponent;
+		return;
+	}
+	uint8_t touched = 0;
+	const auto options = peffect->activation_opponents(playerid, ch.evt, FALSE, TRUE, FALSE, touched);
+	if(touched && options && (options & (options - 1)) == 0) {
+		for(auto seat : seats()) {
+			if(options >> seat & 1)
+				ch.opponent = seat;
+		}
+	} else if(const auto seat = acting_opponent(playerid, ch.evt); seat != PLAYER_NONE)
+		ch.opponent = seat;
 }

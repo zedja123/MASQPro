@@ -318,6 +318,8 @@
 #define MSG_XYZSUMMONED          209
 #define MSG_LINKSUMMONED         210
 #define MSG_PENDULUMSUMMONED     211
+#define MSG_SELECT_OPPONENT      212
+#define MSG_ELIMINATED           213
 
 /* Duel Hints */
 #define HINT_EVENT      1
@@ -335,6 +337,8 @@
 #define HINT_DMZ        204
 /* MASQPro Domain: data = code */
 #define HINT_DMZ_REMOVE 205
+/* MASQPro, 3 or 4 players: data = seat of the opponent the player chose */
+#define HINT_OPPONENT   206
 
 /* Card Hints */
 #define CHINT_TURN        1

@@ -22,6 +22,7 @@ namespace ygo {
 			return 0;
 		}
 		const auto& replay_header = cur_yrp->pheader;
+		mainGame->dInfo.ClearSeats();
 		mainGame->dInfo.isFirst = true;
 		mainGame->dInfo.isTeam1 = true;
 		mainGame->dInfo.isRelay = !!(cur_yrp->params.duel_flags & DUEL_RELAY);

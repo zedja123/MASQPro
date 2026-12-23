@@ -28,6 +28,8 @@ public:
 	QuadVertex vFieldSpell1[2];
 	QuadVertex vFieldSpell2[2];
 	QuadVertex vFieldMzone[2][7];
+	// Extra Monster Zones of two players who do not share them
+	QuadVertex vFieldHalfEmzone[2][2];
 	const auto& getSzone() const { return *vActiveSzone; }
 	const auto& getDeck() const { return *vActiveDeck; }
 	const auto& getExtra() const { return *vActiveExtra; }

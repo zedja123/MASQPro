@@ -77,6 +77,12 @@ typedef struct OCG_DuelOptions {
 	uint8_t enableUnsafeLibraries;
 }OCG_DuelOptions;
 
+typedef struct OCG_MultiplayerOptions {
+	uint32_t players; /* 2 to 4 */
+	OCG_Player team3;
+	OCG_Player team4;
+}OCG_MultiplayerOptions;
+
 typedef struct OCG_NewCardInfo {
 	uint8_t team; /* either 0 or 1 */
 	uint8_t duelist; /* index of original owner */

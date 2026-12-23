@@ -706,7 +706,8 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				for(int i = 0; i < replay.GetPlayersCount(0); i++) {
 					repinfo.append(names[i] + L"\n");
 				}
-				repinfo.append(L"===VS===\n");
+				if(replay.GetPlayersCount(1) > 0)	// 3 or 4 players: everyone for themselves
+					repinfo.append(L"===VS===\n");
 				for(int i = 0; i < replay.GetPlayersCount(1); i++) {
 					repinfo.append(names[i + replay.GetPlayersCount(0)] + L"\n");
 				}
@@ -1070,6 +1071,10 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					mainGame->ApplyFormatHostRules(true);
 				else
 					mainGame->LockGenesysZones(false);
+				break;
+			}
+			case COMBOBOX_DOMAIN_PLAYERS: {
+				mainGame->ebBestOf->setEnabled(mainGame->GetDomainPlayers() == 2);
 				break;
 			}
 			case COMBOBOX_HOST_LFLIST: {

@@ -68,12 +68,13 @@ public:
 	std::unordered_set<card*> assumes;
 	std::unordered_set<group*> groups;
 	std::unordered_set<effect*> effects;
+	uint64_t effects_created{};
 	std::unordered_set<effect*> uncopy;
 
 	std::unordered_map<uint32_t, card_data> data_cache;
 	
 	duel() = delete;
-	explicit duel(const OCG_DuelOptions& options, bool& valid_lua_lib);
+	explicit duel(const OCG_DuelOptions& options, bool& valid_lua_lib, const OCG_MultiplayerOptions* extra = nullptr);
 	~duel();
 	void clear();
 	
@@ -101,6 +102,7 @@ public:
 	void clear_buffer();
 	void set_response(const void* resp, size_t len);
 	int32_t get_next_integer(int32_t l, int32_t h);
+	void discard_message() { messages.pop_back(); }
 	duel_message* new_message(uint8_t message);
 	const card_data& read_card(uint32_t code);
 	inline void handle_message(const char* message, OCG_LogTypes type) {

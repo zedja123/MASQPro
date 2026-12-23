@@ -50,7 +50,7 @@ RNG::mt19937 DuelClient::rnd;
 
 ReplayStream DuelClient::replay_stream;
 Replay DuelClient::last_replay;
-bool DuelClient::is_swapping = false;
+int DuelClient::pending_swaps = 0;
 bool DuelClient::stop_threads{ true };
 std::deque<std::vector<uint8_t>> DuelClient::to_analyze;
 epro::mutex DuelClient::analyzeMutex;
@@ -133,6 +133,8 @@ bool DuelClient::StartClient(const epro::Address& ip, uint16_t port, uint32_t ga
 		event* timeout_event = event_new(client_base, 0, EV_TIMEOUT, ConnectTimeout, 0);
 		event_add(timeout_event, &timeout);
 	}
+	if(!mainGame->isHostingOnline)
+		mainGame->dInfo.secret.multiplayer = false;
 	mainGame->dInfo.secret.game_id = gameid;
 	mainGame->dInfo.secret.host.port = port;
 	mainGame->dInfo.secret.host.address = ip;
@@ -255,6 +257,13 @@ catch(...) { what = def; }
 				TOI(sizes.side.max, mainGame->ebSideMax->getText(), 15);
 			}
 #undef TOI
+			// Domain with 3 or 4 players: single duels, one team with everybody
+			if(const auto players = mainGame->GetDomainPlayers(); players > 2) {
+				cscg.info.duel_flag_high |= static_cast<uint32_t>(DUEL_MULTIPLAYER >> 32);
+				cscg.info.team1 = players;
+				cscg.info.team2 = 0;
+				cscg.info.best_of = 1;
+			}
 			if(mainGame->btnRelayMode->isPressed())
 				cscg.info.duel_flag_low |= DUEL_RELAY;
 			if(cscg.info.no_shuffle_deck)
@@ -275,7 +284,16 @@ catch(...) { what = def; }
 			}
 			csjg.gameid = mainGame->dInfo.secret.game_id;
 			BufferIO::EncodeUTF16(mainGame->dInfo.secret.pass.data(), csjg.pass, 20);
-			SendPacketToServer(CTOS_JOIN_GAME, csjg);
+			if(std::exchange(mainGame->dInfo.secret.multiplayer, false)) {
+				// tells the server that this client knows the rooms for 3 or 4 players.
+				// Only sent for them: a server without these rooms refuses it.
+				static constexpr char magic[]{ 'S', 'E', 'A', 'T' };
+				std::vector<uint8_t> buffer(sizeof(csjg) + sizeof(magic));
+				memcpy(buffer.data(), &csjg, sizeof(csjg));
+				memcpy(buffer.data() + sizeof(csjg), magic, sizeof(magic));
+				SendBufferToServer(CTOS_JOIN_GAME, buffer.data(), buffer.size());
+			} else
+				SendPacketToServer(CTOS_JOIN_GAME, csjg);
 		}
 		connect_state |= 0x2;
 	} else if (events & (BEV_EVENT_EOF | BEV_EVENT_ERROR)) {
@@ -758,12 +776,15 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		mainGame->dInfo.team1 = pkt.info.team1;
 		mainGame->dInfo.team2 = pkt.info.team2;
 		mainGame->dInfo.best_of = pkt.info.best_of;
+		mainGame->dInfo.secret.multiplayer = !mainGame->dInfo.compat_mode && (params & DUEL_MULTIPLAYER);
 		std::wstring str, strR, strL;
 		str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1226), gdeckManager->GetLFListName(pkt.info.lflist)));
 		str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1225), gDataManager->GetSysString(1900 + pkt.info.rule)));
 		if(mainGame->dInfo.compat_mode)
 			str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1227), gDataManager->GetSysString(1244 + pkt.info.mode)));
-		else {
+		else if(pkt.info.team2 == 0) {
+			str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1227), Game::GetPlayersText(pkt.info.team1)));
+		} else {
 			str.append(epro::format(L"{}{} {}{}\n", gDataManager->GetSysString(1227), gDataManager->GetSysString(1381), mainGame->dInfo.best_of, mainGame->dInfo.isRelay ? L" Relay" : L""));
 		}
 		if(pkt.info.time_limit) {
@@ -974,12 +995,12 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		mainGame->dInfo.checkRematch = false;
 		mainGame->dInfo.isInDuel = true;
 		mainGame->dInfo.isStarted = false;
-		mainGame->dInfo.lp[0] = 0;
-		mainGame->dInfo.lp[1] = 0;
+		mainGame->dInfo.ClearSeats();
+		std::fill_n(mainGame->dInfo.lp, MAX_VIEWS, 0);
 		mainGame->dInfo.turn = 0;
-		mainGame->dInfo.time_left[0] = 0;
-		mainGame->dInfo.time_left[1] = 0;
-		mainGame->dInfo.time_player = 2;
+		std::fill_n(mainGame->dInfo.time_left, MAX_VIEWS, uint16_t{});
+		mainGame->dInfo.time_player = NO_TIME_PLAYER;
+		pending_swaps = 0;
 		mainGame->dInfo.current_player[0] = 0;
 		mainGame->dInfo.current_player[1] = 0;
 		mainGame->dInfo.isReplaySwapped = false;
@@ -1106,7 +1127,12 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		auto pkt = BufferIO::getStruct<STOC_Chat>(pdata, data.size());
 		int player = pkt.player;
 		int type = -1;
-		if(player < mainGame->dInfo.team1 + mainGame->dInfo.team2) {
+		if(player < mainGame->dInfo.team1 && mainGame->dInfo.team2 == 0) {
+			// 3 or 4 players: everybody else is an opponent, but all the names are in selfnames
+			if(player != mainGame->dInfo.player_type && mainGame->dInfo.player_type < 7 && mainGame->tabSettings.chkIgnoreOpponents->isChecked())
+				return;
+			type = 0;
+		} else if(player < mainGame->dInfo.team1 + mainGame->dInfo.team2) {
 			int team1 = mainGame->dInfo.team1;
 			int team2 = mainGame->dInfo.team2;
 			if((mainGame->dInfo.isTeam1 && !mainGame->dInfo.isFirst) ||
@@ -1272,7 +1298,8 @@ bool DuelClient::CheckReady() {
 			return false;
 		}
 	}
-	return ready1 && ready2;
+	// with 3 or 4 players everybody is in the first team
+	return ready1 && (ready2 || mainGame->dInfo.team2 == 0);
 }
 std::pair<uint32_t, uint32_t> DuelClient::GetPlayersCount() {
 	uint32_t count1 = 0, count2 = 0;
@@ -1327,9 +1354,60 @@ static ClientCard* GetCommandCard(uint8_t con, uint8_t loc, uint32_t seq, uint32
 	}
 	return pcard;
 }
+// Text about a player: the string is for the player at the bottom and the next
+// one for an opponent, who is named if there is more than one.
+template<typename T>
+static std::wstring PlayerString(uint32_t string_id, uint8_t player, T value) {
+	auto text = epro::sprintf(gDataManager->GetSysString(string_id + (player == 0 ? 0 : 1)), value);
+	if(player == 0 || !mainGame->dInfo.isMultiplayer)
+		return text;
+	return epro::format(L"[{}] {}", mainGame->dInfo.GetName(player), text);
+}
+// 3 or 4 players: reads the seat of every player. The first ones are the viewer
+// and the player at the bottom of the screen for the spectators.
+static void StartMultiplayerDuel(const uint8_t* pbuf) {
+	struct Player {
+		uint8_t seat, position;
+		uint32_t lp;
+		uint16_t deck, extra;
+	} players[MAX_VIEWS]{};
+	auto& dInfo = mainGame->dInfo;
+	const auto viewer = BufferIO::Read<uint8_t>(pbuf);
+	const int count = std::min<int>(BufferIO::Read<uint8_t>(pbuf), MAX_VIEWS);
+	int first = 0;
+	for(int i = 0; i < count; ++i) {
+		auto& player = players[i];
+		player.seat = BufferIO::Read<uint8_t>(pbuf);
+		player.position = BufferIO::Read<uint8_t>(pbuf);
+		player.lp = BufferIO::Read<uint32_t>(pbuf);
+		player.deck = BufferIO::Read<uint16_t>(pbuf);
+		player.extra = BufferIO::Read<uint16_t>(pbuf);
+		if(player.seat == viewer)
+			first = i;
+	}
+	if(viewer & 0xf0)
+		dInfo.player_type = 7;
+	dInfo.isMultiplayer = true;
+	dInfo.isFirst = true;
+	dInfo.isTeam1 = true;
+	dInfo.views = count;
+	dInfo.startlp = players[first].lp > 0 ? players[first].lp : 8000;
+	for(int view = 0; view < count; ++view) {
+		const auto& player = players[(first + view) % count];
+		dInfo.seats[view] = player.seat;
+		dInfo.positions[view] = player.position;
+		dInfo.lp[view] = player.lp;
+		dInfo.strLP[view] = epro::to_wstring(player.lp);
+	}
+	dInfo.front_view = dInfo.DefaultFrontView();
+	for(int view = 0; view < count; ++view) {
+		const auto& player = players[(first + view) % count];
+		mainGame->dField.Initial(view, player.deck, player.extra);
+	}
+}
 // Domain: the Deck Master Zone is reported as (controler, 0, DMZ_SEQUENCE)
 inline bool IsDeckMasterZone(const CoreUtils::loc_info& info) {
-	return info.location == 0 && info.sequence == DMZ_SEQUENCE && info.controler < 2;
+	return info.location == 0 && info.sequence == DMZ_SEQUENCE && info.controler < MAX_VIEWS;
 }
 // Domain: a card leaves the Deck Master Zone, or is placed there. The card
 // keeps its materials, and it is shown face-up in the zone.
@@ -1474,6 +1552,9 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		}
 	}
 	mainGame->wCmdMenu->setVisible(false);
+	static std::vector<uint8_t> last_confirmed_cards;
+	if(curMsg != MSG_CONFIRM_CARDS)
+		last_confirmed_cards.clear();
 	if(curMsg != MSG_HINT && curMsg != MSG_SELECT_CARD && curMsg != MSG_SELECT_UNSELECT_CARD && curMsg != MSG_SELECT_SUM)
 		PerformQueuedPanelConfirm();
 	if(!mainGame->dInfo.isReplay && curMsg != MSG_WAITING) {
@@ -1493,12 +1574,12 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			mainGame->WaitFrameSignal(11, lock);
 		}
 	}
-	if(mainGame->dInfo.time_player == 1)
-		mainGame->dInfo.time_player = 2;
-	if(is_swapping) {
+	if(mainGame->dInfo.time_player != 0)
+		mainGame->dInfo.time_player = NO_TIME_PLAYER;
+	if(pending_swaps) {
 		std::lock_guard<epro::mutex> lock(mainGame->gMutex);
-		mainGame->dField.ReplaySwap();
-		is_swapping = false;
+		for(; pending_swaps > 0; --pending_swaps)
+			mainGame->dField.ReplaySwap();
 	}
 	switch(curMsg) {
 	case MSG_RETRY: {
@@ -1549,7 +1630,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		uint64_t data = CompatRead<uint32_t, uint64_t>(pbuf);
 		if(type != HINT_SELECTMSG)
 			PerformQueuedPanelConfirm();
-		if(mainGame->dInfo.isCatchingUp && type < HINT_SKILL)
+		if(mainGame->dInfo.isCatchingUp && (type < HINT_SKILL || type == HINT_OPPONENT))
 			return true;
 		if(mainGame->dInfo.isReplay && (type == HINT_EVENT || type == HINT_MESSAGE || type == HINT_SELECTMSG || type == HINT_EFFECT))
 			return true;
@@ -1571,8 +1652,23 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		}
 		case HINT_OPSELECTED: {
 			std::wstring text(epro::format(gDataManager->GetSysString(player == 0 ? 1510 : 1512), gDataManager->GetDesc(data, mainGame->dInfo.compat_mode)));
+			if(mainGame->dInfo.isMultiplayer && player != 0)
+				text = epro::format(L"[{}] {}", mainGame->dInfo.GetName(player), text);
 			std::unique_lock<epro::mutex> lock(mainGame->gMutex);
 			mainGame->AddLog(text);
+			mainGame->stACMessage->setText(text.data());
+			mainGame->PopupElement(mainGame->wACMessage, 20);
+			mainGame->WaitFrameSignal(40, lock);
+			break;
+		}
+		case HINT_OPPONENT: {
+			// 3 or 4 players: the opponent that a player chose for an effect
+			const auto text = epro::format(gDataManager->HasSysString(7126) ? gDataManager->GetSysString(7126) : L"[{}] chose [{}]"sv,
+				mainGame->dInfo.GetName(player), mainGame->dInfo.GetName(mainGame->LocalPlayer(static_cast<uint8_t>(data))));
+			std::unique_lock<epro::mutex> lock(mainGame->gMutex);
+			mainGame->AddLog(text);
+			if(player == 0 && !mainGame->dInfo.isReplay && mainGame->dInfo.player_type < 7)
+				break;
 			mainGame->stACMessage->setText(text.data());
 			mainGame->PopupElement(mainGame->wACMessage, 20);
 			mainGame->WaitFrameSignal(40, lock);
@@ -1632,7 +1728,14 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			break;
 		}
 		case HINT_ZONE: {
-			if(player == 1)
+			// with 3 or 4 players only the zones of the player are known to be theirs
+			if(mainGame->dInfo.isMultiplayer) {
+				data &= 0xffff;
+				if(player != 0) {
+					data <<= 16;
+					mainGame->dField.select_place_view = player;
+				}
+			} else if(player == 1)
 				data = (data >> 16) | (data << 16);
 			std::vector<std::wstring> tmp;
 			for(uint32_t filter = 0x1; filter != 0; filter <<= 1) {
@@ -1755,7 +1858,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		case HINT_DMZ: {
 			// Domain: the player's Deck Master is (now) in the Deck Master Zone,
 			// returned there (data >> 32) times
-			if(player > 1)
+			if(player >= MAX_VIEWS)
 				break;
 			auto lock = LockIf();
 			auto& field = mainGame->dField;
@@ -1783,7 +1886,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		case HINT_DMZ_REMOVE: {
 			// Domain: the player's Deck Master left the Deck Master Zone; the
 			// MSG_MOVE that took it out normally already emptied the zone
-			if(player > 1)
+			if(player >= MAX_VIEWS)
 				break;
 			auto lock = LockIf();
 			auto& field = mainGame->dField;
@@ -1814,7 +1917,14 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		mainGame->dInfo.vic_string = L"";
 		mainGame->showcardcode = 3;
 		std::wstring formatted_string = L"";
-		if(player < 2) {
+		if(mainGame->dInfo.isMultiplayer) {
+			if(player != PLAYER_NONE) {
+				player = mainGame->LocalPlayer(player);
+				mainGame->showcardcode = player == 0 ? 1 : 2;
+				mainGame->dInfo.vic_string = epro::format(gDataManager->HasSysString(7125) ? gDataManager->GetSysString(7125) : L"[{}] wins the Duel"sv, mainGame->dInfo.GetName(player));
+				mainGame->AddLog(mainGame->dInfo.vic_string);
+			}
+		} else if(player < 2) {
 			player = mainGame->LocalPlayer(player);
 			mainGame->showcardcode = player + 1;
 			if(match_kill)
@@ -1856,6 +1966,13 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			mainGame->showcard = 0;
 		}
 		mainGame->dInfo.isStarted = true;
+		mainGame->dInfo.turn = 0;
+		mainGame->dInfo.is_shuffling = false;
+		mainGame->dInfo.ClearSeats();
+		if(!mainGame->dInfo.compat_mode && (mainGame->dInfo.duel_params & DUEL_MULTIPLAYER)) {
+			StartMultiplayerDuel(pbuf - 1);
+			return true;
+		}
 		mainGame->dInfo.isFirst = (playertype & 0xf) ? false : true;
 		if(playertype & 0xf0)
 			mainGame->dInfo.player_type = 7;
@@ -1886,8 +2003,6 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		deckc = BufferIO::Read<uint16_t>(pbuf);
 		extrac = BufferIO::Read<uint16_t>(pbuf);
 		mainGame->dField.Initial(mainGame->LocalPlayer(1), deckc, extrac);
-		mainGame->dInfo.turn = 0;
-		mainGame->dInfo.is_shuffling = false;
 		return true;
 	}
 	case MSG_UPDATE_DATA: {
@@ -2194,6 +2309,20 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		select_hint = 0;
 		return false;
 	}
+	case MSG_SELECT_OPPONENT: {
+		// 3 or 4 players: which opponent an effect applies to, by their number in the list
+		/*uint8_t selecting_player = */BufferIO::Read<uint8_t>(pbuf);
+		const auto count = BufferIO::Read<uint8_t>(pbuf);
+		std::lock_guard<epro::mutex> lock(mainGame->gMutex);
+		mainGame->dField.select_options.clear();
+		mainGame->dField.select_opponents.clear();
+		for(int i = 0; i < count; ++i) {
+			mainGame->dField.select_options.push_back(0);
+			mainGame->dField.select_opponents.push_back(mainGame->LocalPlayer(BufferIO::Read<uint8_t>(pbuf)));
+		}
+		mainGame->dField.ShowSelectOption(0, false);
+		return false;
+	}
 	case MSG_SELECT_CARD: {
 		/*uint8_t selecting_player = */BufferIO::Read<uint8_t>(pbuf);
 		mainGame->dField.select_cancelable = BufferIO::Read<uint8_t>(pbuf) != 0;
@@ -2249,6 +2378,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		} else {
 			mainGame->dField.ShowCancelOrFinishButton(0);
 		}
+		mainGame->dField.FocusOnSelection();
 		return false;
 	}
 	case MSG_SELECT_UNSELECT_CARD: {
@@ -2331,6 +2461,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		}
 		else
 			mainGame->dField.ShowCancelOrFinishButton(0);
+		mainGame->dField.FocusOnSelection();
 		return false;
 	}
 	case MSG_SELECT_CHAIN: {
@@ -2454,7 +2585,13 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		//fluo passes this as 0 if the selection can be "canceled", ignore for now
 		mainGame->dField.select_min = std::max<uint8_t>(BufferIO::Read<uint8_t>(pbuf), 1);
 		uint32_t flag = BufferIO::Read<uint32_t>(pbuf);
-		if(selecting_player == 1) {
+		if(mainGame->dInfo.isMultiplayer) {
+			// the upper half are the zones of one of the opponents
+			const auto opponent = mainGame->LocalPlayer(BufferIO::Read<uint8_t>(pbuf));
+			mainGame->dField.select_place_view = opponent;
+			if(opponent == 0)
+				flag |= 0xffff0000;
+		} else if(selecting_player == 1) {
 			flag = flag << 16 | flag >> 16;
 		}
 		mainGame->dField.selectable_field = ~flag;
@@ -2482,34 +2619,34 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 						positions.push_back(i);
 				}
 				char res = positions[(std::uniform_int_distribution<>(0, static_cast<int>(positions.size() - 1)))(rnd)];
-				respbuf[0] = mainGame->LocalPlayer((res < 16) ? 0 : 1);
+				respbuf[0] = mainGame->CorePlayer((res < 16) ? 0 : mainGame->dField.select_place_view);
 				respbuf[1] = ((1 << res) & 0x7f007f) ? LOCATION_MZONE : LOCATION_SZONE;
 				respbuf[2] = (res%16) - (2 * (respbuf[1] - LOCATION_MZONE));
 			} else {
 				uint32_t filter;
 				if(mainGame->dField.selectable_field & 0x7f) {
-					respbuf[0] = mainGame->LocalPlayer(0);
+					respbuf[0] = mainGame->CorePlayer(0);
 					respbuf[1] = LOCATION_MZONE;
 					filter = mainGame->dField.selectable_field & 0x7f;
 				} else if(mainGame->dField.selectable_field & 0x1f00) {
-					respbuf[0] = mainGame->LocalPlayer(0);
+					respbuf[0] = mainGame->CorePlayer(0);
 					respbuf[1] = LOCATION_SZONE;
 					filter = (mainGame->dField.selectable_field >> 8) & 0x1f;
 				} else if(mainGame->dField.selectable_field & 0xc000) {
-					respbuf[0] = mainGame->LocalPlayer(0);
+					respbuf[0] = mainGame->CorePlayer(0);
 					respbuf[1] = LOCATION_SZONE;
 					filter = (mainGame->dField.selectable_field >> 14) & 0x3;
 					pzone = true;
 				} else if(mainGame->dField.selectable_field & 0x7f0000) {
-					respbuf[0] = mainGame->LocalPlayer(1);
+					respbuf[0] = mainGame->CorePlayer(mainGame->dField.select_place_view);
 					respbuf[1] = LOCATION_MZONE;
 					filter = (mainGame->dField.selectable_field >> 16) & 0x7f;
 				} else if(mainGame->dField.selectable_field & 0x1f000000) {
-					respbuf[0] = mainGame->LocalPlayer(1);
+					respbuf[0] = mainGame->CorePlayer(mainGame->dField.select_place_view);
 					respbuf[1] = LOCATION_SZONE;
 					filter = (mainGame->dField.selectable_field >> 24) & 0x1f;
 				} else {
-					respbuf[0] = mainGame->LocalPlayer(1);
+					respbuf[0] = mainGame->CorePlayer(mainGame->dField.select_place_view);
 					respbuf[1] = LOCATION_SZONE;
 					filter = (mainGame->dField.selectable_field >> 30) & 0x3;
 					pzone = true;
@@ -2532,6 +2669,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			DuelClient::SendResponse();
 			return true;
 		}
+		mainGame->dField.FocusOnSelection();
 		return false;
 	}
 	case MSG_SELECT_POSITION: {
@@ -2609,6 +2747,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			mainGame->dField.ShowCancelOrFinishButton(1);
 		}
 		select_hint = 0;
+		mainGame->dField.FocusOnSelection();
 		return false;
 	}
 	case MSG_SELECT_COUNTER: {
@@ -2635,6 +2774,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		std::lock_guard<epro::mutex> lock(mainGame->gMutex);
 		mainGame->stHintMsg->setText(epro::sprintf(gDataManager->GetSysString(204), mainGame->dField.select_counter_count, gDataManager->GetCounterName(mainGame->dField.select_counter_type)).data());
 		mainGame->stHintMsg->setVisible(true);
+		mainGame->dField.FocusOnSelection();
 		return false;
 	}
 	case MSG_SELECT_SUM: {
@@ -2697,7 +2837,9 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		select_hint = 0;
 		mainGame->wCardSelect->setText(text.data());
 		mainGame->stHintMsg->setText(text.data());
-		return mainGame->dField.ShowSelectSum();
+		const bool answered_sum = mainGame->dField.ShowSelectSum();
+		mainGame->dField.FocusOnSelection();
+		return answered_sum;
 	}
 	case MSG_SORT_CARD:
 	case MSG_SORT_CHAIN: {
@@ -2805,6 +2947,13 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 	}
 	case MSG_CONFIRM_CARDS: {
 		/*const auto player = */mainGame->LocalPlayer(BufferIO::Read<uint8_t>(pbuf));
+		// a replay with 3 or 4 players has the message of everyone who saw the cards
+		if(mainGame->dInfo.isMultiplayer && mainGame->dInfo.isReplay) {
+			std::vector<uint8_t> cards(pbuf, msg + len);
+			if(cards == last_confirmed_cards)
+				return true;
+			last_confirmed_cards = std::move(cards);
+		}
 		// for edopro we use heuristics
 		const auto skip_panel = mainGame->dInfo.compat_mode && (BufferIO::Read<uint8_t>(pbuf) != 0);
 		const auto count = CompatRead<uint8_t, uint32_t>(pbuf);
@@ -2960,7 +3109,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		auto lock = LockIf();
 		if(!mainGame->dInfo.isCatchingUp) {
 			mainGame->WaitFrameSignal(5, lock);
-			if(player == 1 && !mainGame->dInfo.isReplay && !mainGame->dInfo.isSingleMode) {
+			if(player != 0 && !mainGame->dInfo.isReplay && !mainGame->dInfo.isSingleMode) {
 				bool flip = false;
 				for(const auto& pcard : mainGame->dField.hand[player])
 					if(pcard->code) {
@@ -3076,10 +3225,10 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 	case MSG_REVERSE_DECK: {
 		mainGame->dField.deck_reversed = !mainGame->dField.deck_reversed;
 		if(!mainGame->dInfo.isCatchingUp) {
-			for(auto& pcard : mainGame->dField.deck[0])
-				mainGame->dField.MoveCard(pcard, 10);
-			for(auto& pcard : mainGame->dField.deck[1])
-				mainGame->dField.MoveCard(pcard, 10);
+			for(const auto& deck : mainGame->dField.deck) {
+				for(auto& pcard : deck)
+					mainGame->dField.MoveCard(pcard, 10);
+			}
 		}
 		return true;
 	}
@@ -3151,14 +3300,15 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 	}
 	case MSG_NEW_TURN: {
 		Play(SoundManager::SFX::NEXT_TURN);
-		/*const auto player = */mainGame->LocalPlayer(BufferIO::Read<uint8_t>(pbuf));
+		const auto player = mainGame->LocalPlayer(BufferIO::Read<uint8_t>(pbuf));
 		auto lock = LockIf();
 		mainGame->dInfo.turn++;
-		if(!mainGame->dInfo.isReplay && !mainGame->dInfo.isSingleMode && mainGame->dInfo.player_type < (mainGame->dInfo.team1 + mainGame->dInfo.team2)) {
+		mainGame->dInfo.turn_view = player;
+		if(!mainGame->dInfo.isReplay && !mainGame->dInfo.isSingleMode && !mainGame->dInfo.eliminated[0] && mainGame->dInfo.player_type < (mainGame->dInfo.team1 + mainGame->dInfo.team2)) {
 			mainGame->btnLeaveGame->setText(gDataManager->GetSysString(1351).data());
 			mainGame->btnLeaveGame->setVisible(true);
 		}
-		if(!mainGame->dInfo.isReplay && mainGame->dInfo.player_type < 7) {
+		if(!mainGame->dInfo.isReplay && mainGame->dInfo.player_type < 7 && !mainGame->dInfo.eliminated[0]) {
 			if(!mainGame->tabSettings.chkHideChainButtons->isChecked()) {
 				mainGame->btnChainIgnore->setVisible(true);
 				mainGame->btnChainAlways->setVisible(true);
@@ -3318,7 +3468,10 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 				mainGame->WaitFrameSignal(frames, lock);
 			}
 			if(pcard->location & LOCATION_OVERLAY) {
-				pcard->overlayTarget->overlayed.erase(pcard->overlayTarget->overlayed.begin() + pcard->sequence);
+				auto& overlayed = pcard->overlayTarget->overlayed;
+				overlayed.erase(overlayed.begin() + pcard->sequence);
+				for(size_t i = 0; i < overlayed.size(); ++i)
+					overlayed[i]->sequence = static_cast<uint32_t>(i);
 				pcard->overlayTarget = 0;
 				mainGame->dField.overlay_cards.erase(pcard);
 			} else
@@ -3355,7 +3508,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 						constexpr float milliseconds = 5.0f * 1000.0f / 60.0f;
 						pcard->dPos.set(-1.5f / milliseconds, 0, 0);
 						pcard->dRot.set(0, 0, 0);
-						if (previous.controler == 1) pcard->dPos.X *= -0.1f;
+						if (previous.controler != 0) pcard->dPos.X *= -0.1f;
 						pcard->is_moving = true;
 						pcard->aniFrame = milliseconds;
 						mainGame->WaitFrameSignal(5, lock);
@@ -3500,10 +3653,20 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		return true;
 	}
 	case MSG_FIELD_DISABLED: {
-		auto disabled = BufferIO::Read<uint32_t>(pbuf);
-		if (!mainGame->dInfo.isFirst)
-			disabled = (disabled >> 16) | (disabled << 16);
-		mainGame->dField.disabled_field = disabled;
+		auto& disabled_zones = mainGame->dField.disabled_zones;
+		if(mainGame->dInfo.isMultiplayer) {
+			// 16 bits for each seat of the table
+			for(const uint8_t seat : { 0, 1, 6, 7 }) {
+				const auto disabled = BufferIO::Read<uint16_t>(pbuf);
+				for(int view = 0; view < mainGame->dInfo.views; ++view) {
+					if(mainGame->dInfo.seats[view] == seat)
+						disabled_zones[view] = disabled;
+				}
+			}
+			return true;
+		}
+		disabled_zones[mainGame->LocalPlayer(0)] = BufferIO::Read<uint16_t>(pbuf);
+		disabled_zones[mainGame->LocalPlayer(1)] = BufferIO::Read<uint16_t>(pbuf);
 		return true;
 	}
 	case MSG_SUMMONING: {
@@ -3743,7 +3906,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			if(pcard->location & 0x30) {
 				constexpr float milliseconds = 5.0f * 1000.0f / 60.0f;
 				float shift = -0.75f / milliseconds;
-				if(info.controler == 1) shift *= -1.0f;
+				if(info.controler != 0) shift *= -1.0f;
 				pcard->dPos.set(shift, 0, 0);
 				pcard->dRot.set(0, 0, 0);
 				pcard->is_moving = true;
@@ -3879,7 +4042,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			} else if(pcard->location & 0x30) {
 				constexpr float milliseconds = 5.0f * 1000.0f / 60.0f;
 				float shift = -0.75f / milliseconds;
-				if(info.controler == 1) shift *= -1.0f;
+				if(info.controler != 0) shift *= -1.0f;
 				pcard->dPos.set(shift, 0, 0);
 				pcard->dRot.set(0, 0, 0);
 				pcard->is_moving = true;
@@ -3920,7 +4083,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 				mainGame->WaitFrameSignal(5, lock);
 			}
 		}
-		event_string = epro::sprintf(gDataManager->GetSysString(1611 + player), count);
+		event_string = PlayerString(1611, player, count);
 		return true;
 	}
 	case MSG_DAMAGE: {
@@ -3933,7 +4096,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		auto lock = LockIf();
 		if(!mainGame->dInfo.isCatchingUp) {
 			mainGame->lpd = (mainGame->dInfo.lp[player] - final) / 10;
-			event_string = epro::sprintf(gDataManager->GetSysString(1613 + player), val);
+			event_string = PlayerString(1613, player, val);
 			mainGame->lpccolor = 0xff0000;
 			mainGame->lpcalpha = 0xff;
 			mainGame->lpplayer = player;
@@ -3955,7 +4118,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		auto lock = LockIf();
 		if(!mainGame->dInfo.isCatchingUp) {
 			mainGame->lpd = (mainGame->dInfo.lp[player] - final) / 10;
-			event_string = epro::sprintf(gDataManager->GetSysString(1615 + player), val);
+			event_string = PlayerString(1615, player, val);
 			mainGame->lpccolor = 0x00ff00;
 			mainGame->lpcalpha = 0xff;
 			mainGame->lpplayer = player;
@@ -4141,6 +4304,10 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			yd = mainGame->dField.attack_target->curPos.Y;
 		} else {
 			event_string = epro::format(gDataManager->GetSysString(1620), gDataManager->GetName(mainGame->dField.attacker->code));
+			mainGame->dField.attack_target = nullptr;
+			mainGame->dField.attacked_view = info2.controler;
+			if(mainGame->dInfo.isMultiplayer)
+				event_string = epro::format(L"{} ({})", event_string, mainGame->dInfo.GetName(info2.controler));
 			xd = 3.95f;
 			yd = (info1.controler == 0) ? -3.5f : 3.5f;
 		}
@@ -4380,6 +4547,47 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		}
 		return true;
 	}
+	case MSG_ELIMINATED: {
+		// 3 or 4 players: this one is out, the others go on
+		const auto player = mainGame->LocalPlayer(BufferIO::Read<uint8_t>(pbuf));
+		const auto reason = BufferIO::Read<uint8_t>(pbuf);
+		auto lock = LockIf();
+		mainGame->dInfo.eliminated[player] = true;
+		mainGame->dField.EmptyBoard(player);
+		if(mainGame->dInfo.isCatchingUp)
+			return true;
+		const std::wstring text = epro::format(gDataManager->HasSysString(7124) ? gDataManager->GetSysString(7124) : L"[{}] is out of the Duel: {}"sv,
+			mainGame->dInfo.GetName(player), gDataManager->GetVictoryString(reason));
+		mainGame->AddLog(text);
+		mainGame->stACMessage->setText(text.data());
+		mainGame->PopupElement(mainGame->wACMessage, 20);
+		if(player == 0 && !mainGame->dInfo.isReplay && mainGame->dInfo.player_type < 7) {
+			// the player can stay and watch, or leave
+			mainGame->btnLeaveGame->setText(gDataManager->GetSysString(1350).data());
+			mainGame->btnChainIgnore->setVisible(false);
+			mainGame->btnChainAlways->setVisible(false);
+			mainGame->btnChainWhenAvail->setVisible(false);
+			mainGame->btnCancelOrFinish->setVisible(false);
+			mainGame->stHintMsg->setVisible(false);
+			// a question they did not answer in time
+			for(auto* window : { mainGame->wQuery, mainGame->wOptions, mainGame->wPosSelect, mainGame->wCardSelect, mainGame->wANNumber,
+								 mainGame->wANCard, mainGame->wANAttribute, mainGame->wANRace, mainGame->wCmdMenu }) {
+				if(window->isVisible())
+					mainGame->HideElement(window);
+			}
+		}
+		mainGame->WaitFrameSignal(40, lock);
+		// the big field shows someone who still plays
+		if(player == mainGame->dInfo.front_view) {
+			for(int view = 1; view < mainGame->dInfo.views; ++view) {
+				if(!mainGame->dInfo.eliminated[view]) {
+					mainGame->dField.next_front_view = view;
+					break;
+				}
+			}
+		}
+		return true;
+	}
 	case MSG_MATCH_KILL: {
 		match_kill = BufferIO::Read<uint32_t>(pbuf);
 		return true;
@@ -4507,6 +4715,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		auto lock = LockIf();
 		// Domain: the reloaded field does not include the Deck Master Zone,
 		// which stays as it was
+		// (it is only used by puzzles and scripts for tests, always with two players)
 		ClientCard* dmz_cards[2]{ mainGame->dField.TakeFromDeckMasterZone(0), mainGame->dField.TakeFromDeckMasterZone(1) };
 		const uint32_t dmz_returns[2]{ mainGame->dField.dmz_returns[0], mainGame->dField.dmz_returns[1] };
 		for(auto& pcard : dmz_cards) {
@@ -4642,7 +4851,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 }
 void DuelClient::SwapField() {
 	if(!analyzeMutex.try_lock())
-		is_swapping = !is_swapping;
+		pending_swaps = mainGame->dInfo.isMultiplayer ? pending_swaps + 1 : 1 - pending_swaps;
 	else {
 		std::lock_guard<epro::mutex> lock(mainGame->gMutex);
 		mainGame->dField.ReplaySwap();
@@ -4716,7 +4925,7 @@ void DuelClient::SendResponse() {
 			replay_stream.pop_back();
 		/*if(mainGame->dInfo.time_player == 0)
 			SendPacketToServer(CTOS_TIME_CONFIRM);*/
-		mainGame->dInfo.time_player = 2;
+		mainGame->dInfo.time_player = NO_TIME_PLAYER;
 		SendBufferToServer(CTOS_RESPONSE, response_buf.data(), response_buf.size());
 	}
 }

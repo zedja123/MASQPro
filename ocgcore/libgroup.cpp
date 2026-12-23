@@ -220,8 +220,8 @@ LUA_FUNCTION(FilterSelect) {
 		for(auto& pcard : pexgroup->container)
 			cset.erase(pcard);
 	}
-	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	auto playerid = lua_get_player(L, 2);
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto min = lua_get<uint16_t>(L, 4);
 	auto max = lua_get<uint16_t>(L, 5);
@@ -250,8 +250,8 @@ LUA_FUNCTION(Select) {
 		for(auto& pcard : pexgroup->container)
 			cset.erase(pcard);
 	}
-	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	auto playerid = lua_get_player(L, 2);
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto min = lua_get<uint16_t>(L, 3);
 	auto max = lua_get<uint16_t>(L, 4);
@@ -263,8 +263,8 @@ LUA_FUNCTION(SelectUnselect) {
 	check_action_permission(L);
 	check_param_count(L, 3);
 	auto pgroup2 = lua_get<group*>(L, 2);
-	auto playerid = lua_get<uint8_t>(L, 3);
-	if(playerid != 0 && playerid != 1)
+	auto playerid = lua_get_player(L, 3);
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	if(pgroup2) {
 		auto first1 = self->container.begin();
@@ -304,7 +304,7 @@ LUA_FUNCTION(SelectUnselect) {
 }
 LUA_FUNCTION(RandomSelect) {
 	check_param_count(L, 3);
-	auto playerid = lua_get<uint8_t>(L, 2);
+	auto playerid = lua_get_player(L, 2);
 	size_t count = lua_get<uint32_t>(L, 3);
 	auto newgroup = pduel->new_group();
 	if(count > self->container.size())
@@ -389,8 +389,8 @@ LUA_FUNCTION(SelectWithSumEqual) {
 	check_action_permission(L);
 	check_param_count(L, 6);
 	const auto findex = lua_get<function, true>(L, 3);
-	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	auto playerid = lua_get_player(L, 2);
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto acc = lua_get<uint32_t>(L, 4);
 	auto min = lua_get<int32_t>(L, 5);
@@ -455,8 +455,8 @@ LUA_FUNCTION(SelectWithSumGreater) {
 	check_action_permission(L);
 	check_param_count(L, 4);
 	const auto findex = lua_get<function, true>(L, 3);
-	auto playerid = lua_get<uint8_t>(L, 2);
-	if(playerid != 0 && playerid != 1)
+	auto playerid = lua_get_player(L, 2);
+	if(!pduel->game_field->is_seat(playerid))
 		return 0;
 	auto acc = lua_get<uint32_t>(L, 4);
 	int32_t extraargs = lua_gettop(L) - 4;

@@ -38,6 +38,12 @@ struct tevent {
 	uint8_t event_player{};
 	uint8_t reason_player{};
 	uint32_t global_id{};
+	// more than two players: the opponents for whom the condition of a trigger was met when it was checked,
+	// how it used them (seat_view) and for which effect and player. Later its condition may no longer be readable.
+	const effect* met_effect{};
+	uint8_t met_player{ PLAYER_NONE };
+	uint8_t met_touched{};
+	uint32_t met_opponents{};
 	bool operator< (const tevent& v) const;
 };
 struct optarget {
@@ -58,6 +64,8 @@ struct chain {
 	uint8_t target_player;
 	uint8_t disable_player;
 	uint8_t triggering_summon_location{};
+	uint8_t opponent{ 0xff };	// multiplayer: "your opponent" for this effect, see seat_view
+	uint32_t opponents{ 0 };	// multiplayer: seats that can be chosen as such (0: all)
 	bool triggering_summon_proc_complete{}; //properly summoned or not
 	bool was_just_sent{ false };
 	uint16_t chain_id;
@@ -77,6 +85,74 @@ struct chain {
 	opmap possibleopinfos;
 	static bool chain_operation_sort(const chain& c1, const chain& c2);
 	void set_triggering_state(card* pcard);
+};
+
+// The seats of the duel, in turn order. With 3 players the fourth seat stays empty: nobody is in
+// front of the first player.
+struct seat_list {
+	uint8_t seat[4]{};
+	uint8_t count{ 0 };
+	const uint8_t* begin() const { return seat; }
+	const uint8_t* end() const { return seat + count; }
+	uint8_t size() const { return count; }
+	bool has(uint32_t p) const {
+		for(auto s : *this) {
+			if(s == p)
+				return true;
+		}
+		return false;
+	}
+};
+struct seat_table {
+	seat_list all;	// players still in the duel
+	seat_list ring;	// every seat that had a player: an eliminated one keeps its number and its place
+	bool multi{ false };
+	explicit seat_table(uint32_t players) : multi(players > 2) {
+		constexpr uint8_t order[4] = { 0, 1, SEAT_THIRD, SEAT_FOURTH };
+		all.count = static_cast<uint8_t>(players);
+		for(uint8_t i = 0; i < all.count; ++i)
+			all.seat[i] = order[i];
+		ring = all;
+	}
+	void remove(uint8_t p) {
+		uint8_t n = 0;
+		for(uint8_t i = 0; i < all.count; ++i) {
+			if(all.seat[i] != p)
+				all.seat[n++] = all.seat[i];
+		}
+		all.count = n;
+	}
+	// next player in turn order
+	uint8_t next(uint8_t p) const {
+		if(!multi)
+			return 1 - p;
+		for(uint8_t i = 0; i < ring.count; ++i) {
+			if(ring.seat[i] != p)
+				continue;
+			for(uint8_t k = 1; k <= ring.count; ++k) {
+				const auto seat = ring.seat[(i + k) % ring.count];
+				if(all.has(seat))
+					return seat;
+			}
+		}
+		return all.seat[0];
+	}
+	// seat in front of p: it shares the Extra Monster Zones, the columns and the Link Arrows
+	uint8_t facing(uint8_t p) const {
+		return multi ? static_cast<uint8_t>(SEAT_FOURTH - p) : static_cast<uint8_t>(1 - p);
+	}
+	uint8_t at_offset(uint8_t p, uint8_t offset) const {
+		while(offset--)
+			p = next(p);
+		return p;
+	}
+	// how many turns after p's turn is q's
+	uint8_t distance(uint8_t p, uint8_t q) const {
+		uint8_t d = 0;
+		for(; p != q && d < all.count; ++d)
+			p = next(p);
+		return d;
+	}
 };
 
 struct player_info {
@@ -119,8 +195,8 @@ struct player_info {
 	}
 };
 struct field_effect {
-	using oath_effects = std::unordered_map<effect*, effect*>;
-	using effect_collection = std::unordered_set<effect*>;
+	using oath_effects = std::map<effect*, effect*, effect_sort_by_creation>;
+	using effect_collection = std::set<effect*, effect_sort_by_creation>;
 	using gain_effects = std::unordered_map<card*, effect*>;
 	struct grant_effect_container {
 		std::unordered_map<effect*, gain_effects> unsorted;
@@ -169,11 +245,11 @@ struct field_info {
 	uint32_t field_id{ 1 };
 	uint16_t copy_id{ 1 };
 	int16_t turn_id{ 0 };
-	int16_t turn_id_by_player[2]{ 0,0 };
+	int16_t turn_id_by_player[SEAT_SLOTS]{};
 	uint32_t card_id{ 1 };
 	uint16_t phase{ 0 };
 	uint8_t turn_player{ 0 };
-	uint8_t priorities[2]{ 0,0 };
+	uint8_t priorities[SEAT_SLOTS]{};
 	bool can_shuffle{ true };
 };
 // Domain: a Deck Master evaluated by a card query while it is in the Deck Master Zone
@@ -231,7 +307,14 @@ using return_card_code = return_card_generic<std::pair<uint32_t, uint32_t>>;
 struct processor {
 	using option_vector = std::vector<uint64_t>;
 	using processor_list = std::list<processor_unit>;
-	using delayed_effect_collection = std::set<std::pair<effect*, tevent>>;
+	struct delayed_effect_sort {
+		using value = std::pair<effect*, tevent>;
+		bool operator()(const value& a, const value& b) const {
+			const effect_sort_by_creation before;
+			return before(a.first, b.first) || (!before(b.first, a.first) && a.second < b.second);
+		}
+	};
+	using delayed_effect_collection = std::set<std::pair<effect*, tevent>, delayed_effect_sort>;
 	using effect_count_map = std::unordered_map<uint64_t, uint32_t>;
 	struct chain_limit_t {
 		chain_limit_t(int32_t f, int32_t p): function(f), player(p) {}
@@ -241,7 +324,7 @@ struct processor {
 	using chain_limit_list = std::vector<chain_limit_t>;
 	struct action_value_t {
 		int32_t check_function;
-		uint16_t player_amount[2];
+		uint16_t player_amount[SEAT_SLOTS];
 	};
 	using action_counter_t = std::unordered_map<uint32_t, action_value_t>;
 
@@ -297,11 +380,11 @@ struct processor {
 	card_set special_summoning;
 	card_set ss_tograve_set;
 	card_set equiping_cards;
-	card_set control_adjust_set[2];
+	card_set control_adjust_set[SEAT_SLOTS];
 	card_set unique_destroy_set;
 	card_set self_destroy_set;
 	card_set self_tograve_set;
-	card_set trap_monster_adjust_set[2];
+	card_set trap_monster_adjust_set[SEAT_SLOTS];
 	card_set release_cards;
 	card_set release_cards_ex;
 	card_set release_cards_ex_oneof;
@@ -316,14 +399,14 @@ struct processor {
 	effect_set_v disfield_effects;
 	effect_set_v extra_mzone_effects;
 	effect_set_v extra_szone_effects;
-	std::set<effect*> reseted_effects;
+	std::set<effect*, effect_sort_by_creation> reseted_effects;
 	std::unordered_map<card*, uint32_t> readjust_map;
-	std::unordered_set<card*> unique_cards[2];
+	card_set unique_cards[SEAT_SLOTS];
 	effect_count_map effect_count_code;
 	effect_count_map effect_count_code_duel;
 	effect_count_map effect_count_code_chain;
-	std::unordered_map<uint32_t, uint32_t> spsummon_once_map[2];
-	std::unordered_map<uint32_t, uint32_t> spsummon_once_map_rst[2];
+	std::unordered_map<uint32_t, uint32_t> spsummon_once_map[SEAT_SLOTS];
+	std::unordered_map<uint32_t, uint32_t> spsummon_once_map_rst[SEAT_SLOTS];
 	std::multimap<int32_t, card*, std::greater<int32_t>> xmaterial_lst;
 	uint32_t global_flag;
 	uint32_t pre_field[2];
@@ -354,10 +437,10 @@ struct processor {
 	uint8_t attack_cost_paid;
 	bool attack_rollback;
 	uint8_t effect_damage_step;
-	int32_t battle_damage[2];
-	int32_t summon_count[2];
-	uint8_t extra_summon[2];
-	int32_t spe_effect[2];
+	int32_t battle_damage[SEAT_SLOTS];
+	int32_t summon_count[SEAT_SLOTS];
+	uint8_t extra_summon[SEAT_SLOTS];
+	int32_t spe_effect[SEAT_SLOTS];
 	uint64_t duel_options;
 	uint32_t copy_reset;
 	uint8_t copy_reset_count;
@@ -374,29 +457,35 @@ struct processor {
 	uint32_t chain_attacker_id;
 	card* chain_attack_target;
 	uint8_t attack_player;
+	// multiplayer: seat attacked directly, and the seats that can be (bit mask)
+	uint8_t attacked_player{ PLAYER_NONE };
+	uint32_t direct_attack_seats{};
 	bool selfdes_disabled;
-	bool overdraw[2];
+	bool overdraw[SEAT_SLOTS];
+	bool left[SEAT_SLOTS]{};	// surrendered or disconnected
+	uint8_t lost_reason[SEAT_SLOTS]{};
+	bool lost[SEAT_SLOTS]{};	// duels with more than two players: lost by the effect of a card
 	int32_t check_level;
 	bool shuffle_check_disabled;
-	bool shuffle_hand_check[2];
-	bool shuffle_deck_check[2];
+	bool shuffle_hand_check[SEAT_SLOTS];
+	bool shuffle_deck_check[SEAT_SLOTS];
 	bool deck_reversed;
 	bool remove_brainwashing;
 	bool flip_delayed;
 	bool damage_calculated;
 	bool hand_adjusted;
-	uint8_t summon_state_count[2];
-	uint8_t normalsummon_state_count[2];
-	uint8_t flipsummon_state_count[2];
-	uint8_t spsummon_state_count[2];
-	uint8_t spsummon_state_count_rst[2];
-	uint8_t spsummon_state_count_tmp[2];
+	uint8_t summon_state_count[SEAT_SLOTS];
+	uint8_t normalsummon_state_count[SEAT_SLOTS];
+	uint8_t flipsummon_state_count[SEAT_SLOTS];
+	uint8_t spsummon_state_count[SEAT_SLOTS];
+	uint8_t spsummon_state_count_rst[SEAT_SLOTS];
+	uint8_t spsummon_state_count_tmp[SEAT_SLOTS];
 	bool spsummon_rst;
-	uint8_t attack_state_count[2];
-	uint8_t battle_phase_count[2];
-	uint8_t battled_count[2];
+	uint8_t attack_state_count[SEAT_SLOTS];
+	uint8_t battle_phase_count[SEAT_SLOTS];
+	uint8_t battled_count[SEAT_SLOTS];
 	bool phase_action;
-	uint32_t hint_timing[2];
+	uint32_t hint_timing[SEAT_SLOTS];
 	uint8_t current_player;
 	uint8_t conti_player{ PLAYER_NONE };
 	bool force_turn_end;
@@ -435,7 +524,8 @@ struct processor {
 class field {
 public:
 	duel* pduel;
-	std::array<player_info,2> player;
+	std::array<player_info, SEAT_SLOTS> player;
+	seat_table table;
 	card* temp_card;
 	field_info infos;
 	//lpcost cost[2];
@@ -446,6 +536,49 @@ public:
 	return_card_code return_card_codes;
 	tevent nil_event;
 
+	const seat_list& seats() const { return table.all; }
+	// an eliminated player's number stays valid: scripts see a player with no cards
+	bool is_seat(uint32_t p) const { return table.ring.has(p); }
+	bool is_playing(uint32_t p) const { return table.all.has(p); }
+	// seats to go through when starting from p with next_seat(): p counts even if eliminated
+	uint8_t seats_from(uint8_t p) const { return static_cast<uint8_t>(seats().size() + !is_playing(p)); }
+	// nobody can answer for this player
+	bool is_absent(uint8_t p) const { return table.multi && is_seat(p) && (!is_playing(p) || core.left[p]); }
+	bool auto_answer();
+	bool before_first_battle() const;
+	uint32_t find_losses();
+	void pass_skipped_turns(uint8_t from, uint8_t to);
+	void take_out_of_duel(card* pcard);
+	uint8_t next_seat(uint8_t p) const { return table.next(p); }
+	uint8_t facing_seat(uint8_t p) const { return table.facing(p); }
+	uint8_t battle_seat(uint8_t p) const;
+	uint8_t battled_opponent(uint8_t p, const tevent& e) const;
+	loc_info direct_attack_info() const;
+	bool dm_any_moved() const;
+	// whether a card script looking from `viewer` at (own locations, opponent locations) sees `seat`
+	bool is_in_view(uint8_t viewer, uint8_t seat, uint32_t own, uint32_t opponent) const;
+	void adjust_control(bool to_owner);
+	uint64_t get_disabled_locations() const;
+	void write_disabled_locations(uint64_t locations) const;
+	void add_disabled_locations(effect* peffect, uint32_t value);
+	void mirror_disabled_emz();
+	// the opponent an effect of player p refers to
+	uint8_t opponent_of(uint8_t p, effect* peffect = nullptr) const;
+	uint32_t opponents_mask(uint8_t p) const;
+	// "your opponent" when an effect answers something an opponent did
+	uint8_t acting_opponent(uint8_t p, const tevent& e) const;
+	bool declare_opponent(chain& clit);
+	chain* chain_of(const effect* peffect);
+	void bind_opponent(effect* peffect, uint8_t playerid, const tevent& e);
+	void choose_continuous_opponent(chain& ch);
+	card_vector opponent_monsters(uint8_t p) const;
+	void check_multi_win(bool eliminate);
+	void insert_opponent_monsters(uint8_t playerid, std::set<uint32_t>* ids) const;
+	void shuffle_checked();
+	void clear_shuffle_checks();
+	bool all_passed() const;
+	void sort_by_seat(chain_list& chains) const;
+
 	static constexpr auto field_used_count = ([]() constexpr {
 		std::array<int32_t, 32> ret{};
 		for(size_t i = 0; i < ret.size(); ++i) {
@@ -453,7 +586,7 @@ public:
 		}
 		return ret;
 	})();
-	explicit field(duel* pduel, const OCG_DuelOptions& options);
+	explicit field(duel* pduel, const OCG_DuelOptions& options, const OCG_MultiplayerOptions* extra = nullptr);
 	~field() = default;
 	void reload_field_info();
 
@@ -646,6 +779,7 @@ public:
 	bool process(Processors::SolveChain& arg);
 	bool process(Processors::RefreshLoc& arg);
 	bool process(Processors::Adjust& arg);
+	bool process(Processors::Eliminate& arg);
 	bool process(Processors::Startup& arg);
 	bool process(Processors::RefreshRelay& arg);
 	bool process(Processors::DomainReturn& arg);
@@ -695,6 +829,7 @@ public:
 	bool process(Processors::XyzOverlay& arg);
 	bool process(Processors::GetControl& arg);
 	bool process(Processors::SwapControl& arg);
+	bool process(Processors::PassControl& arg);
 	bool process(Processors::ControlAdjust& arg);
 	bool process(Processors::SelfDestroyUnique& arg);
 	bool process(Processors::SelfDestroy& arg);
@@ -742,6 +877,7 @@ public:
 	bool process(Processors::SelectUnselectCard& arg);
 	bool process(Processors::SelectChain& arg);
 	bool process(Processors::SelectPlace& arg);
+	bool process(Processors::SelectOpponent& arg);
 	bool process(Processors::SelectPosition& arg);
 	bool process(Processors::SelectTributeP& arg);
 	bool process(Processors::SelectCounter& arg);
@@ -766,6 +902,7 @@ public:
 #define CHAIN_CONTINUOUS_CARD	0x08
 #define CHAIN_ACTIVATING		0x10
 #define CHAIN_HAND_TRIGGER		0x20
+#define CHAIN_ELIMINATED		0x80	// its player lost: it does not resolve
 //#define CHAIN_DECK_EFFECT		0x40
 
 enum class CHAININFO {

@@ -392,7 +392,7 @@ void NetServer::HandleCTOSPacket(DuelPlayer* dp, uint8_t* data, uint32_t len) {
 			pkt.info.team1 = pkt.info.team2 = 1;
 			pkt.info.extra_rules = 0;
 		} else {
-			pkt.info.duel_flag_high &= ~static_cast<uint32_t>(DUEL_DOMAIN >> 32);
+			pkt.info.duel_flag_high &= ~static_cast<uint32_t>((DUEL_DOMAIN | DUEL_MULTIPLAYER) >> 32);
 		}
 		pkt.info.team1 = std::max(1, std::min(pkt.info.team1, 3));
 		pkt.info.team2 = std::max(1, std::min(pkt.info.team2, 3));

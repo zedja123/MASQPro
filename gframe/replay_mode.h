@@ -20,7 +20,7 @@ private:
 	static bool is_closing;
 	static bool is_pausing;
 	static bool is_paused;
-	static bool is_swapping;
+	static int pending_swaps;
 	static bool is_restarting;
 	static bool undo;
 	static bool exit_pending;

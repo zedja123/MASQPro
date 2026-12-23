@@ -28,6 +28,41 @@ struct lua_State;
 
 using lua_invalid = lua_obj_helper<LuaParam::DELETED>;
 
+// Multiplayer duels: scripts are written for two players, and only know "me" (0) and "my
+// opponent" (1). The view of the running script says which seat is "me" and which opponent is
+// "my opponent". Other opponents are shown to the script as SEAT_NUMBER_BASE + seat.
+// How an effect picks "your opponent" when the two-player script doesn't tell (see seat_rules.lua)
+namespace seat_rule {
+	inline constexpr uint8_t NONE = 0;
+	inline constexpr uint8_t ON_ACTIVATION = 1;	// declared on activation
+	inline constexpr uint8_t EVERYONE = 2;		// every player does the same
+	inline constexpr uint8_t ALL = 4;			// nobody is chosen: it only looks at the opponents
+	inline constexpr uint8_t BATTLED = 3;		// one of the opponents the monster battled
+	inline constexpr uint8_t FACING = 6;		// about columns: the player in front
+	inline constexpr uint8_t ANYONE = 8;		// chosen on activation, whoever caused the event
+	inline constexpr uint8_t LATER = 7;			// of a target function: chosen while resolving, whatever it looked at
+	inline constexpr uint8_t OWN_MONSTERS = 5;	// value of a limit on attacks: only about the monsters its player controls
+}
+struct seat_view {
+	static constexpr uint8_t RAW = 0xfd;	// self: outside of card scripts numbers are seats
+	static constexpr uint8_t ALL = 0xfe;	// opponent: every opponent
+	static constexpr uint8_t LAZY = 0xff;	// opponent: one, chosen when the script first needs it
+	static constexpr uint8_t SOFT = 0x1;	// touched: a comparison may depend on the opponent
+	static constexpr uint8_t HARD = 0x2;	// touched: the script acted on, or looked at, the opponent
+	static constexpr uint8_t NOBODY = 0x1f;	// opponent: none, the script only looks at "me"
+	static constexpr int32_t SEAT_NUMBER_BASE = 32;
+	// a label or event value that is a player, for the cards marked in seat_rules.lua: kept as this plus
+	// the seat, and shown to scripts as a player number
+	static constexpr uint32_t PLAYER_VALUE = 0x5ea70000;
+	static constexpr uint32_t PLAYER_MASK = 0x10;	// kept as a bit: 1 "me", 2 "my opponent"
+	static bool is_player_value(lua_Integer v) { return v >= 0 && (static_cast<uint64_t>(v) & ~uint64_t(7 | PLAYER_MASK)) == PLAYER_VALUE; }
+	uint8_t self{ RAW };
+	uint8_t opponent{ ALL };
+	uint8_t touched{ 0 };
+	effect* source{ nullptr };
+	bool bound() const { return opponent < 0x20; }
+};
+
 class interpreter {
 	char msgbuf[128]{};
 public:
@@ -56,6 +91,13 @@ public:
 	lua_invalid deleted;
 	int weak_lua_references;
 	int loaded_scripts_table;
+	seat_view view;
+	// opponent for the next function called; PLAYER_NONE: worked out from its parameters
+	uint8_t bind_opponent{ PLAYER_NONE };
+	// how the last function called used its opponent
+	uint8_t last_touched{ 0 };
+	uint8_t last_opponent{ seat_view::ALL };	// of the last operation that ended
+	std::unordered_map<int32_t, seat_view> coroutine_views;
 
 	interpreter(duel* pd, const OCG_DuelOptions& options, bool& valid_lua_lib);
 	~interpreter();
@@ -74,7 +116,7 @@ public:
 	void add_param(T param, bool front = false) {
 		lua_param p;
 		if constexpr(std::is_integral_v<T>) {
-			static_assert(type == LuaParam::INT || type == LuaParam::FUNCTION || type == LuaParam::BOOLEAN || type == LuaParam::INDEX,
+			static_assert(type == LuaParam::INT || type == LuaParam::FUNCTION || type == LuaParam::BOOLEAN || type == LuaParam::INDEX || type == LuaParam::PLAYER,
 						  "Passed parameter type doesn't match provided LuaParam");
 			p.integer = param;
 		} else {
@@ -84,6 +126,17 @@ public:
 		add_param(p, type, front);
 	}
 	void push_param(lua_State* L, bool is_coroutine = false);
+	seat_view make_view();
+	// loads the translation layer of multiplayer duels, before any other script
+	bool load_seat_script();
+	// seat_rule of an operation, from seat_rules.lua
+	uint8_t seat_rule(int32_t operation);
+	// "until your next turn", written for two players as a number of phases of anyone's turn: how many
+	// they are with more players. Only for the cards marked in seat_rules.lua.
+	// whether seat_rules.lua has this mark for the card of the running effect
+	bool has_card_rule(const char* rule);
+	int32_t turn_number();
+	uint16_t own_turn_count(uint32_t reset, uint16_t count);
 	bool call_function(int32_t f, uint32_t param_count, int32_t ret_count);
 	bool call_card_function(card* pcard, const char* f, uint32_t param_count, int32_t ret_count, bool forced = true);
 	bool call_code_function(uint32_t code, const char* f, uint32_t param_count, int32_t ret_count);

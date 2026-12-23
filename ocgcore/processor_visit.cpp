@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 #include <variant> //std::visit
+#include "duel.h"
 #include "field.h"
 
 OCG_DuelStatus field::process() {
@@ -17,7 +18,15 @@ OCG_DuelStatus field::process() {
 			return OCG_DUEL_STATUS_CONTINUE;
 		} else {
 			++arg.step;
-			return arg.needs_answer ? OCG_DUEL_STATUS_AWAITING : OCG_DUEL_STATUS_CONTINUE;
+			if(!arg.needs_answer)
+				return OCG_DUEL_STATUS_CONTINUE;
+			if(auto_answer()) {
+				// nobody to ask: the question isn't sent
+				pduel->discard_message();
+				core.units.pop_front();
+				return OCG_DUEL_STATUS_CONTINUE;
+			}
+			return OCG_DUEL_STATUS_AWAITING;
 		}
 	};
 

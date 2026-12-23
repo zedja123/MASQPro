@@ -2,8 +2,8 @@
 """Seeded random duels for the Domain engine work.
 
   random_duels.py digest SEEDS [--domain]   # print one digest line per seed (messages + responses)
-  random_duels.py compare BASE_LIB NEW_LIB SEEDS
-        non-Domain duels must be identical on both libraries (the Deck Master code is inert)
+  random_duels.py compare BASE_LIB NEW_LIB SEEDS [--domain]
+        two-player duels must be identical on both libraries
   random_duels.py explore SEEDS
         Domain duels with random Deck Masters on the current library: crashes, engine errors,
         prompts that cannot be answered and Deck Master Zone invariants are reported
@@ -12,17 +12,20 @@ SEEDS is a range like 1-50. Uses the CardScripts tools (EDOPRO_TOOLS) and the da
 EDOPRO_CDB; the library is $OCGCORE or $EDOPRO_CACHE/libocgcore.so.
 """
 import hashlib
+import itertools
 import os
 import random
 import sqlite3
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 TOOLS = Path(os.environ.get("EDOPRO_TOOLS",
                             "/home/user/zedja123/cardscripts/.claude/skills/edopro-card-scripting/tools"))
 SCRIPTS = TOOLS.parents[3]
 DUEL_DOMAIN = 0x2000000000
+CARD_AND_PLAYER_HINT = (160, 165)
 LOCATION_DECK_MASTER = 0x40000000
 
 
@@ -79,8 +82,12 @@ def run(seed, domain, max_prompts=400):
 		err = f"{type(ex).__name__}: {ex}"
 		n = -1
 	h = hashlib.sha256()
-	for m in d.messages:
-		h.update(bytes([m.type]) + m.raw)
+	# hints sent one after the other are for effects that end together: before the core walked them in order
+	# of creation, their order depended on memory addresses
+	for hints, group in itertools.groupby(d.messages, lambda m: m.type in CARD_AND_PLAYER_HINT):
+		raw = [bytes([m.type]) + m.raw for m in group]
+		for r in sorted(raw) if hints else raw:
+			h.update(r)
 	for t in d.trace:
 		h.update(repr(t).encode())
 	problems = []
@@ -146,8 +153,11 @@ def main():
 	elif cmd == "compare":
 		base, new, rng_ = sys.argv[2], sys.argv[3], sys.argv[4]
 		diff = 0
-		for s in seeds(rng_):
-			a, b = spawn(s, False, base), spawn(s, False, new)
+		domain = "--domain" in sys.argv
+		with ThreadPoolExecutor(os.cpu_count()) as pool:
+			old = pool.map(lambda s: spawn(s, domain, base), seeds(rng_))
+			results = list(zip(old, pool.map(lambda s: spawn(s, domain, new), seeds(rng_))))
+		for a, b in results:
 			same = a.split()[:3] == b.split()[:3]
 			diff += not same
 			print(("same " if same else "DIFF ") + b.splitlines()[0])

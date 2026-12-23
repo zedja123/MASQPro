@@ -32,6 +32,7 @@ namespace scriptlib {
 	void push_group_lib(lua_State* L);
 	void push_duel_lib(lua_State* L);
 	void push_debug_lib(lua_State* L);
+	void push_seat_lib(lua_State* L);
 	void check_action_permission(lua_State* L);
 	int32_t push_return_cards(lua_State* L, int32_t status, lua_KContext ctx);
 	inline int32_t push_return_cards(lua_State* L, bool cancelable) {
@@ -192,6 +193,32 @@ namespace scriptlib {
 	template<typename T, T def>
 	inline EnableIfIntegral<T> lua_get(lua_State* L, int idx) {
 		return lua_get<T>(L, idx, def);
+	}
+
+	// Player numbers in scripts: 0 is the player the script runs for and 1 is their opponent. In a
+	// multiplayer duel interpreter::view says which seats those two are, see seat_view.
+	uint8_t decode_player(duel* pduel, lua_Integer value);
+	lua_Integer encode_player(duel* pduel, uint32_t seat);
+	// value of a label or event that is a player number (see seat_view::PLAYER_VALUE)
+	lua_Integer player_value(duel* pduel, lua_Integer value);
+	lua_Integer show_player_value(duel* pduel, lua_Integer value);
+	inline uint8_t lua_get_player(lua_State* L, int idx) {
+		return decode_player(lua_get<duel*>(L), lua_get<lua_Integer>(L, idx));
+	}
+	// the default is a seat, not a script number
+	inline uint8_t lua_get_player(lua_State* L, int idx, uint8_t def) {
+		if(!check_param<LuaParam::INT, true>(L, idx))
+			return def;
+		return lua_get_player(L, idx);
+	}
+	// a player in the lowest byte and flags above it (the last parameter of the fusion functions)
+	inline uint32_t lua_get_player_flags(lua_State* L, int idx) {
+		const auto value = lua_get<uint32_t, PLAYER_NONE>(L, idx);
+		const uint8_t player = value & 0xff;
+		return (value & ~0xffu) | (player == PLAYER_NONE ? player : decode_player(lua_get<duel*>(L), player));
+	}
+	inline void lua_push_player(lua_State* L, uint32_t seat) {
+		lua_pushinteger(L, encode_player(lua_get<duel*>(L), seat));
 	}
 
 	template<bool nil_allowed = false>

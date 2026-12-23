@@ -305,6 +305,8 @@
 #define MSG_MATCH_KILL           170
 #define MSG_CUSTOM_MSG           180
 #define MSG_REMOVE_CARDS         190
+#define MSG_SELECT_OPPONENT      212
+#define MSG_ELIMINATED           213
 
 #define MSG_RITUALSUMMONING      200
 #define MSG_FUSIONSUMMONING      201
@@ -335,6 +337,8 @@
 #define HINT_DMZ        204
 /* MASQPro Domain: data = code */
 #define HINT_DMZ_REMOVE 205
+/* MASQPro, 3 or 4 players: data = seat of the opponent the player chose */
+#define HINT_OPPONENT   206
 
 /* Card Hints */
 #define CHINT_TURN        1
@@ -455,6 +459,7 @@
 #define DUEL_MODE_GENESYS_FORB (TYPE_PENDULUM | TYPE_LINK)
 /* MASQPro Domain: each player has a Deck Master in the Deck Master Zone. */
 #define DUEL_DOMAIN            0x2000000000ULL
+#define DUEL_MULTIPLAYER       0x4000000000ULL // Domain with 3 or 4 players
 #define DUEL_MODE_DOMAIN       (DUEL_MODE_MR5 | DUEL_DOMAIN)
 #define DUEL_MODE_DOMAIN_FORB  0
 

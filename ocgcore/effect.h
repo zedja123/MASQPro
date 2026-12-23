@@ -28,6 +28,15 @@ public:
 	uint8_t count_flag{};
 	uint8_t count_hopt_index{};
 	uint8_t effect_owner{ PLAYER_NONE };
+	// multiplayer: the opponent this effect is about (PLAYER_NONE: all of them), and the seat that
+	// "player 0" of an absolute range stands for
+	uint8_t bound_opponent{ PLAYER_NONE };
+	uint8_t met_player{ PLAYER_NONE };
+	uint8_t met_touched{};
+	uint32_t met_opponents{};
+	// more than two players: summons to the field of an opponent, who has to be chosen
+	bool is_procedure_for_opponent() const;
+	uint8_t absolute_seat{ 0 };
 	uint16_t type{};
 	uint16_t copy_id{};
 	uint16_t range{};
@@ -41,6 +50,7 @@ public:
 	uint32_t flag[2]{};
 	uint32_t id{};
 	uint32_t initial_id{};
+	uint64_t serial{}; // order of creation
 	uint32_t reset_flag{};
 	uint32_t count_code{};
 	uint32_t hint_timing[2]{};
@@ -64,7 +74,8 @@ public:
 	int32_t is_disable_related();
 	int32_t is_self_destroy_related();
 	int32_t is_can_be_forbidden();
-	int32_t is_available();
+	int32_t is_available(uint8_t opponent = PLAYER_NONE);
+	int32_t is_available_for(const card* pcard);
 	int32_t check_count_limit(uint8_t playerid) const;
 	int32_t has_count_limit() const {
 		return is_flag(EFFECT_FLAG_COUNT_LIMIT);
@@ -74,8 +85,17 @@ public:
 	int32_t is_activate_ready(effect* reason_effect, uint8_t playerid, const tevent& e, int32_t neglect_cond = FALSE, int32_t neglect_cost = FALSE, int32_t neglect_target = FALSE);
 	int32_t is_activate_ready(uint8_t playerid, const tevent& e, int32_t neglect_cond = FALSE, int32_t neglect_cost = FALSE, int32_t neglect_target = FALSE);
 	int32_t is_condition_check(uint8_t playerid, const tevent& e);
+	// keeps in the event of a trigger what is_condition_check just found
+	void remember_condition(tevent& e) const;
 	int32_t is_activate_check(uint8_t playerid, const tevent& e, int32_t neglect_cond = FALSE, int32_t neglect_cost = FALSE, int32_t neglect_target = FALSE);
 	int32_t is_target(card* pcard);
+	bool is_opponent_in_range(uint8_t playerid) const;
+	uint8_t get_control_value(card* pcard);
+	uint32_t condition_opponents(effect* reason_effect, uint8_t playerid, const tevent& e);
+	bool is_about_nobody(uint8_t playerid, const tevent& e);
+	uint8_t opponent_in_condition(uint8_t playerid, const tevent& e);
+	uint32_t activation_opponents(uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t& touched);
+	int32_t is_activate_ready_for(effect* reason_effect, uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t opponent, uint8_t& touched);
 	int32_t is_fit_target_function(card* pcard);
 	int32_t is_target_player(uint8_t playerid);
 	int32_t is_player_effect_target(card* pcard);

@@ -479,7 +479,7 @@ bool field::process(Processors::SelectChain& arg) {
 		message->write<uint8_t>(spe_count);
 		message->write<uint8_t>(forced);
 		message->write<uint32_t>(core.hint_timing[playerid]);
-		message->write<uint32_t>(core.hint_timing[1 - playerid]);
+		message->write<uint32_t>(core.hint_timing[opponent_of(playerid)]);
 		core.select_chains.sort(chain::chain_operation_sort);
 		message->write<uint32_t>(core.select_chains.size());
 		for(const auto& ch : core.select_chains) {
@@ -506,6 +506,8 @@ bool field::process(Processors::SelectPlace& arg) {
 	auto flag = arg.flag;
 	auto count = arg.count;
 	auto disable_field = arg.disable_field;
+	// the upper half of the flag is this player's field
+	const uint8_t opponent = is_seat(arg.opponent) ? arg.opponent : opponent_of(playerid);
 	if(arg.step == 0) {
 		if(count == 0) {
 			auto message = pduel->new_message(MSG_HINT);
@@ -563,6 +565,8 @@ bool field::process(Processors::SelectPlace& arg) {
 		message->write<uint8_t>(playerid);
 		message->write<uint8_t>(count);
 		message->write<uint32_t>(flag);
+		if(table.multi)
+			message->write<uint8_t>(opponent);
 		returns.set<int8_t>(0, 0);
 		return FALSE;
 	} else {
@@ -573,7 +577,7 @@ bool field::process(Processors::SelectPlace& arg) {
 		uint8_t pt = 0;
 		for(int8_t i = 0; i < count; ++i) {
 			uint8_t select_player = returns.at<uint8_t>(pt);
-			if(select_player > 1)
+			if(select_player != playerid && select_player != opponent)
 				return retry();
 			const bool isplayerid = (select_player == playerid);
 			uint8_t location = returns.at<uint8_t>(pt + 1);
@@ -595,6 +599,41 @@ bool field::process(Processors::SelectPlace& arg) {
 		}
 		return TRUE;
 	}
+}
+bool field::process(Processors::SelectOpponent& arg) {
+	seat_list options;
+	for(uint8_t i = 1, seat = next_seat(arg.playerid); i < seats_from(arg.playerid); ++i, seat = next_seat(seat)) {
+		if((arg.seats >> seat) & 1)
+			options.seat[options.count++] = seat;
+	}
+	// ("another player" can be the one who chooses)
+	if((arg.seats >> arg.playerid) & 1)
+		options.seat[options.count++] = arg.playerid;
+	if(arg.step == 0) {
+		if(options.size() <= 1) {
+			returns.set<uint8_t>(0, options.size() ? options.seat[0] : static_cast<uint8_t>(PLAYER_NONE));
+			return TRUE;
+		}
+		auto message = pduel->new_message(MSG_SELECT_OPPONENT);
+		message->write<uint8_t>(arg.playerid);
+		message->write<uint8_t>(options.size());
+		for(auto seat : options)
+			message->write<uint8_t>(seat);
+		return FALSE;
+	}
+	const auto index = returns.at<int32_t>(0);
+	if(index < 0 || index >= options.size()) {
+		pduel->new_message(MSG_RETRY);
+		return FALSE;
+	}
+	if(arg.announce) {
+		auto message = pduel->new_message(MSG_HINT);
+		message->write<uint8_t>(HINT_OPPONENT);
+		message->write<uint8_t>(arg.playerid);
+		message->write<uint64_t>(options.seat[index]);
+	}
+	returns.set<uint8_t>(0, options.seat[index]);
+	return TRUE;
 }
 bool field::process(Processors::SelectPosition& arg) {
 	auto playerid = arg.playerid;
@@ -714,7 +753,7 @@ bool field::process(Processors::SelectCounter& arg) {
 		uint8_t fp = playerid;
 		uint32_t total = 0;
 		core.select_cards.clear();
-		for(int p = 0; p < 2; ++p) {
+		for(uint8_t p = 0; p < seats_from(playerid); ++p) {
 			if(avail) {
 				for(auto& pcard : player[fp].list_mzone) {
 					if(pcard && pcard->get_counter(countertype)) {
@@ -729,7 +768,7 @@ bool field::process(Processors::SelectCounter& arg) {
 					}
 				}
 			}
-			fp = 1 - fp;
+			fp = next_seat(fp);
 			avail = oppo;
 		}
 		if(count > total)
@@ -1132,14 +1171,14 @@ bool field::process(Processors::RockPaperScissors& arg) {
 	switch(arg.step) {
 	case 0: {
 		auto message = pduel->new_message(MSG_ROCK_PAPER_SCISSORS);
-		message->write<uint8_t>(0);
+		message->write<uint8_t>(arg.first);
 		return FALSE;
 	}
 	case 1: {
 		if(checkvalid()) {
 			arg.hand0 = returns.at<int32_t>(0);
 			auto message = pduel->new_message(MSG_ROCK_PAPER_SCISSORS);
-			message->write<uint8_t>(1);
+			message->write<uint8_t>(arg.second);
 		}
 		return FALSE;
 	}
@@ -1153,7 +1192,7 @@ bool field::process(Processors::RockPaperScissors& arg) {
 		if(hand0 == hand1) {
 			if(repeat) {
 				message = pduel->new_message(MSG_ROCK_PAPER_SCISSORS);
-				message->write<uint8_t>(0);
+				message->write<uint8_t>(arg.first);
 				arg.step = 0;
 				return FALSE;
 			} else

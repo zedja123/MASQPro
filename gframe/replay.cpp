@@ -28,6 +28,7 @@ bool Replay::IsStreamedReplay() {
 	return pheader.base.id == REPLAY_YRPX;
 }
 bool Replay::CanBePlayedInOldMode() {
+	// not with 3-4 players yet: that needs a core created with their seats
 	return pheader.header_version == 1;
 }
 void Replay::WriteStream(const ReplayStream& stream) {
@@ -44,6 +45,19 @@ void Replay::WritetoFile(const void* data, size_t size, bool flush){
 void Replay::WriteHeader(ExtendedReplayHeader& header) {
 	pheader = header;
 	Write<ExtendedReplayHeader>(header, true);
+}
+void Replay::WriteResponse(const void* data, uint32_t length) {
+	if(pheader.IsMultiplayer()) {
+		Write<uint8_t>(REPLAY_RESPONSE, false);
+		Write<uint16_t>(static_cast<uint16_t>(length), false);
+	} else
+		Write<uint8_t>(static_cast<uint8_t>(length), false);
+	WriteData(data, length);
+}
+void Replay::WritePlayerLeft(uint8_t seat, uint8_t reason) {
+	Write<uint8_t>(REPLAY_PLAYER_LEFT, false);
+	Write<uint8_t>(seat, false);
+	Write<uint8_t>(reason);
 }
 void Replay::WriteData(const void* data, size_t length, bool flush) {
 	if(!is_recording)
@@ -184,7 +198,18 @@ const std::vector<uint32_t>& Replay::GetRuleCards() {
 bool Replay::ReadNextResponse(ReplayResponse* res) {
 	if(!can_read || !res)
 		return false;
-	res->length = Read<uint8_t>();
+	res->player_left = false;
+	if(pheader.IsMultiplayer()) {
+		const auto kind = Read<uint8_t>();
+		res->player_left = kind == REPLAY_PLAYER_LEFT;
+		if(res->player_left)
+			res->length = 2;
+		else if(kind == REPLAY_RESPONSE)
+			res->length = Read<uint16_t>();
+		else
+			return false;
+	} else
+		res->length = Read<uint8_t>();
 	if(!res->length)
 		return false;
 	return ReadData(res->response, res->length);

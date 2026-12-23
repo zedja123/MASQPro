@@ -32,6 +32,15 @@ protected:
 struct Adjust : public Process<false> {
 	Adjust(uint16_t step_) : Process(step_) {}
 };
+// multiplayer: takes the players in the bit mask out of the duel
+struct Eliminate : public Process<false> {
+	uint32_t losers;
+	size_t index;
+	card_vector returning;
+	card_vector leaving;
+	card_set to_grave;
+	Eliminate(uint16_t step_, uint32_t losers_) : Process(step_), losers(losers_), index(0) {}
+};
 struct Turn : public Process<false> {
 	uint8_t turn_player;
 	bool has_performed_second_battle_phase;
@@ -40,7 +49,7 @@ struct Turn : public Process<false> {
 };
 struct RefreshLoc : public Process<false> {
 	uint8_t dis_count;
-	uint32_t previously_disabled_locations;
+	uint64_t previously_disabled_locations;
 	effect* current_disable_field_effect;
 	RefreshLoc(uint16_t step_) :
 		Process(step_), dis_count(0), previously_disabled_locations(0),
@@ -115,14 +124,23 @@ struct SelectPlace : public Process<true> {
 	uint8_t count;
 	uint32_t flag;
 	bool disable_field;
-	SelectPlace(uint16_t step_, uint8_t playerid_, uint32_t flag_, uint8_t count_) :
-		Process(step_), playerid(playerid_), count(count_), flag(flag_), disable_field(false) {}
+	uint8_t opponent;
+	SelectPlace(uint16_t step_, uint8_t playerid_, uint32_t flag_, uint8_t count_, uint8_t opponent_ = PLAYER_NONE) :
+		Process(step_), playerid(playerid_), count(count_), flag(flag_), disable_field(false), opponent(opponent_) {}
 };
 struct SelectDisField : SelectPlace {
-	SelectDisField(uint16_t step_, uint8_t playerid_, uint32_t flag_, uint8_t count_) :
-		SelectPlace(step_, playerid_, flag_, count_) {
+	SelectDisField(uint16_t step_, uint8_t playerid_, uint32_t flag_, uint8_t count_, uint8_t opponent_ = PLAYER_NONE) :
+		SelectPlace(step_, playerid_, flag_, count_, opponent_) {
 		disable_field = true;
 	}
+};
+// multiplayer: playerid picks one of the seats in the bit mask; returns the seat
+struct SelectOpponent : public Process<true> {
+	uint8_t playerid;
+	bool announce;	// the others are told who was chosen
+	uint32_t seats;
+	SelectOpponent(uint16_t step_, uint8_t playerid_, uint32_t seats_, bool announce_ = true) :
+		Process(step_), playerid(playerid_), announce(announce_), seats(seats_) {}
 };
 struct SelectPosition : public Process<true> {
 	uint8_t playerid;
@@ -205,15 +223,18 @@ struct PointEvent : public Process<false> {
 	bool skip_trigger;
 	bool skip_freechain;
 	bool skip_new;
+	// distance, in turn order, from the turn player to the other player being asked
+	uint8_t seat_offset;
 	PointEvent(uint16_t step_, bool skip_trigger_, bool skip_freechain_, bool skip_new_) :
-		Process(step_), skip_trigger(skip_trigger_), skip_freechain(skip_freechain_), skip_new(skip_new_) {}
+		Process(step_), skip_trigger(skip_trigger_), skip_freechain(skip_freechain_), skip_new(skip_new_), seat_offset(1) {}
 };
 struct QuickEffect : public Process<false> {
 	bool skip_freechain;
-	bool is_opponent;
+	// distance, in turn order, from the turn player to the player being checked
+	uint8_t seat_offset;
 	uint8_t priority_player;
 	QuickEffect(uint16_t step_, bool skip_freechain_, uint8_t priority_player_) :
-		Process(step_), skip_freechain(skip_freechain_), is_opponent(false), priority_player(priority_player_) {}
+		Process(step_), skip_freechain(skip_freechain_), seat_offset(0), priority_player(priority_player_) {}
 };
 struct IdleCommand : public Process<false> {
 	uint8_t phase_to_change_to;
@@ -223,15 +244,18 @@ struct IdleCommand : public Process<false> {
 };
 struct PhaseEvent : public Process<false> {
 	uint16_t phase;
-	bool is_opponent;
-	bool priority_passed;
+	// distance, in turn order, from the turn player to the player being checked
+	uint8_t seat_offset;
+	// how many players passed one after the other
+	uint8_t passes;
 	PhaseEvent(uint16_t step_, uint16_t phase_) :
-		Process(step_), phase(phase_), is_opponent(false), priority_passed(false) {}
+		Process(step_), phase(phase_), seat_offset(0), passes(0) {}
 };
 struct BattleCommand : public Process<false> {
 	uint16_t phase_to_change_to;
 	bool forced_attack;
 	bool forced_attack_done;
+	bool direct_seat_asked{ false };
 	bool is_replaying_attack;
 	bool attack_announce_failed;
 	bool repeat_battle_phase;
@@ -264,8 +288,9 @@ struct ForcedBattle : public Process<false> {
 };
 struct AddChain : public Process<false> {
 	bool is_activated_effect;
+	bool opponent_asked;
 	AddChain(uint16_t step_) :
-		Process(step_), is_activated_effect(false) {}
+		Process(step_), is_activated_effect(false), opponent_asked(false) {}
 };
 struct SolveChain : public Process<false> {
 	bool skip_trigger;
@@ -329,7 +354,7 @@ struct Release : public Process<false> {
 struct SendTo : public Process<false> {
 	struct exargs {
 		card_set leave_field, leave_grave, detach;
-		bool check_decktop_visibility[2];
+		bool check_decktop_visibility[SEAT_SLOTS];
 		card_vector cv;
 		card_vector::iterator cvit;
 		effect* predirect;
@@ -409,6 +434,7 @@ struct SummonRule : public Process<false> {
 	uint8_t min_tribute;
 	uint8_t max_allowed_tributes;
 	bool ignore_count;
+	bool opponent_asked{};
 	uint32_t zone;
 	card* target;
 	effect* summon_procedure_effect;
@@ -427,6 +453,7 @@ struct SpSummonRule : public Process<false> {
 	uint32_t summon_type;
 	card* target;
 	effect* summon_proc_effect;
+	bool opponent_asked{};
 	owned_lua<group> cards_to_summon_g;
 	effect_set spsummon_cost_effects;
 	SpSummonRule(uint16_t step_, uint8_t sumplayer_, card* target_, uint32_t summon_type_,
@@ -519,6 +546,7 @@ struct Damage : public Process<false> {
 	uint8_t playerid;
 	bool is_step;
 	bool is_reflected;
+	uint8_t reflected_to{ PLAYER_NONE };
 	uint32_t amount;
 	uint32_t reason;
 	card* reason_card;
@@ -578,6 +606,19 @@ struct SwapControl : public Process<false> {
 		Process(step_), reset_count(reset_count_), reason_player(reason_player_), self_selected_sequence(0),
 		reset_phase(reset_phase_), reason_effect(reason_effect_), targets1(targets1_), targets2(targets2_) {}
 };
+// Domain with 3-4 players: each player gives a monster to the next one, all at the same time
+struct PassControl : public Process<false> {
+	uint8_t reset_count;
+	uint8_t reason_player;
+	uint16_t reset_phase;
+	effect* reason_effect;
+	std::vector<card*> cards;	// the controller of each one gets the one before it
+	std::vector<uint8_t> places;
+	PassControl(uint16_t step_, effect* reason_effect_, uint8_t reason_player_, std::vector<card*> cards_,
+				uint16_t reset_phase_, uint8_t reset_count_) :
+		Process(step_), reset_count(reset_count_), reason_player(reason_player_), reset_phase(reset_phase_),
+		reason_effect(reason_effect_), cards(std::move(cards_)) {}
+};
 struct ControlAdjust : public Process<false> {
 	uint8_t adjusting_player;
 	card_set destroy_set;
@@ -600,10 +641,11 @@ struct SelfToGrave : public Process<false> {
 		Process(step_) {}
 };
 struct TrapMonsterAdjust : public Process<false> {
-	bool oppo_selection;
+	// distance, in turn order, from the turn player
+	uint8_t seat_offset;
 	card_set to_grave_set;
 	TrapMonsterAdjust(uint16_t step_) :
-		Process(step_), oppo_selection(false) {}
+		Process(step_), seat_offset(0) {}
 };
 struct PayLPCost : public Process<false> {
 	uint8_t playerid;
@@ -676,8 +718,10 @@ struct TossDice : public Process<false> {
 struct RockPaperScissors : public Process<true> {
 	bool repeat;
 	uint8_t hand0;
-	RockPaperScissors(uint16_t step_, bool repeat_) :
-		Process(step_), repeat(repeat_), hand0(0) {}
+	uint8_t first;
+	uint8_t second;
+	RockPaperScissors(uint16_t step_, bool repeat_, uint8_t first_ = 0, uint8_t second_ = 1) :
+		Process(step_), repeat(repeat_), hand0(0), first(first_), second(second_) {}
 };
 struct SelectFusion : public Process<false> {
 	uint8_t playerid;
@@ -753,7 +797,7 @@ struct DomainReturn : public Process<false> {
 using processors = std::variant<Adjust, Turn, RefreshLoc, Startup,
 	SelectBattleCmd, SelectIdleCmd, SelectEffectYesNo, SelectYesNo,
 	SelectOption, SelectCard, SelectCardCodes, SelectUnselectCard,
-	SelectChain, SelectPlace, SelectPosition, SelectTributeP,
+	SelectChain, SelectPlace, SelectOpponent, SelectPosition, SelectTributeP,
 	SortChain, SelectCounter, SelectSum, SortCard, SelectRelease,
 	SelectTribute, QuickEffect, IdleCommand, PhaseEvent, PointEvent,
 	BattleCommand, DamageStep, ForcedBattle, AddChain, SolveChain, SolveContinuous,
@@ -761,9 +805,9 @@ using processors = std::variant<Adjust, Turn, RefreshLoc, Startup,
 	SendTo, DestroyReplace, ReleaseReplace, SendToReplace, MoveToField,
 	ChangePos, OperationReplace, ActivateEffect, SummonRule, SpSummonRule,
 	SpSummon, FlipSummon, MonsterSet, SpellSet, SpSummonStep, SpellSetGroup,
-	SpSummonRuleGroup, Draw, Damage, Recover, Equip, GetControl, SwapControl,
+	SpSummonRuleGroup, Draw, Damage, Recover, Equip, GetControl, SwapControl, PassControl,
 	ControlAdjust, SelfDestroyUnique, SelfDestroy, SelfToGrave, TrapMonsterAdjust,
-	PayLPCost, RemoveCounter, AttackDisable, AnnounceRace, AnnounceAttribute,
+	PayLPCost, RemoveCounter, AttackDisable, Eliminate, AnnounceRace, AnnounceAttribute,
 	AnnounceCard, AnnounceNumber, TossCoin, TossDice, RockPaperScissors,
 	SelectFusion, DiscardHand, DiscardDeck, SortDeck, RemoveOverlay, XyzOverlay,
 	RefreshRelay, DomainReturn>;

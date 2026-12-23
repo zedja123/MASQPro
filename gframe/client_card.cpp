@@ -113,6 +113,12 @@ void ClientCard::UpdateInfo(const CoreUtils::Query& query) {
 		link_marker = query.link_marker;
 	}
 }
+// The time of a fade can end early, when a movement or a refresh of the field
+// replaces it: a card that was appearing is then fully visible.
+void ClientCard::EndFade() {
+	if(std::exchange(is_fading, false) && dAlpha > 0.0f)
+		curAlpha = 255.0f;
+}
 void ClientCard::ClearTarget() {
 	for(auto& pcard : cardTarget) {
 		pcard->is_showtarget = false;

@@ -24,6 +24,15 @@ namespace ygo {
 // Domain format: every duelist's deck block in the YRP1 replay is followed by
 // [u32 n][n x u32 Deck Master code] (n is 0 or 1).
 #define REPLAY_DOMAIN		0x400
+// Domain with 3-4 players: the first team has every player in seat order and the second one is empty.
+// The YRP1 replay holds [u8 REPLAY_RESPONSE][u16 length][length x u8] for every response and
+// [u8 REPLAY_PLAYER_LEFT][u8 seat][u8 reason] for every player who surrendered or disconnected
+// (OCG_DuelRemovePlayer), in the order they reached the core. Only with header version 2, which
+// clients that don't know this format refuse to open.
+#define REPLAY_MULTIPLAYER	0x800
+
+#define REPLAY_RESPONSE		1
+#define REPLAY_PLAYER_LEFT	2
 
 #define REPLAY_YRP1			0x31707279
 #define REPLAY_YRPX			0x58707279
@@ -39,7 +48,8 @@ struct ReplayHeader {
 };
 
 struct ExtendedReplayHeader {
-	static constexpr uint64_t latest_header_version = 1;
+	static constexpr uint64_t latest_header_version = 2;
+	static constexpr uint64_t multiplayer_header_version = 2;
 	ReplayHeader base;
 	uint64_t header_version;
 	uint64_t seed[4];
@@ -51,13 +61,20 @@ struct ExtendedReplayHeader {
 	}
 	static ExtendedReplayHeader CreateDefaultHeader(uint32_t replay_id, uint32_t timestamp) {
 		ExtendedReplayHeader header{};
-		header.header_version = latest_header_version;
+		header.header_version = 1;
 		auto& base = header.base;
 		base.timestamp = timestamp;
 		base.id = replay_id;
 		base.version = CLIENT_VERSION;
 		base.flag = REPLAY_LUA64 | REPLAY_NEWREPLAY | REPLAY_64BIT_DUELFLAG | REPLAY_EXTENDED_HEADER;
 		return header;
+	}
+	void SetMultiplayer() {
+		header_version = multiplayer_header_version;
+		base.flag |= REPLAY_MULTIPLAYER;
+	}
+	bool IsMultiplayer() const {
+		return (base.flag & REPLAY_MULTIPLAYER) != 0;
 	}
 	static bool ParseReplayHeader(const void* data, size_t input_len, ExtendedReplayHeader& header, uint32_t* header_length);
 };
@@ -74,8 +91,9 @@ using ReplayStream = std::vector<CoreUtils::Packet>;
 
 struct ReplayResponse {
 public:
-	uint8_t length;
+	uint16_t length;
 	std::vector<uint8_t> response;
+	bool player_left{ false }; // response is { seat, reason }
 };
 
 class Replay {
@@ -98,6 +116,8 @@ public:
 	void Write(const T& data, bool flush = true);
 	void WritetoFile(const void* data, size_t size, bool flush);
 	void WriteHeader(ExtendedReplayHeader& header);
+	void WriteResponse(const void* data, uint32_t length);
+	void WritePlayerLeft(uint8_t seat, uint8_t reason);
 	void WriteData(const void* data, size_t length, bool flush = true);
 	void Flush();
 	void EndRecord(size_t size = 0x20000);

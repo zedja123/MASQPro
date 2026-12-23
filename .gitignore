@@ -54,3 +54,4 @@ MASQPro.zip
 *.pdb
 *.lib
 *.exp
+__pycache__/

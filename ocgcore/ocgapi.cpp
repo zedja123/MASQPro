@@ -21,8 +21,16 @@ void OCG_GetVersion(int* major, int* minor) {
 }
 
 int OCG_CreateDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr) {
+	return OCG_CreateMultiplayerDuel(out_ocg_duel, options_ptr, nullptr);
+}
+
+int OCG_CreateMultiplayerDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr, const OCG_MultiplayerOptions* extra) {
 	if(out_ocg_duel == nullptr)
 		return OCG_DUEL_CREATION_NO_OUTPUT;
+	if(extra != nullptr && (extra->players < 2 || extra->players > 4)) {
+		*out_ocg_duel = nullptr;
+		return OCG_DUEL_CREATION_NOT_CREATED;
+	}
 	auto options = *options_ptr;
 	if(options.cardReader == nullptr) {
 		*out_ocg_duel = nullptr;
@@ -43,7 +51,7 @@ int OCG_CreateDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr) {
 	if(options.seed[0] == 0 && options.seed[1] == 0 && options.seed[2] == 0 && options.seed[3] == 0)
 		return OCG_DUEL_CREATION_NULL_RNG_SEED;
 	bool valid_lua_lib = true;
-	auto* duelPtr = new (std::nothrow) duel(options, valid_lua_lib);
+	auto* duelPtr = new (std::nothrow) duel(options, valid_lua_lib, extra);
 	if(duelPtr == nullptr)
 		return OCG_DUEL_CREATION_NOT_CREATED;
 	if(!valid_lua_lib) {
@@ -69,7 +77,7 @@ void OCG_DuelNewCard(OCG_Duel ocg_duel, const OCG_NewCardInfo* info_ptr) {
 		// Domain: the team's Deck Master starts the duel in the Deck Master Zone
 		constexpr uint32_t TYPE_SKILL_CARD = 0x8000000;
 		constexpr uint32_t TYPE_ACTION_CARD = 0x10000000;
-		if(info.duelist != 0 || info.team > 1 || !game_field.is_flag(DUEL_DOMAIN))
+		if(info.duelist != 0 || !game_field.is_seat(info.team) || !game_field.is_flag(DUEL_DOMAIN))
 			return;
 		auto& team = game_field.player[info.team];
 		if(team.deck_master)
@@ -105,7 +113,7 @@ void OCG_DuelNewCard(OCG_Duel ocg_duel, const OCG_NewCardInfo* info_ptr) {
 			}
 		}
 	} else {
-		if(info.team > 1 || !(info.loc & (LOCATION_DECK | LOCATION_EXTRA)))
+		if(!game_field.is_seat(info.team) || !(info.loc & (LOCATION_DECK | LOCATION_EXTRA)))
 			return;
 		card* pcard = pduel->new_card(info.code);
 		auto& player = game_field.player[info.team];
@@ -155,6 +163,25 @@ void OCG_DuelSetResponse(OCG_Duel ocg_duel, const void* buffer, uint32_t length)
 	pduel->set_response(buffer, length);
 }
 
+int OCG_DuelRemovePlayer(OCG_Duel ocg_duel, uint8_t team, uint8_t reason) {
+	auto& game_field = *static_cast<duel*>(ocg_duel)->game_field;
+	auto& core = game_field.core;
+	if(game_field.table.multi && game_field.is_playing(team) && !core.left[team]) {
+		core.left[team] = true;
+		if(!core.lost[team]) {
+			core.lost[team] = true;
+			core.lost_reason[team] = reason;
+		}
+		// the duel was waiting for this player
+		if(!core.units.empty() && game_field.auto_answer())
+			core.units.pop_front();
+	}
+	int left = 0;
+	for(auto seat : game_field.seats())
+		left += !core.lost[seat];
+	return left;
+}
+
 int OCG_LoadScript(OCG_Duel ocg_duel, const char* buffer, uint32_t length, const char* name) {
 	auto* pduel = static_cast<duel*>(ocg_duel);
 	return pduel->lua->load_script(buffer, length, name);
@@ -162,7 +189,7 @@ int OCG_LoadScript(OCG_Duel ocg_duel, const char* buffer, uint32_t length, const
 
 uint32_t OCG_DuelQueryCount(OCG_Duel ocg_duel, uint8_t team, uint32_t loc) {
 	auto* pduel = static_cast<duel*>(ocg_duel);
-	if(team > 1)
+	if(!pduel->game_field->is_seat(team))
 		return 0;
 	if(bit::popcnt(loc) != 1)
 		return 0;
@@ -241,7 +268,7 @@ void* OCG_DuelQueryLocation(OCG_Duel ocg_duel, uint32_t* length, const OCG_Query
 		}
 	};
 	buffer.clear();
-	if(info.con <= 1u && bit::popcnt(info.loc & ~LOCATION_OVERLAY) == 1) {
+	if(pduel->game_field->is_seat(info.con) && bit::popcnt(info.loc & ~LOCATION_OVERLAY) == 1) {
 		if(info.loc & LOCATION_OVERLAY) {
 			insert_value<int16_t>(buffer, 0);
 		} else {
@@ -276,7 +303,7 @@ void* OCG_DuelQueryField(OCG_Duel ocg_duel, uint32_t* length) {
 	query.clear();
 	//insert_value<int8_t>(query, MSG_RELOAD_FIELD);
 	insert_value<uint32_t>(query, pduel->game_field->core.duel_options);
-	for(int playerid = 0; playerid < 2; ++playerid) {
+	for(uint8_t playerid : pduel->game_field->table.ring) {
 		auto& player = pduel->game_field->player[playerid];
 		insert_value<uint32_t>(query, player.lp);
 		for(auto& pcard : player.list_mzone) {

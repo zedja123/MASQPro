@@ -29,6 +29,8 @@ OCGAPI void OCG_GetVersion(int* major, int* minor);
 
 /*** DUEL CREATION AND DESTRUCTION ***/
 OCGAPI int OCG_CreateDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr);
+/* extra can be NULL: a normal duel. Players 3 and 4 have the ids 6 and 7. */
+OCGAPI int OCG_CreateMultiplayerDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr, const OCG_MultiplayerOptions* extra);
 OCGAPI void OCG_DestroyDuel(OCG_Duel ocg_duel);
 OCGAPI void OCG_DuelNewCard(OCG_Duel ocg_duel, const OCG_NewCardInfo* info_ptr);
 OCGAPI void OCG_StartDuel(OCG_Duel ocg_duel);
@@ -37,6 +39,9 @@ OCGAPI void OCG_StartDuel(OCG_Duel ocg_duel);
 OCGAPI int OCG_DuelProcess(OCG_Duel ocg_duel);
 OCGAPI void* OCG_DuelGetMessage(OCG_Duel ocg_duel, uint32_t* length);
 OCGAPI void OCG_DuelSetResponse(OCG_Duel ocg_duel, const void* buffer, uint32_t length);
+/* A player surrendered or left: from now on nobody is asked for them, and they are taken out of the duel
+   as soon as nothing is resolving. Returns how many players are left; the duel is over with 1 or 0. */
+OCGAPI int OCG_DuelRemovePlayer(OCG_Duel ocg_duel, uint8_t team, uint8_t reason);
 OCGAPI int OCG_LoadScript(OCG_Duel ocg_duel, const char* buffer, uint32_t length, const char* name);
 
 OCGAPI uint32_t OCG_DuelQueryCount(OCG_Duel ocg_duel, uint8_t team, uint32_t loc);

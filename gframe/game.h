@@ -80,7 +80,7 @@ struct DuelInfo {
 	bool legacy_race_size;
 	bool is_shuffling;
 	int current_player[2];
-	int lp[2];
+	int lp[MAX_VIEWS];
 	int startlp;
 	int duel_field;
 	uint64_t duel_params;
@@ -91,14 +91,63 @@ struct DuelInfo {
 	int best_of;
 	std::vector<std::wstring> selfnames;
 	std::vector<std::wstring> opponames;
-	std::wstring strLP[2];
+	std::wstring strLP[MAX_VIEWS];
 	std::wstring vic_string;
 	uint8_t player_type;
 	uint8_t time_player;
 	uint16_t time_limit;
-	uint16_t time_left[2];
+	uint16_t time_left[MAX_VIEWS];
 	DiscordWrapper::DiscordSecret secret;
 	bool isReplaySwapped;
+	// 3 or 4 players: every view has a seat of the core (0, 1, 6, 7 in turn
+	// order) and a place in selfnames. isFirst and isTeam1 stay true.
+	bool isMultiplayer = false;
+	int views = 2;
+	uint8_t seats[MAX_VIEWS]{};
+	uint8_t positions[MAX_VIEWS]{};
+	bool eliminated[MAX_VIEWS]{};
+	uint8_t front_view = 1;
+	uint8_t turn_view = 0;
+	void ClearSeats() {
+		isMultiplayer = false;
+		views = 2;
+		front_view = 1;
+		turn_view = 0;
+		for(int i = 0; i < MAX_VIEWS; ++i) {
+			seats[i] = 0;
+			positions[i] = 0;
+			eliminated[i] = false;
+		}
+	}
+	// the player sitting in front of a view, or -1 if the seat is empty
+	int OppositeView(int view) const {
+		if(!isMultiplayer)
+			return 1 - view;
+		for(int i = 0; i < views; ++i) {
+			if(seats[i] == 7 - seats[view])
+				return i;
+		}
+		return -1;
+	}
+	int DefaultFrontView() const {
+		const int opposite = OppositeView(0);
+		return opposite < 0 ? 1 : opposite;
+	}
+	// whether the two players on the big field share the Extra Monster Zones
+	bool SharesExtraMonsterZones() const {
+		return OppositeView(0) == front_view;
+	}
+	bool IsVisible(int view) const {
+		return view == 0 || view == front_view;
+	}
+	const std::wstring& GetName(int view) const {
+		static const std::wstring empty{};
+		if(isMultiplayer)
+			return positions[view] < selfnames.size() ? selfnames[positions[view]] : empty;
+		const auto& names = ((view == 0) == isTeam1) ? selfnames : opponames;
+		const auto pos = static_cast<size_t>(current_player[view]);
+		return pos < names.size() ? names[pos] : empty;
+	}
 	bool HasFieldFlag(uint64_t flag) const {
 		return (flag & duel_params) == flag;
 	}
@@ -209,6 +258,9 @@ struct host_creation_panel_elements {
 	irr::gui::IGUIEditBox* ebTimeLimit;
 	irr::gui::IGUIEditBox* ebTeam1;
 	irr::gui::IGUIEditBox* ebTeam2;
+	irr::gui::IGUIStaticText* stTeamsVersus;
+	// takes the place of the three above with the Domain rule
+	irr::gui::IGUIComboBox* cbDomainPlayers;
 	irr::gui::IGUIEditBox* ebBestOf;
 	irr::gui::IGUIEditBox* ebOnlineTeam1;
 	irr::gui::IGUIEditBox* ebOnlineTeam2;
@@ -528,6 +580,7 @@ public:
 	void DrawLinkedZones(ClientCard* pcard);
 	void DrawCards();
 	void DrawCard(ClientCard* pcard);
+	void StepCard(ClientCard* pcard);
 	void DrawMisc();
 	void DrawStatus(ClientCard* pcard);
 	void DrawPendScale(ClientCard* pcard);
@@ -570,8 +623,23 @@ public:
 	void PopupMessage(epro::wstringview text, epro::wstringview caption = L"");
 	void PopupSaveWindow(epro::wstringview caption, epro::wstringview text, epro::wstringview hint);
 
+	// player of the core -> view
 	uint8_t LocalPlayer(uint8_t player);
+	// view -> player of the core
+	uint8_t CorePlayer(uint8_t view);
+	// 3 or 4 players: the boards that are not on the big field
+	bool GetSideBoardRect(int view, irr::core::recti& rect) const;
+	irr::core::recti GetSideBoardCell(int view, uint32_t location, uint32_t sequence) const;
+	void DrawSideAttack();
+	void DrawSideBoards();
+	void DrawSideBoard(int view);
+	void DrawSideCard(const ClientCard* pcard, const irr::core::recti& cell);
+	irr::core::vector2di GetSidePoint(int view, uint32_t location, uint32_t sequence) const;
+	irr::core::recti ResizeHud(irr::s32 x, irr::s32 y, irr::s32 x2, irr::s32 y2) const;
 	void UpdateDuelParam();
+	// players of the room to host, 2 unless it is an online Domain room for more
+	int GetDomainPlayers() const;
+	static std::wstring GetPlayersText(int count);
 	void ApplyFormatHostRules(bool rule_changed = false);
 	// WindBot master rule filter; the Genesys rule (index 8) uses the MR5 list,
 	// the Domain rule (index 9) matches no bot.
@@ -858,5 +926,13 @@ constexpr float CAMERA_LEFT = -0.90f;
 constexpr float CAMERA_RIGHT = 0.45f;
 constexpr float CAMERA_BOTTOM = -0.42f;
 constexpr float CAMERA_TOP = 0.42f;
+
+// 3 or 4 players: the big field leaves room for the other boards at its right.
+// Every x of the field moves to TABLE_X + x * TABLE_SCALE_X, in 1024x640 units.
+constexpr float TABLE_SCALE_X = 0.74f;
+constexpr float TABLE_X = 78.f;
+constexpr float TABLE_SCALE_Y = 0.90f;
+constexpr float TABLE_Y = 48.f;
+constexpr uint8_t NO_TIME_PLAYER = 0xff;
 
 #endif // GAME_H

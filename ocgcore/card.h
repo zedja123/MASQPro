@@ -155,8 +155,8 @@ public:
 	int32_t unique_function{};
 	effect* unique_effect{};
 	uint32_t spsummon_code{};
-	uint16_t spsummon_counter[2]{};
-	uint16_t spsummon_counter_rst[2]{};
+	uint16_t spsummon_counter[SEAT_SLOTS]{};
+	uint16_t spsummon_counter_rst[SEAT_SLOTS]{};
 	std::map<uint32_t, uint64_t> assume;
 	card* equiping_target{};
 	card* pre_equip_target{};
@@ -168,6 +168,7 @@ public:
 	attacker_map announced_cards;
 	attacker_map attacked_cards;
 	attacker_map battled_cards;
+	uint32_t battled_seats{};	// duels with more than two players: opponents battled this turn
 	card_set equiping_cards;
 	card_set material_cards;
 	card_set effect_target_owner;
@@ -313,6 +314,10 @@ public:
 	int32_t check_summon_procedure(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone);
 	int32_t filter_set_procedure(uint8_t playerid, effect_set* eset, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone);
 	int32_t check_set_procedure(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone);
+	bool is_spsummon_procedure_usable(effect* peffect, uint8_t playerid, uint32_t summon_type);
+	uint32_t summon_procedure_opponents(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone);
+	int32_t check_summon_procedure_for(effect* peffect, uint8_t playerid, uint8_t ignore_count, uint8_t min_tribute, uint32_t zone);
+	uint32_t spsummon_procedure_opponents(effect* peffect, uint8_t playerid, uint32_t summon_type);
 	void filter_spsummon_procedure(uint8_t playerid, effect_set* eset, uint32_t summon_type);
 	void filter_spsummon_procedure_g(uint8_t playerid, effect_set* eset);
 	effect* is_affected_by_effect(int32_t code);

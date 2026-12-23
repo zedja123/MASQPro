@@ -18,6 +18,7 @@ enum class LuaParam : uint8_t {
 	FUNCTION,
 	BOOLEAN,
 	INDEX,
+	PLAYER,
 	DELETED,
 };
 
