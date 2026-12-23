@@ -34,19 +34,26 @@ jobs:
       run: echo "VCPKG_CACHE_ZIP_URL=$DEPENDENCIES_BASE_URL/installed_x86-windows-static.zip" >> $GITHUB_ENV
     - uses: microsoft/setup-msbuild@v3
     - uses: actions/checkout@v6
+    - name: Install the VS 2017 toolset
+      # The ready-made libraries need the same compiler as the release build in edopro.yml.
+      shell: pwsh
+      run: |
+        Set-Location "C:\Program Files (x86)\Microsoft Visual Studio\Installer\"
+        $arguments = '/c vs_installer.exe modify --installPath "C:\Program Files\Microsoft Visual Studio\2022\Enterprise" --add Microsoft.VisualStudio.Component.VC.v141.x86.x64 --add Microsoft.VisualStudio.Component.WinXP --quiet --norestart --nocache'
+        Start-Process -FilePath cmd.exe -ArgumentList $arguments -Wait -WindowStyle Hidden
     - name: Install premake
       run: ./travis/install-premake5.sh
     - name: Install dependencies
       run: ./travis/dependencies.sh
     - name: Build
       run: |
-        options=(--bundled-font=NotoSansJP-Regular.otf --sound=miniaudio,sfml --no-joystick=true)
+        options=(--oldwindows=true --bundled-font=NotoSansJP-Regular.otf --sound=miniaudio,sfml --no-joystick=true)
         # Without --update-url the client has no automatic updates.
         [[ -z "$PICS_URL" ]] || options+=("--pics=$PICS_URL")
         [[ -z "$FIELDS_URL" ]] || options+=("--fields=$FIELDS_URL")
         [[ -z "$COVERS_URL" ]] || options+=("--covers=$COVERS_URL")
         [[ -z "$DISCORD_APP_ID" ]] || options+=("--discord=$DISCORD_APP_ID")
-        ./premake5 vs2022 "${options[@]}"
+        ./premake5 vs2017 "${options[@]}"
         msbuild.exe -m -p:Configuration=Release -p:Platform=Win32 ./build/ygo.sln -t:ygopro -t:ocgcoreshared -verbosity:minimal -p:EchoOff=true
     - name: Collect
       run: |
