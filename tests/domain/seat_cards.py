@@ -2577,6 +2577,58 @@ def hero_spirit_is_about_the_opponent_battled_before():
 	eq((p.asked, p.used), ([], [spirit]), "asked, used")
 
 
+GOING_AROUND = {0: 46986414, 1: 74677422, 6: 71625222, 7: 40640057}
+
+
+def first_card(p):
+	def pick(duel, m):
+		p.picks.append((m.player, m.data["cards"][0]["con"]))
+		return resp_cards([0])
+	p.handlers["select_card"] = pick
+	return p
+
+
+@ground
+def soul_demolition_goes_around_the_table():
+	"""Each player targets in the GY of the next player (manual p. 14), also in another player's turn."""
+	for turn in (0, 1):
+		d = scene((76297408, 0, "szone", 0, 5), (13386503, 0, "mzone"), (WARWOLF, 1, "hand"),
+		          *[(c, s, "grave") for s, c in GOING_AROUND.items()])
+		d.lua("local c=Duel.GetFieldGroup(0,LOCATION_MZONE,0):GetFirst() local e=Effect.CreateEffect(c) e:SetType(EFFECT_TYPE_SINGLE)"
+		      " e:SetCode(EFFECT_CHANGE_RACE) e:SetValue(RACE_FIEND) c:RegisterEffect(e)")
+		plays = [Play([]), Play([WARWOLF], {0: 76297408}, turn=1)] if turn else [Play([76297408])]
+		first_card(plays[-1])
+		p = stage(d, *plays)
+		eq((p.asked, sorted(p.picks)), ([], [(0, 1), (1, 6), (6, 7), (7, 0)]), f"asked, and who targets whose GY, turn of {turn}")
+		eq([d.codes(s, "grave") for s in SEATS], [[]] * 4, "Graveyards")
+
+
+@ground
+def exchange_of_despair_and_hope_goes_around_the_table():
+	d = scene((25209168, 0, "szone", 0, 8), *[(263926, 0, "mzone", i) for i in range(3)],
+	          *[(c, s, "mzone", 3) for s, c in GOING_AROUND.items()])
+	p = first_card(Play([25209168]))
+	play(d, p)
+	eq((p.asked, sorted(p.picks)), ([], [(0, 1), (1, 6), (6, 7), (7, 0)]), "asked, and who picks from whose GY")
+	eq({s: d.codes(s, "mzone") for s in SEATS}, {0: [74677422], 1: [71625222], 6: [40640057], 7: [46986414]}, "monsters")
+
+
+@ground
+def dice_jar_highest_roll_wins():
+	"""Ruling 8: the single highest wins and all others lose; a tie for the highest is rolled again."""
+	d = scene((3549275, 0, "mzone", 0, 8), (WARWOLF, 7, "mzone"), (FILLER, 1, "mzone"), (FILLER, 6, "mzone"))
+	d.start()
+	d.lua("local toss=Duel.TossDice Duel.TossDice=function(...) local roll=toss(...) Debug.Message(roll) return roll end")
+	p = first_card(Play([], turn=7, battle=True, attack=WARWOLF))
+	d.run(p, max_prompts=300, until=lambda duel, m: p.done)
+	rolls = [int(x) for x in d.script_log]
+	rounds = [rolls[i:i + 4] for i in range(0, len(rolls), 4)]
+	eq(all(r.count(max(r)) > 1 for r in rounds[:-1]), True, "rounds before the last are tied")
+	last, damage = rounds[-1], 6000 if max(rounds[-1]) == 6 else max(rounds[-1]) * 500
+	eq(last.count(max(last)), 1, "winners")
+	eq(list(d.lp().values()), [8000 if r == max(last) else 8000 - damage for r in last], "LP")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0
