@@ -99,7 +99,6 @@ jobs:
       with:
         sparse-checkout: |
           installer
-          updates
           tests/domain/client
     - uses: actions/download-artifact@v4
       with:
@@ -135,7 +134,8 @@ jobs:
       if: ${{ inputs.release }}
       run: |
         . ./tools.ps1
-        $old = Get-Content updates/update.json -Raw | ConvertFrom-Json
+        # The version that players have now, not the one that this branch may announce.
+        $old = Invoke-RestMethod https://zedja123.github.io/MASQPro/updates/update.json
         Invoke-WebRequest $old.files[0].url -OutFile old.zip
         Expand-Archive old.zip C:\MASQPro -Force
         @{ version = '999.0.0'; files = @(@{ name = 'MASQPro.zip'; url = 'http://127.0.0.1:8000/MASQPro.zip'; md5 = (Get-FileHash new/MASQPro.zip -Algorithm MD5).Hash.ToLower() }) } |
