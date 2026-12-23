@@ -38,6 +38,7 @@ namespace seat_rule {
 	inline constexpr uint8_t EVERYONE = 2;		// every player does the same
 	inline constexpr uint8_t ALL = 4;			// nobody is chosen: it only looks at the opponents
 	inline constexpr uint8_t BATTLED = 3;		// one of the opponents the monster battled
+	inline constexpr uint8_t FACING = 6;		// about columns: the player in front
 	inline constexpr uint8_t OWN_MONSTERS = 5;	// value of a limit on attacks: only about the monsters its player controls
 }
 struct seat_view {

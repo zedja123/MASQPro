@@ -7,7 +7,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
 
   one         the opponent is chosen when this part of the effect applies
   chosen      what the effect leaves for a later phase is about the same opponent
-  compare     the cards of all the players are compared at once
+  compare     the cards of all the players are compared at once ("compare_numbers": only by a number)
   activation  the effect does something to the opponent, but only shows it while resolving:
               the opponent is declared on activation
   everyone    "each player ...": all players do it
@@ -25,6 +25,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   or_everyone    "your opponent can ... to negate this effect, otherwise both players ..."
   or_around      the same, where cards then go from one player to another
   all_everyone   one operation for "your opponent" and for "both players": everyone when it is about PLAYER_ALL
+  facing      about a column of the opponent: the player in front
   own_part    "each player ... for each of the cards they controlled": each player only does the part of the
               script about themselves
   apart       an effect that isn't activated ("each time your opponent ...") and does something to
@@ -38,6 +39,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
 "mixed" marks "1 card you control and 1 card your opponent controls" chosen from a single group: the
 cards of the opponents are of the same one.
 "line_N" is a function without a name, written on line N of the script inside the call that uses it.
+"summon" is the rule of a Fusion or Ritual Summon whose operation is in the helper files.
 "shared" marks scripts that keep one counter for the whole duel where others keep one per player.
 
 Effects where text and script don't agree are listed in the report, for a person to look at.
@@ -89,12 +91,15 @@ CORRECTIONS = {
 	# one card of each player, all of them compared at once (ruling of 2026-12-22)
 	94446564: {"activate": "compare"},		# Matching Outfits
 	89928517: {"operation": "compare"},		# Two-for-One Team
+	34236961: {"activate": "compare_numbers"},	# Ante: the levels, 0 for cards that aren't monsters
 	54927180: {"operation": "compare"},		# Fukubiki
 	89693655: {"activate": "compare"},		# Subspace Battle
 	57666212: {"operation": "own_part"},	# Kuraz the Light Monarch: for each of the cards that player controlled
 	35772782: {"operation": "all"},			# Number 67: the script rolls the dice of only two players; the opponents share theirs
 	20899496: {"sptg": None, "spop": "then_fields", "mixed": None},	# Ice Dragon's Prison: one monster of the opponent first, then one of each field
 	80230510: {"otcon": "fields", "sumtg": "fields"},	# Tribute Burial: a Tribute Summon, not an effect
+	30752324: {"actop": "activation"},		# Ancient Secrets: two of its effects are about an opponent
+	49407319: {"damop1": "activation", "damop2": "activation"},	# Star Mine: destroyed by an effect, its condition names nobody
 	59419719: {"stage2": "fields"},			# Fossil Fusion: what happens after the Fusion Summon
 	71863024: {"atkop": "field_pairs", "atkop2": "field_pairs"},	# Performapal Radish Horse: my target and theirs
 	88482761: {"atkop": "field_pairs"},		# Dice Roll Battle: the two battle
@@ -460,6 +465,8 @@ def classify(card):
 				rule = None if re.search(r"SpecialSummon(?:Step)?\([^\n]*\b1-tp\b", op) else "all"
 			elif card.text and not YOURS.search(card.text):
 				notes.append(f"{name}: the script affects the opponent, but the text doesn't mention one")
+			if rule == "activation" and "ColumnGroup" in op and re.search(r"\bcolumns?\b", card.text) and "turn player" not in card.text:
+				rule = "facing"
 		elif each_text and goes_around(op):
 			notes.append(f"{name}: cards change hands, but the script isn't the same for both players")
 		if rule == "around" and OR_EACH.search(card.text) and "SelectYesNo(1-tp" in op:
@@ -510,6 +517,10 @@ def classify(card):
 		for name in delayed_functions(card, m.group(1)):
 			if rules.get(name) in (None, "apart", "noted") and rules.get(m.group(1)) in (None, "activation"):
 				rules[name] = "chosen" if before else "one"
+	# "Fusion Summon ..., then, you can destroy cards your opponent controls": the helper files run the operation
+	for name in re.findall(r"\bstage2=s\.(\w+)", card.source):
+		if rules.get(name) is None and "affects" in opponent_uses(opponent_by_name(card.body(name))) and YOURS.search(card.text):
+			rules["summon"] = "activation"
 	if OWN_TURN.search(card.text) and any_turn_count(card.source):
 		rules["turns"] = "own"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))

@@ -1442,6 +1442,18 @@ def what_happens_later_is_about_the_same_opponent_or_one_chosen_then():
 	eq((p.asked, monsters(d), d.lp()), ([(0, [1, 6, 7])], {0: 1, 1: 1, 6: 0, 7: 1}, {0: 8000, 1: 8000, 6: 7500, 7: 8000}), "asked, monsters and LP")
 
 
+@rulebook
+def book_of_eclipse_chooses_an_opponent_with_facedown_monsters():
+	d = scene((35480699, 0, "hand"), (WARWOLF, 0, "mzone"), (WARWOLF, 1, "mzone"), *[(WARWOLF, 6, "mzone", i) for i in range(2)], players=4)
+	d.start()
+	p = Play([35480699], opponent=6)
+	d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+	eq(p.asked, [], "asked on activation")
+	d.run(p, max_prompts=80, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > 1)
+	finish(d)
+	eq((p.asked, {s: len(d.cards(s, "hand")) for s in (6, 7)}), ([(0, [1, 6])], {6: 2, 7: 0}), "asked in the End Phase, and cards drawn")
+
+
 @ground
 def counts_and_comparisons_with_every_opponent():
 	"""War Rock Skyler counts the monsters of all the opponents. One opponent with fewer monsters destroys Starduston."""

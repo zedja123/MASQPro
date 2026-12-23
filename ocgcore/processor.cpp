@@ -3714,6 +3714,10 @@ bool field::declare_opponent(chain& clit) {
 		touched = seat_view::SOFT;
 	if(rule == seat_rule::EVERYONE)
 		clit.opponent = seat_view::ALL;
+	else if(rule == seat_rule::FACING) {
+		const auto front = facing_seat(clit.triggering_player);
+		clit.opponent = (opponents_mask(clit.triggering_player) >> front & 1) ? front : seat_view::ALL;
+	}
 	else if(acting != PLAYER_NONE && (!touched || (clit.opponents >> acting & 1)))
 		clit.opponent = acting;
 	else if(touched && clit.opponents && ((clit.opponents & (clit.opponents - 1)) == 0 || (touched & seat_view::HARD)))
