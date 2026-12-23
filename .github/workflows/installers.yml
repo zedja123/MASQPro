@@ -15,9 +15,6 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: installers-${{ github.ref }}
-  cancel-in-progress: true
 env:
   # The same as in edopro.yml.
   DEPENDENCIES_BASE_URL: https://github.com/edo9300/edopro-vcpkg-cache/releases/download/20260628
@@ -207,7 +204,8 @@ jobs:
         - { name: macos-arm64, package: installed_aarch64-osx-cctools.7z, clang: arm64-macosx, tools: arm, arch: arm64, os: macosx, rt: osx }
         - { name: ios-arm64, package: installed_aarch64-ios-cctools.7z, clang: arm64-iphoneos, tools: arm, arch: arm64, os: ios, rt: ios, triplet: arm64-ios }
         - { name: ios-simulator, package: installed_x64-iossim-cctools.7z, clang: x86_64-iphonesimulator, tools: x86_64, arch: x64-iossim, os: ios, rt: iossim, triplet: x64-iossim }
-    runs-on: ubuntu-22.04
+    # As in edopro.yml: the 7z of Ubuntu 22.04 can't read the libraries for iOS.
+    runs-on: ${{ matrix.os == 'ios' && 'ubuntu-latest' || 'ubuntu-22.04' }}
     env:
       TRAVIS_OS_NAME: linux
       VCPKG_ROOT: ./vcpkg2
