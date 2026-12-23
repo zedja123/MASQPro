@@ -565,6 +565,7 @@ public:
 	uint32_t opponents_mask(uint8_t p) const;
 	// "your opponent" when an effect answers something an opponent did
 	uint8_t acting_opponent(uint8_t p, const tevent& e) const;
+	bool declare_opponent(chain& clit);
 	chain* chain_of(const effect* peffect);
 	void bind_opponent(effect* peffect, uint8_t playerid, const tevent& e);
 	void choose_continuous_opponent(chain& ch);

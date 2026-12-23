@@ -6,11 +6,12 @@ heldout_cards.md.
 
   python3 tests/domain/seat_cards.py [rulebook|heldout|test ...]
 """
+import ctypes as C
 import struct
 import sys
 import traceback
 
-from seats import LOC, MSG, i32, resp_cards, resp_idle
+from seats import LOC, MSG, QueryInfo, SeatDuel, i32, lib, resp_cards, resp_idle
 from seat_scenarios import FILLER, JAR, WARWOLF, Script, eq, finish, table
 
 SEATS = (0, 1, 6, 7)
@@ -1330,6 +1331,145 @@ def kashtira_big_bang_leaves_every_player_one_monster():
 
 
 @ground
+def opponent_declared_for_an_effect_used_with_the_activation_of_its_card():
+	"""Hecahands Bait is flipped up and its effect is used at once: declared then, not on resolution."""
+	d = scene((43932352, 0, "szone", 0, 10), (18321034, 0, "mzone", 0), *one_each(seats=(1, 6, 7)))
+	d.start()
+	p = Play([43932352], opponent=6)
+	when = []
+	ask = p.on_select_opponent
+
+	def on_select_opponent(duel, m):
+		when.append("CHAIN_SOLVING" if any(x.type == 72 for x in duel.messages) else "activation")
+		return ask(duel, m)
+
+	p.on_select_opponent = on_select_opponent
+	play(d, p)
+	eq(when, ["activation"], "declared")
+	eq({s: len(d.cards(s, "mzone")) for s in (0, 1, 6, 7)}, {0: 1, 1: 1, 6: 0, 7: 1}, "monsters")
+
+
+def attack_of(d, seat):
+	"""ATK of the only monster of that player."""
+	n, info = C.c_uint32(), QueryInfo(0x100, seat, LOC["mzone"], 0, 0)
+	raw = C.string_at(lib.OCG_DuelQueryLocation(d.ptr, C.byref(n), C.byref(info)), n.value)
+	return struct.unpack_from("<i", raw, raw.index(struct.pack("<HI", 8, 0x100)) + 6)[0]
+
+
+def fields(d, place="mzone"):
+	return {s: len(d.cards(s, place)) for s in SEATS}
+
+
+@ground
+def one_card_on_each_field_is_one_on_every_field():
+	"""Rulebook p. 15. Ningirsu (sends, no target), Gravelstorm (targets) and Radish Horse (each target loses ATK)."""
+	table_ = one_each(seats=(1, 6, 7))
+	d = scene((30194529, 0, "mzone", 0), *table_)
+	eq(play(d, Play([30194529])).asked, [], "asked")
+	eq(fields(d), {0: 0, 1: 0, 6: 0, 7: 0}, "Ningirsu")
+	d = scene((48135190, 0, "szone", 1, 10), *[(43932352, s, "szone", 0, 5) for s in SEATS])
+	play(d, Play([48135190]))
+	eq(fields(d, "szone"), {0: 0, 1: 0, 6: 0, 7: 0}, "Gravelstorm")
+	d = scene((71863024, 0, "mzone", 0), *table_)
+	play(d, Play([71863024]))
+	atk = {s: attack_of(d, s) for s in SEATS}
+	eq(all(atk[s] < 3000 for s in (1, 6, 7)), True, f"Radish Horse {atk}")
+
+
+@ground
+def one_card_on_each_field_needs_every_field():
+	"""Without a monster on one of the fields, Ret-time Reviver Emit-ter can't be used. A fixed total needs one opponent."""
+	for seats, usable in (((0, 1, 6, 7), True), ((0, 1, 6), False)):
+		d = scene((55702233, 0, "grave"), *one_each(seats=seats))
+		d.start()
+		p = Play([55702233])
+		try:
+			play(d, p)
+			used = True
+		except AssertionError:
+			used = False
+		eq(used, usable, f"monsters of {seats}")
+
+
+@ground
+def tribute_burial_banishes_from_every_gy():
+	for seats in ((0, 1, 6, 7), (0, 1, 6)):
+		d = scene((80230510, 0, "hand"), (FILLER, 0, "hand"), *[(WARWOLF, s, "grave") for s in seats])
+		p = Play([80230510, FILLER])
+		try:
+			play(d, p)
+		except AssertionError:
+			eq(seats, (0, 1, 6), "a GY without monsters stops it")
+			continue
+		eq(len(seats), 4, "monsters in the GYs")
+		eq(fields(d, "removed"), {0: 1, 1: 1, 6: 1, 7: 1}, "banished")
+
+
+@ground
+def lp_differences_with_every_opponent_add_up():
+	"""Ancient Sacred Wyvern counts both ways, Elemental HERO Air Neos only the opponents with more LP, Psychic Sword at most 2000."""
+	for code, gain in ((25958491, 4000 + 2000 - 2000), (11502550, 2000)):
+		d = scene((code, 0, "mzone", 0))
+		base = attack_of(d, 0)
+		d.lua(" Duel.SetLP(0,8000) Duel.SetLP(1,4000) Duel.SetLP(6,6000) Duel.SetLP(7,10000)")
+		play(d, Play([]))
+		eq(attack_of(d, 0) - base, gain, f"{code}: ATK gained")
+
+
+@ground
+def cards_of_each_player_are_all_compared_at_once():
+	"""Matching Outfits: the same type only if all are. Fukubiki: the single highest ATK wins, a tie for it is a tie for all."""
+	spell, places = 12580477, ("hand", "removed", "grave", "deck")
+	for odd in (None, 1, 6, 7):
+		d = scene((94446564, 0, "szone", 1, 10), *[(spell if s == odd else FILLER, s, "deck") for s in SEATS])
+		play(d, Play([94446564]))
+		counts = {p: sum(len([c for c in d.cards(s, p) if c[1] in (spell, FILLER)]) for s in SEATS) for p in places}
+		eq((counts["hand"], counts["removed"]), (5, 0) if odd is None else (1, 4), f"Matching Outfits, other type for {odd}, with the card drawn for the turn")
+	low, middle = 1184620, WARWOLF
+	for deck, result in (((middle, low, FILLER, low), {0: "grave", 1: "grave", 6: "hand", 7: "grave"}),
+	                     ((FILLER, middle, low, middle), {0: "hand", 1: "grave", 6: "grave", 7: "grave"}),
+	                     ((FILLER, low, FILLER, middle), {s: "deck" for s in SEATS})):
+		# (the Decks are shuffled first)
+		d = SeatDuel(4)
+		d.add(54927180, 0, "szone", 1, pos=10)
+		for c, s in zip(deck, SEATS):
+			for _ in range(5):
+				d.add(c, s, "deck")
+		play(d, Play([54927180]))
+		counts = {s: {p: len([c for c in d.cards(s, p) if c[1] != 54927180]) for p in places} for s in SEATS}
+		eq({s: (c["hand"] - (s == 0), c["grave"]) for s, c in counts.items()}, {s: (p == "hand", p == "grave") for s, p in result.items()}, f"Fukubiki {deck}")
+
+
+@ground
+def two_for_one_team_needs_the_same_type_from_everyone():
+	trap, spell = 4206964, 12580477
+	def pick(duel, m):
+		others = [i for i, c in enumerate(m.data["cards"]) if c["code"] != FILLER]
+		return resp_cards((others or list(range(m.data["max"])))[:m.data["max"]])
+	def after(*hands):
+		d = scene((89928517, 0, "mzone"), *[(c, s, "hand") for c, s in zip(hands, SEATS)])
+		play(d, Play([89928517], yes=True, select_card=pick))
+		return {s: tuple(len(d.cards(s, p)) - (s == 0 and p in ("hand", "mzone")) for p in ("hand", "mzone", "grave")) for s in SEATS}
+	eq(after(*[WARWOLF] * 4), dict.fromkeys(SEATS, (0, 1, 0)), "all monsters: Special Summoned")
+	eq(after(*[spell] * 4), dict.fromkeys(SEATS, (3, 0, 0)), "all Spells: 2 cards drawn")
+	eq(after(*[trap] * 4), dict.fromkeys(SEATS, (1, 0, 2)), "all Traps: 2 cards to the GY")
+	eq(after(spell, spell, trap, spell), dict.fromkeys(SEATS, (1, 0, 0)), "one differs: nothing")
+
+
+@ground
+def subspace_battle_compares_three_times():
+	"""Each time the highest ATK goes to the hand, the others are destroyed and cost 500 LP each."""
+	low = 1184620
+	d = scene((89693655, 0, "szone", 1, 10), *[(c, s, "deck") for s, c in zip(SEATS, (WARWOLF, low, FILLER, low)) for _ in range(4)])
+	def pick(duel, m):
+		codes = [c["code"] for c in m.data["cards"]]
+		return resp_cards([codes.index(next(c for c in (WARWOLF, low, FILLER) if c in codes))])
+	play(d, Play([89693655], select_card=pick))
+	eq({s: (len(d.cards(s, "hand")), sum(c[1] in (WARWOLF, low, FILLER) for c in d.cards(s, "grave"))) for s in SEATS}, {0: (1, 3), 1: (0, 3), 6: (3, 0), 7: (0, 3)}, "hand (and the card drawn for the turn) and GY")
+	eq(d.lp(), {0: 6500, 1: 6500, 6: 8000, 7: 6500}, "LP")
+
+
+@ground
 def junk_gardna_knows_whose_monster_was_targeted():
 	"""The operation asks "does my opponent still control the target?": nobody has to be declared for it."""
 	for seat in (0, 7):
@@ -1376,11 +1516,16 @@ def gossip_shadow_makes_every_player_draw():
 
 
 @ground
-def girsu_tokens_for_you_and_a_chosen_opponent():
+def girsu_tokens_go_to_every_field():
+	"""1 Token "to both players' fields": both players means all players."""
 	d = scene((69811710, 0, "mzone"))
-	p = stage(d, Play([69811710], opponent=6))
-	eq(p.asked, [(0, [1, 6, 7])], "asked")
-	eq(monsters(d), {0: 2, 1: 0, 6: 1, 7: 0}, "monsters")
+	p = stage(d, Play([69811710]))
+	eq(p.asked, [], "asked")
+	eq(monsters(d), {0: 2, 1: 1, 6: 1, 7: 1}, "monsters")
+	# a full field stops it
+	d = scene((69811710, 0, "mzone"), *[(FILLER, 6, "mzone", i) for i in range(5)])
+	stage(d, Play([]))
+	eq(monsters(d), {0: 1, 1: 0, 6: 5, 7: 0}, "monsters with a full field")
 
 
 @ground

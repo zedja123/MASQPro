@@ -83,8 +83,19 @@ CORRECTIONS = {
 	78679226: {"activate": "again"},		# Future Silence: up to 6 cards in each hand
 	59094601: {"activate": "again"},		# The Revived Sky God: the same
 	83888009: {"damop": "together"},		# Rebirth of the Seventh Emperors: for each card in that player's hand
-	89693655: {"activate": None},			# Subspace Battle: compares one card of two players, so a ring would compare cards twice
+	# one card of each player, all of them compared at once (ruling of 2026-12-22)
+	94446564: {"activate": "compare"},		# Matching Outfits
+	89928517: {"operation": "compare"},		# Two-for-One Team
+	54927180: {"operation": "compare"},		# Fukubiki
+	89693655: {"activate": "compare"},		# Subspace Battle
 	57666212: {"operation": "own_part"},	# Kuraz the Light Monarch: for each of the cards that player controlled
+	35772782: {"operation": "all"},			# Number 67: the script rolls the dice of only two players; the opponents share theirs
+	20899496: {"sptg": None, "spop": "then_fields", "mixed": None},	# Ice Dragon's Prison: one monster of the opponent first, then one of each field
+	80230510: {"otcon": "fields", "sumtg": "fields"},	# Tribute Burial: a Tribute Summon, not an effect
+	59419719: {"stage2": "fields"},			# Fossil Fusion: what happens after the Fusion Summon
+	71863024: {"atkop": "field_pairs", "atkop2": "field_pairs"},	# Performapal Radish Horse: my target and theirs
+	88482761: {"atkop": "field_pairs"},		# Dice Roll Battle: the two battle
+	93655221: {"activate": "field_pairs"},	# Shield Handler: theirs is negated, mine is equipped
 	5141117: {"mixed": "one"},				# "1 card in the Field Zone and 1 monster your opponent controls or in their GY"
 }
 OWN_TURN = re.compile(r"\byour next (?:turn|(?:\d )?(?:draw|standby|main|battle|end) phase)", re.I)
@@ -185,7 +196,7 @@ def opponent_uses(body, conditions=False):
 	"""How a function uses "my opponent": 'answers' or 'affects', one per use ("conditions": also what it only checks)."""
 	uses = []
 	# "local p=won and 1-tp or tp", or "p=1-tp" in one branch
-	maybe = set(re.findall(r"\b(\w+)\s*=[^=\n][^\n]*\b(?:and|or)\s+1-tp\b(?!\s*[,.)])", body)) | set(re.findall(r"\b(\w+)\s*=\s*1-tp\b", body))
+	maybe = set(re.findall(r"\b(\w+)\s*=[^=\n][^\n]*\b(?:and|or)\s+1-tp\b", body)) | set(re.findall(r"\b(\w+)\s*=\s*1-tp\b", body))
 	for name, args, _ in calls(body):
 		if name in ("Damage", "Recover", "Draw", "DiscardDeck") and args[0] in maybe:
 			uses.append("affects")
@@ -290,6 +301,28 @@ def any_turn_count(source):
 		if not re.search(r"RESET_(SELF|OPPO)_TURN", reset) and count not in ("0", "1"):
 			return True
 	return False
+
+
+# "1 monster on each field", "1 Token to both players' fields"; not the fixed total of "2 cards (1 on each field)"
+EACH_FIELD = re.compile(r"(?<!\()\b(?:(?<!equal the )same number of|(?:equal|same) number of|1(?: or more)?) (?!on\b|to\b|from\b|in\b)(?:[^.;:()●]|\([^()]*\))*?"
+                        r"\b(?:on|in|from|to) (?:each|both)(?: players?'?s?'?)? ?(?:side of the )?(?:fields?|GYs?|Graveyards?)\b", re.I)
+
+
+def field_functions(card, effect):
+	"""Functions of an effect that take or place one card on my side and one on the other."""
+	names = [m.group(1) for part in ("Target", "Operation") if (m := re.fullmatch(r"s\.(\w+)", effect.get(part, "")))]
+	res = []
+	for name in names:
+		body = turn_player_first(opponent_by_name(card.body(name)))
+		picks = [args for call, args, _ in calls(body) if call in ("SelectTarget", "SelectMatchingCard")]
+		mine = any(re.match(r"LOCATION", a) and b == "0" for args in picks for a, b in zip(args[3:], args[4:]))
+		theirs = any(a == "0" and re.match(r"LOCATION", b) for args in picks for a, b in zip(args[2:], args[3:]))
+		pair = re.search(r"SelectUnselectGroup\(\w+,e,tp,2,(?:2|#\w+),", body) and re.search(r"GetControler|IsControler", body)
+		tokens = "CreateToken" in body and re.search(r"SpecialSummonStep\([^\n]*tp,tp,", body) and re.search(r"SpecialSummonStep\([^\n]*tp,1-tp,", body)
+		tokens = tokens or "CreateToken" in body and re.search(r"for p=tp,1-tp", body)
+		if mine and theirs or pair or tokens:
+			res.append(name)
+	return names if res else []
 
 
 def is_mixed(card):
@@ -429,6 +462,12 @@ def classify(card):
 			said = [WHILE.sub("", s) for s in re.split(r"[.;:●]", card.text) if "attack" in s.lower()]
 			if any(OWN_MONSTERS.search(s) for s in said):
 				rules[m.group(1)] = "own_monsters"
+		value = card.functions.get(m.group(1), "") if m else ""
+		if re.search(r"\bGetLP\((?:1(?=\))|1-)", value) and not re.search(r"GetBaseAttack|return \d{2,}|GetLabel", value):
+			# "gains ATK equal to the difference" in LP
+			rules[m.group(1)] = "sum"
+			if limit := re.search(r"\(max\. (\d+)\)", card.text):
+				rules["max"] = limit.group(1)
 	if OWN_TURN.search(card.text) and any_turn_count(card.source):
 		rules["turns"] = "own"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))
@@ -437,7 +476,11 @@ def classify(card):
 		rules["shared"] = "shared"
 		if m := re.search(r"\bs\[(\d)\]=(?:ep|rp|tp|1-tp)\b", card.source):
 			rules["player_slot"] = m.group(1)
-	if is_mixed(card):
+	if EACH_FIELD.search(card.text):
+		for effect in card.effects:
+			for name in field_functions(card, effect):
+				rules[name] = "fields"
+	if is_mixed(card) and "fields" not in rules.values():
 		rules["mixed"] = "one"
 	if fixed := CORRECTIONS.get(card.code):
 		rules.update(fixed)

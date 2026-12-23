@@ -3695,43 +3695,46 @@ bool field::process(Processors::Turn& arg) {
 	}
 	return TRUE;
 }
+// Who "my opponent" is for a new chain link; true if its player has to choose
+bool field::declare_opponent(chain& clit) {
+	if(!table.multi)
+		return false;
+	// "your opponent" is declared on activation if several opponents meet the
+	// requirements; when these don't involve the opponent it stays open
+	uint8_t touched = 0;
+	bool declare = false;
+	const auto rule = pduel->lua->seat_rule(clit.triggering_effect->operation);
+	const auto acting = acting_opponent(clit.triggering_player, clit.evt);
+	clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, FALSE, FALSE, FALSE, touched);
+	if(!clit.opponents)
+		clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, TRUE, FALSE, FALSE, touched);
+	// "1 monster on the field": the script handles the number of its controller, whoever that is
+	if((touched & seat_view::HARD) && rule == seat_rule::NONE && clit.opponents == opponents_mask(clit.triggering_player)
+	   && clit.triggering_effect->is_about_nobody(clit.triggering_player, clit.evt))
+		touched = seat_view::SOFT;
+	if(rule == seat_rule::EVERYONE)
+		clit.opponent = seat_view::ALL;
+	else if(acting != PLAYER_NONE && (!touched || (clit.opponents >> acting & 1)))
+		clit.opponent = acting;
+	else if(touched && clit.opponents && ((clit.opponents & (clit.opponents - 1)) == 0 || (touched & seat_view::HARD)))
+		declare = true;
+	else if(rule == seat_rule::ON_ACTIVATION)
+		declare = clit.opponents != 0;
+	else if(rule == seat_rule::ALL)
+		clit.opponent = seat_view::ALL;
+	if(declare)
+		emplace_process<Processors::SelectOpponent>(clit.triggering_player, clit.opponents);
+	return declare;
+}
 bool field::process(Processors::AddChain& arg) {
 	if(std::exchange(arg.opponent_asked, false))
-		core.new_chains.front().opponent = returns.at<uint8_t>(0);
+		(arg.step == 6 ? core.current_chain.back() : core.new_chains.front()).opponent = returns.at<uint8_t>(0);
 	switch (arg.step) {
 	case 0: {
 		if (!core.new_chains.size())
 			return TRUE;
 		auto& clit = core.new_chains.front();
-		if(table.multi) {
-			// "your opponent" is declared on activation if several opponents meet the
-			// requirements; when these don't involve the opponent it stays open
-			uint8_t touched = 0;
-			bool declare = false;
-			const auto rule = pduel->lua->seat_rule(clit.triggering_effect->operation);
-			const auto acting = acting_opponent(clit.triggering_player, clit.evt);
-			clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, FALSE, FALSE, FALSE, touched);
-			if(!clit.opponents)
-				clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, TRUE, FALSE, FALSE, touched);
-			// "1 monster on the field": the script handles the number of its controller, whoever that is
-			if((touched & seat_view::HARD) && rule == seat_rule::NONE && clit.opponents == opponents_mask(clit.triggering_player)
-			   && clit.triggering_effect->is_about_nobody(clit.triggering_player, clit.evt))
-				touched = seat_view::SOFT;
-			if(rule == seat_rule::EVERYONE)
-				clit.opponent = seat_view::ALL;
-			else if(acting != PLAYER_NONE && (!touched || (clit.opponents >> acting & 1)))
-				clit.opponent = acting;
-			else if(touched && clit.opponents && ((clit.opponents & (clit.opponents - 1)) == 0 || (touched & seat_view::HARD)))
-				declare = true;
-			else if(rule == seat_rule::ON_ACTIVATION)
-				declare = clit.opponents != 0;
-			else if(rule == seat_rule::ALL)
-				clit.opponent = seat_view::ALL;
-			if(declare) {
-				arg.opponent_asked = true;
-				emplace_process<Processors::SelectOpponent>(clit.triggering_player, clit.opponents);
-			}
-		}
+		arg.opponent_asked = declare_opponent(clit);
 		effect* peffect = clit.triggering_effect;
 		arg.is_activated_effect = false;
 		// if it's an activate effect, go to subroutine checking for effects allowing the card
@@ -3911,6 +3914,9 @@ bool field::process(Processors::AddChain& arg) {
 		deffect->description = 65;
 		deffect->reset_flag = RESET_CHAIN;
 		phandler->add_effect(deffect);
+		// the opponent was declared for the activation of the card, not for this effect
+		clit.opponent = chain{}.opponent;
+		arg.opponent_asked = declare_opponent(clit);
 		return FALSE;
 	}
 	case 6: {
