@@ -6,7 +6,7 @@ name: Installers
 # systems are compiled here, from this commit. Only Windows has automatic updates.
 on:
   push:
-    paths: ['.github/workflows/installers.yml', 'installer/**', '!installer/Output/**']
+    paths: ['.github/workflows/installers.yml', 'installer/**', '!installer/Output/**', 'travis/build.sh', 'ocgcore/premake5.lua', 'gframe/bundled_game.mm', 'gframe/iOS/**']
   workflow_dispatch:
     inputs:
       windows_run:
