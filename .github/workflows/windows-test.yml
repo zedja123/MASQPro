@@ -71,7 +71,7 @@ jobs:
         mkdir -p out/script out/lflists
         cp bin/release/MASQPro.exe bin/release/ocgcore.dll out/
         cp ocgcore/seats.lua ocgcore/seat_rules.lua out/script/
-        cp lflists/Domain.lflist.conf lflists/Genesys.lflist.conf out/lflists/
+        cp lflists/Domain.lflist.conf out/lflists/
         if [[ -z "$UPDATE_URL" ]]; then
           git rev-parse --short=7 HEAD > out/test-version.txt
         else
