@@ -75,6 +75,7 @@ class Text:
 
 	def __init__(self, sentence, after=""):
 		self.sentence, self.after = sentence, after
+		self.next = ""  # another sentence about what it does: "Destroy it. If it was a monster, inflict ..."
 		colon = re.search(r":\s", sentence)
 		self.condition = sentence[:colon.start()] if colon else ""
 		rest = sentence[colon.end():] if colon else sentence
@@ -131,6 +132,8 @@ def text_effects(text, kind):
 				out.append(Text(s))
 			elif out and re.match(r"(?:\(?This|\(?These|Those|If (?:this|you) )", s):
 				out[-1].after += " " + s
+			if out and not re.search(r":\s|;", bare) and not re.match(r"\W*(?:You can only|Cannot|Must|This card is|\(?This card's)", s):
+				out[-1].next += " " + s
 	is_card = kind & (TYPE_SPELL | TYPE_TRAP) and not kind & TYPE_CONTINUOUS_CARD
 	if is_card:
 		whole = sentences(blocks(text)[-1][1])
@@ -192,11 +195,15 @@ def script_kind(e):
 
 
 # something that happens, against a state of things ("If you control ...", "If your LP are lower ...")
-HAPPENS = re.compile(r"\b(?:is|are|was|were|would be|being|becomes?) (?:\w+ ){0,3}?(?:Summoned|Set|destroyed|sent|banished|added|returned|flipped|Tributed|targeted|discarded|drawn|removed|placed|activated|"
+HAPPENS = re.compile(r"\b(?:is|are|was|were|would be|being|becomes?) (?:\w+ ){0,3}?(?:Summoned|Set|excavated|destroyed|sent|banished|added|returned|flipped|Tributed|targeted|discarded|drawn|removed|placed|activated|"
                      r"detached|equipped|inflicted|negated|shuffled|revealed|attacked|changed|selected|used|paid|resolved|moved|turned)\b|"
-                     r"\b(?:leaves?|declares?|battles?|battled|attacks?|attacked|activates?|inflicts?|draws?|Summons?|Sets?|adds?|sends?|takes?|gains?|loses?|destroys?|Tributes?|banish(?:es)?|resolves?|"
+                     r"\b(?:leaves?|left|equips?|declares?|battles?|battled|attacks?|attacked|activates?|inflicts?|draws?|Summons?|Sets?|adds?|sends?|takes?|gains?|loses?|destroys?|Tributes?|banish(?:es)?|resolves?|"
                      r"changes?|moves?|discards?|uses?|returns?|pays?|toss(?:es)?|rolls?|detach(?:es)?|switch(?:es)?|flips?)\b")
-PHASE = re.compile(r"\b(?:Draw|Standby|End|Battle) Phase\b|\bat the (?:start|end|beginning) of\b|\bend of the (?:Damage Step|turn)\b", re.I)
+PHASE = re.compile(r"\b(?:Draw|Standby|End|Battle) Phases?\b|\bat the (?:start|end|beginning) of\b|\bend of the (?:Damage Step|turn)\b", re.I)
+
+
+STATE = re.compile(r"^\W*(?:Once per turn, )?(?:during your Main Phase, )?If (?:(?:you|your opponent) (?:controls?|have|has)\b(?!.*\bwhile\b)|this card (?:is in|is currently|was)\b|the total\b|exactly\b)|"
+                   r"\b(?:Summoned|activated|flipped)[^,]*\bthis turn\b(?!.*\battack\b)|^[^,]*, except the turn it was\b", re.I)
 
 
 def text_kind(t, kind):
@@ -205,9 +212,16 @@ def text_kind(t, kind):
 	if t.quick:
 		return "quick"
 	cond = re.sub(r"\([^)]*\)", "", re.sub(r'"[^"]*"', "X", t.condition))
-	if re.search(r"\b(?:If|When|Each time|After|Before)\b", cond, re.I) and HAPPENS.search(cond) and not re.search(r"^\W*(?:During|In) (?:your|either player's|the) (?:Main Phase|turn)", cond):
+	# a state of things, although something happened to bring it about
+	phase = PHASE.search(cond) and not re.search(r"\bMain Phase\b", cond)
+	if not phase and STATE.search(cond):
+		return "ignition"
+	if re.search(r"\bthis way\b|^\W*(?:If|When) (?:you|they) do\W*$", cond):
 		return "trigger"
-	if PHASE.search(cond):
+	main = re.search(r"^\W*(?:Once per turn, )?(?:During|In) (?:your|either player's|the) (?:Main Phase|turn)", cond)
+	if re.search(r"\b(?:If|When|Each time|After|Before)\b", cond, re.I) and HAPPENS.search(cond) and not (main and re.search(r"\bthis turn\b|\bis (?:a|treated)\b", cond)):
+		return "trigger"
+	if phase:
 		return "trigger"
 	return "ignition"
 
@@ -256,8 +270,10 @@ def compare(t, e, script, kind):
 	cost = e.get("Cost")
 	known = "s." in e.get("Operation", "") and operation
 	# Traps and Quick-Play Spells, attacks and activations, and the Battle Phase or Damage Step are quick by themselves
-	quick = sk == "quick" and (kind & (TYPE_TRAP | TYPE_QUICK_PLAY) or "Quick Effect" in script.text or
-	                           re.search(r"\battack|\bactivat|\bBattle Phase\b|\bdamage calculation\b|\bopponent's (?:turn|Main|End|Standby)|\bwould\b|\bbattl", t.condition, re.I))
+	# one effect with two forms: an Ignition Effect that something else makes a Quick Effect
+	two_forms = "IGNITION" in type_ and "QUICK" in type_
+	quick = two_forms or sk == "quick" and (kind & (TYPE_TRAP | TYPE_QUICK_PLAY) or "Quick Effect" in script.text or
+	                           re.search(r"\battack|\bactivat|\bBattle Phase\b|\bdamage calculation\b|\bopponent's (?:turn|Main|End|Standby)|\bwould\b|\bbattl|\bContinuous Trap\b", t.condition, re.I))
 	in_damage = sk == "trigger" and re.search(r"\bdamage calculation\b|\bDamage Step\b", t.condition, re.I)
 	if on_field and tk != sk and not quick and not in_damage:
 		out.append(("kind", f"text reads as {tk}, script is {sk}"))
@@ -292,7 +308,7 @@ def compare(t, e, script, kind):
 	flagged = "EFFECT_FLAG_CARD_TARGET" in prop or "EFFECT_FLAG_CARD_TARGET" in target
 	if targets and not flagged:
 		out.append(("target", "the text targets, the script doesn't"))
-	elif not targets and flagged and "target" not in t.sentence.lower():
+	elif not targets and flagged and "target" not in t.sentence.lower() and not (t.flip and ";" not in t.sentence):
 		out.append(("target", "the script targets, the text doesn't"))
 	if known:
 		resolution = re.sub(r"\([^)]*\)", "", t.resolution)
@@ -305,7 +321,7 @@ def compare(t, e, script, kind):
 		moves = re.compile(r"\b(?:draw|destroy|banish|Special Summon|add|send|discard|inflict|return|shuffle|place|negate|equip|take control|Tribute|gains? \d+ LP|Set|change)", re.I)
 		separate = any(moves.search(" ".join(parts[:i])) and not only_looks.match(parts[i - 1]) and moves.search(parts[i]) and
 		               not re.match(r"(?:immediately after|during|at the|perform|proceed|conduct|calculate)", parts[i], re.I) for i in range(1, len(parts)))
-		if breaks and not re.search(r"\bthen\b|\bafter\b|\bimmediately\b|\bby using (?:it|that)\b|\bField (?:Zone|Spell)\b|\bfollowing effect", later + t.sentence, re.I):
+		if breaks and not t.next and not re.search(r"\bthen\b|\bafter\b|\bimmediately\b|\bby using (?:it|that)\b|\bField (?:Zone|Spell)\b|\bfollowing effect", later + t.sentence, re.I):
 			out.append(("then", "the script separates the parts, the text has no \"then\""))
 		elif not breaks and separate:
 			out.append(("then", "the text says \"then\", the script doesn't separate the parts"))
@@ -354,7 +370,7 @@ def card_rules(script, texts, effects, kind):
 		only = re.search(r"\bMust be (?:Special|Ritual|Fusion|Synchro|Xyz|Link)[^.]*\bSummoned\b[^.]*\band cannot be Special Summoned by other ways\b|\bMust be Special Summoned\b", flat)
 		first = re.search(r"\bMust first be\b", flat)
 		never = re.search(r"\bCannot be Special Summoned\b(?! by| from| except| while| if)", flat)
-		condition = "EFFECT_SPSUMMON_CONDITION" in source or "AddMustBe" in source
+		condition = bool(re.search(r"EFFECT_SPSUMMON_CONDITION|AddMustBe|AddCannotBeSpecialSummoned|AddContactProc\([^\n]*,[^\n]*,[^\n]*,|Infernoid\.Register", source))
 		if only and not condition:
 			out.append(("summon", "\"Must be ... Summoned\", without a summon condition"))
 		if first and not only and not condition and "EnableReviveLimit" not in source:
