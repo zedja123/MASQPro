@@ -16,7 +16,7 @@ python3 $D/art.py --jobs jobs.json --out art
 node $D/draw.mjs --ygocarder ../ygocarder --jobs jobs.json --art art --out images
 ```
 
-- About 6,160 cards: 5 minutes with 4 workers, 775 MB.
+- About 6,140 cards: 5 minutes with 4 workers, 700 MB. 22 alternate artworks have no picture yet and keep the usual image.
 - Run the same commands after a change of the texts or of the database: only the cards that changed are drawn, and the
   images of older texts are removed.
 - `draw.mjs` lists the cards that failed, such as the ones without art, and returns an error.
