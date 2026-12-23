@@ -1,9 +1,9 @@
 {
-    "version":  "1.0.17",
+    "version":  "1.0.15",
     "files":  [
                   {
-                      "md5": "a076783c792500678af761d4e2cb1297",
-                      "url":  "https://github.com/zedja123/MASQPro/releases/download/1.0.17/MASQPro.zip",
+                      "md5":  "6c63af7faa451b6e055a096ec276eb5a",
+                      "url":  "https://github.com/zedja123/MASQPro/releases/download/1.0.15/MASQPro.zip",
                       "name":  "MASQPro.zip"
                   }
               ]
