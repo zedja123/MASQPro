@@ -1,6 +1,6 @@
 // Written by tools/domain_text/domain_text.py build. Don't edit.
 static constexpr size_t domain_texts_size = 2383569;
-static constexpr unsigned char domain_texts_data[] = {
+static const unsigned char domain_texts_data[] = {
 	93,0,0,0,4,209,94,36,0,0,0,0,0,0,57,162,188,24,176,122,9,131,10,150,28,142,21,217,166,96,228,214,
 	24,45,157,169,229,183,88,140,156,185,81,151,157,23,176,95,43,255,90,252,199,10,154,241,79,20,77,226,244,13,255,195,
 	240,189,227,193,187,16,19,129,91,219,215,144,57,228,179,66,100,112,227,119,48,64,183,30,61,135,101,57,164,109,225,243,
