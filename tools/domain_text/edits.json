@@ -2914,5 +2914,265 @@
 		],
 		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
 		"on": "rules"
+	},
+	"83743222": {
+		"name": "Goddess Bow",
+		"official": "54644fcaf40703a1",
+		"edits": [
+			[
+				"negate your opponents' first effect",
+				"negate each opponent's first effect"
+			]
+		],
+		"note": "OPEN: the first of each opponent, or the first of all.",
+		"on": "rules"
+	},
+	"85065943": {
+		"name": "Saint Azamina",
+		"official": "1a71a0f45968bd10",
+		"edits": [
+			[
+				"Your opponents take any battle damage you would have taken",
+				"The opponent you battled takes any battle damage you would have taken"
+			]
+		],
+		"note": "OPEN with the group 'reflected battle damage': the opponent battled.",
+		"on": "rules"
+	},
+	"6659193": {
+		"name": "Performage Trapeze High Magician",
+		"official": "0651f120fb186d46",
+		"edits": [
+			[
+				"Your opponents take any effect damage",
+				"An opponent of your choice takes any effect damage"
+			]
+		],
+		"note": "OPEN: effect damage names no opponent; it can't be dealt twice, so one of your choice takes it.",
+		"on": "rules"
+	},
+	"18158397": {
+		"name": "Natural Disaster",
+		"official": "40437c01d3597266",
+		"edits": [
+			[
+				"damage to each opponent each time",
+				"damage to an opponent each time"
+			]
+		],
+		"note": "The opponent whose card is destroyed.",
+		"on": "rules"
+	},
+	"34906152": {
+		"name": "Mass Driver",
+		"official": "76c98f7f0969274a",
+		"edits": [
+			[
+				"Tribute 1 monster",
+				"Target an opponent: Tribute 1 monster"
+			],
+			[
+				"damage to each opponent's",
+				"damage to that opponent's"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"40633297": {
+		"name": "Bad Reaction to Simochi",
+		"official": "07db1e2306b46e90",
+		"edits": [
+			[
+				"increasing your opponents' Life",
+				"increasing an opponent's Life"
+			],
+			[
+				"damage to each opponent's",
+				"damage to that opponent's"
+			]
+		],
+		"note": "The opponent who would gain the Life Points.",
+		"on": "rules"
+	},
+	"44330098": {
+		"name": "Gorz the Emissary of Darkness",
+		"official": "10437d594b04df68",
+		"edits": [
+			[
+				"damage to each opponent equal",
+				"damage to that opponent equal"
+			]
+		],
+		"note": "The opponent whose card caused the damage.",
+		"on": "rules"
+	},
+	"44330100": {
+		"name": "Gorz the Emissary of Darkness",
+		"official": "10437d594b04df68",
+		"edits": [
+			[
+				"damage to each opponent equal",
+				"damage to that opponent equal"
+			]
+		],
+		"note": "The opponent whose card caused the damage.",
+		"on": "rules"
+	},
+	"52709508": {
+		"name": "Genex Ally Triforce",
+		"official": "9b6577100e7bfa63",
+		"edits": [
+			[
+				"damage to each opponent equal",
+				"damage to that opponent equal"
+			]
+		],
+		"note": "The opponent battled.",
+		"on": "rules"
+	},
+	"69230391": {
+		"name": "Thestalos the Mega Monarch",
+		"official": "f6d6d731999612b6",
+		"edits": [
+			[
+				"damage to each opponent.",
+				"damage to that opponent."
+			]
+		],
+		"note": "The added effect goes on with the same opponent.",
+		"on": "rules"
+	},
+	"89493368": {
+		"name": "Summon Reactor ・SK",
+		"official": "d633a57078e8a814",
+		"edits": [
+			[
+				"to your opponents' side",
+				"to an opponent's side"
+			],
+			[
+				"damage to each opponent.",
+				"damage to that opponent."
+			],
+			[
+				"you can target an opponent: Negate the attack of 1 monster that opponent controls",
+				"you can negate the attack of 1 monster an opponent controls"
+			]
+		],
+		"note": "The opponent on whose side the monster is Summoned; checked for each opponent.",
+		"on": "rules"
+	},
+	"47432275": {
+		"name": "Kuribon",
+		"official": "3af0aa50375afd3a",
+		"edits": [
+			[
+				"your opponents gain LP",
+				"that opponent gains LP"
+			]
+		],
+		"note": "The attacking opponent.",
+		"on": "rules"
+	},
+	"71275181": {
+		"name": "Fifty Fifty?",
+		"official": "35aeada6772a6997",
+		"edits": [
+			[
+				"picked by your opponents, and",
+				"picked by that opponent, and"
+			],
+			[
+				"not picked by your opponents nor",
+				"not picked by that opponent nor"
+			]
+		],
+		"note": "The opponent who picks also decides (guide 3D).",
+		"on": "rules"
+	},
+	"76865611": {
+		"name": "Morphtronic Lantron",
+		"official": "8d86789fde066d56",
+		"edits": [
+			[
+				"inflicted to your opponents instead",
+				"inflicted to that opponent instead"
+			]
+		],
+		"note": "The opponent whose card caused the damage.",
+		"on": "rules"
+	},
+	"79718768": {
+		"name": "Out of the Blue",
+		"official": "661ce88c7090700e",
+		"edits": [
+			[
+				"your opponents shuffle all cards",
+				"that opponent shuffles all cards"
+			]
+		],
+		"note": "The opponent whose card caused the destruction.",
+		"on": "rules"
+	},
+	"14017402": {
+		"name": "Dragon Knight Draco-Equiste",
+		"official": "5cf486e31530f89d",
+		"edits": [
+			[
+				"your opponents take any effect",
+				"an opponent takes any effect"
+			]
+		],
+		"note": "The opponent whose card caused the damage.",
+		"on": "rules"
+	},
+	"45025640": {
+		"name": "Boycotton",
+		"official": "70f6fb7f01b01831",
+		"edits": [
+			[
+				"damage your opponents would have",
+				"damage an opponent would have"
+			]
+		],
+		"note": "The opponent battled.",
+		"on": "rules"
+	},
+	"93039339": {
+		"name": "Super Starslayer TY-PHON - Sky Crisis",
+		"official": "11ec648cef39343f",
+		"edits": [
+			[
+				"after, your opponents Special",
+				"after, an opponent Special"
+			]
+		],
+		"note": "One opponent who did it is enough (ruling 5).",
+		"on": "rules"
+	},
+	"93039340": {
+		"name": "Super Starslayer TY-PHON - Sky Crisis",
+		"official": "11ec648cef39343f",
+		"edits": [
+			[
+				"after, your opponents Special",
+				"after, an opponent Special"
+			]
+		],
+		"note": "One opponent who did it is enough (ruling 5).",
+		"on": "rules"
+	},
+	"22419772": {
+		"name": "Fairy Guardian",
+		"official": "e9b9d4601c060675",
+		"edits": [
+			[
+				"Graveyard by your opponents during",
+				"Graveyard by an opponent during"
+			]
+		],
+		"note": "Any opponent's effect counts.",
+		"on": "rules"
 	}
 }
