@@ -1448,7 +1448,7 @@ R[91668078]={operation="one"}
 R[91668401]={desop="activation",tgop="activation"}
 R[91677585]={activate="all"}
 R[91703676]={mixed="one"}
-R[91706817]={activate="activation"}
+R[91706817]={activate="their_opponent",target="chooses_their_opponent"}
 R[91712985]={tdop="battled"}
 R[91810826]={synchop="all"}
 R[91870448]={plop="activation"}
@@ -1493,6 +1493,7 @@ R[94160895]={spop="activation"}
 R[94183877]={atkcon="in_their_turn"}
 R[94220427]={activate="all"}
 R[94344242]={defop="activation"}
+R[94384774]={shinsenspop="their_opponent",shinsensptg="chooses_their_opponent"}
 R[94388754]={drop="one"}
 R[94392192]={rmop="activation"}
 R[94410955]={ctrlop="activation",spop="activation"}

@@ -4455,5 +4455,29 @@
 		],
 		"note": "Only the opponent attacked matters.",
 		"on": "rules"
+	},
+	"91706817": {
+		"name": "Angel of Blue Tears",
+		"official": "01df1b7a3f77a84e",
+		"edits": [
+			[
+				"its controller's opponent takes",
+				"an opponent of its controller (your choice) takes"
+			]
+		],
+		"note": "Ruling of 2026-12-23: one opponent of that player, chosen by the player of the effect.",
+		"on": "rules"
+	},
+	"94384774": {
+		"name": "Ebisu Shinsen Matsuri",
+		"official": "276fa8d6619d74ae",
+		"edits": [
+			[
+				"to its controller's opponent's field",
+				"to the field of an opponent of its controller (your choice)"
+			]
+		],
+		"note": "Ruling of 2026-12-23: one opponent of that player, chosen by the player of the effect.",
+		"on": "rules"
 	}
 }

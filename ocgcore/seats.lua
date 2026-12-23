@@ -1187,7 +1187,8 @@ end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
 Seat.Rules={}
-local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,or_around=2,own_part=2,compare=2,compare_numbers=2,all_everyone=1,battled=3,all=4,own_monsters=5,facing=6,fields=2,field_pairs=2,look_ahead=7,add_up=4,lp_difference=4,each_opponent=4,anyone=8,in_response=4,each_side=2}
+local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,or_around=2,own_part=2,compare=2,compare_numbers=2,all_everyone=1,battled=3,all=4,own_monsters=5,facing=6,fields=2,field_pairs=2,look_ahead=7,add_up=4,lp_difference=4,each_opponent=4,anyone=8,in_response=4,each_side=2,
+	chooses_their_opponent=4,their_opponent=4}
 setmetatable(Seat.ByFunction,{__mode="k"})
 -- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
 -- condition runs for each player alone ("me", with no opponent), and the target and the operation run
@@ -1600,6 +1601,54 @@ function Seat.AroundTargets(f)
 	end
 end
 
+-- "Target 1 monster; its controller's opponent ...": the player of the effect chooses that opponent when the monster is
+-- targeted, also themselves for a monster of an opponent. Chosen again if the monster changed to that player's control.
+local victims,choosing={},nil
+-- From here on, the opponent of the controller of the target is `seat`
+local function set_their_opponent(controller,seat)
+	local me=Seat.Self()
+	Seat.Set(seat==me and controller or seat)
+	-- seen from a third player, "1-p" is a question that is already answered
+	if controller~=me and seat~=me then chosen[Seat.Running()]={[controller]=seat} end
+end
+for _,name in ipairs{"SelectTarget","SetTargetCard"} do
+	local target=Duel[name]
+	Duel[name]=function(...)
+		local res=pack(target(...))
+		local card=choosing and choosing==Seat.Running() and Duel.GetFirstTarget()
+		if card then
+			choosing=nil
+			local controller=Seat.Decode(card:GetControler())
+			local seat=Seat.AskFor(Seat.Self(),controller)
+			victims[Duel.GetChainInfo(0,CHAININFO_CHAIN_ID)]=seat
+			set_their_opponent(controller,seat)
+		end
+		return unpack(res,1,res.n)
+	end
+end
+function Seat.ChoosesTheirOpponent(f)
+	return function(...)
+		if not Seat.Self() or select(9,...)==0 then return f(...) end
+		choosing=Seat.Running()
+		local res=pack(f(...))
+		choosing=nil
+		return unpack(res,1,res.n)
+	end
+end
+function Seat.TheirOpponent(f)
+	return function(e,...)
+		local target=Duel.GetFirstTarget()
+		if not Seat.Self() or not target or not target:IsRelateToEffect(e) then return f(e,...) end
+		local id,controller=Duel.GetChainInfo(0,CHAININFO_CHAIN_ID),Seat.Decode(target:GetControler())
+		local seat,playing=victims[id],false
+		victims[id]=nil
+		for _,cur in ipairs(Seat.Players()) do playing=playing or cur==seat end
+		if not playing or seat==controller then seat=Seat.AskFor(Seat.Self(),controller) end
+		set_their_opponent(controller,seat)
+		return f(e,...)
+	end
+end
+
 -- "During your opponent's turn": about the turn player, if it is about an opponent
 function Seat.InTheirTurn(f)
 	return function(...)
@@ -1615,6 +1664,8 @@ local function with_rule(f,rule,card_rules)
 	if rule=="around" or rule=="together" then f=Seat.Together(f,rule=="around",false,false,false,true) end
 	if rule=="highest_roll" then f=Seat.HighestRoll(f) end
 	if rule=="around_targets" then f=Seat.AroundTargets(f) end
+	if rule=="chooses_their_opponent" then f=Seat.ChoosesTheirOpponent(f) end
+	if rule=="their_opponent" then f=Seat.TheirOpponent(f) end
 	if rule=="compare" or rule=="compare_numbers" then f=Seat.Together(f,false,false,false,rule=="compare" and "all" or "numbers") end
 	if rule=="own_part" then f=Seat.Together(f,false,false,true) end
 	if rule=="or_around" then f=Seat.Together(f,true,true) end
