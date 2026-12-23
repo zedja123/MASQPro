@@ -49,10 +49,11 @@ jobs:
       run: |
         options=(--oldwindows=true --bundled-font=NotoSansJP-Regular.otf --sound=miniaudio,sfml --no-joystick=true)
         # Without --update-url the client has no automatic updates.
-        [[ -z "$PICS_URL" ]] || options+=("--pics=$PICS_URL")
-        [[ -z "$FIELDS_URL" ]] || options+=("--fields=$FIELDS_URL")
-        [[ -z "$COVERS_URL" ]] || options+=("--covers=$COVERS_URL")
-        [[ -z "$DISCORD_APP_ID" ]] || options+=("--discord=$DISCORD_APP_ID")
+        # The inner quotes have to reach premake, as in travis/build.sh.
+        [[ -z "$PICS_URL" ]] || options+=("--pics=\"$PICS_URL\"")
+        [[ -z "$FIELDS_URL" ]] || options+=("--fields=\"$FIELDS_URL\"")
+        [[ -z "$COVERS_URL" ]] || options+=("--covers=\"$COVERS_URL\"")
+        [[ -z "$DISCORD_APP_ID" ]] || options+=("--discord=\"$DISCORD_APP_ID\"")
         ./premake5 vs2017 "${options[@]}"
         msbuild.exe -m -p:Configuration=Release -p:Platform=Win32 ./build/ygo.sln -t:ygopro -t:ocgcoreshared -verbosity:minimal -p:EchoOff=true
     - name: Collect
