@@ -249,7 +249,7 @@ void Game::Initialize() {
 	int mainMenuWidth = std::max(280, static_cast<int>(titleWidth / dpi_scale + 15));
 	mainMenuLeftX = 510 - mainMenuWidth / 2;
 	mainMenuRightX = 510 + mainMenuWidth / 2;
-	wMainMenu = env->addWindow(Scale(mainMenuLeftX, 200, mainMenuRightX, 450), false, EDOPRO_VERSION_STRING);
+	wMainMenu = env->addWindow(Scale(mainMenuLeftX, 200, mainMenuRightX, Ranked::IsAvailable() ? 485 : 450), false, EDOPRO_VERSION_STRING);
 	wMainMenu->getCloseButton()->setVisible(false);
 	//wMainMenu->setVisible(!is_from_discord);
 #define OFFSET(x1, y1, x2, y2) Scale(10, 30 + offset, mainMenuWidth - 10, 60 + offset)
@@ -257,6 +257,11 @@ void Game::Initialize() {
 	btnOnlineMode = env->addButton(OFFSET(10, 30, 270, 60), wMainMenu, BUTTON_ONLINE_MULTIPLAYER, gDataManager->GetSysString(2042).data());
 	defaultStrings.emplace_back(btnOnlineMode, 2042);
 	offset += 35;
+	btnRanked = nullptr;
+	if(Ranked::IsAvailable()) {
+		btnRanked = env->addButton(OFFSET(10, 30, 270, 60), wMainMenu, BUTTON_RANKED, gDataManager->HasSysString(7170) ? gDataManager->GetSysString(7170).data() : L"Ranked");
+		offset += 35;
+	}
 	btnLanMode = env->addButton(OFFSET(10, 30, 270, 60), wMainMenu, BUTTON_LAN_MODE, gDataManager->GetSysString(1200).data());
 	defaultStrings.emplace_back(btnLanMode, 1200);
 	offset += 35;
@@ -273,6 +278,8 @@ void Game::Initialize() {
 	defaultStrings.emplace_back(btnModeExit, 1210);
 	offset += 35;
 #undef OFFSET
+	gRanked = &ranked;
+	ranked.CreateWindows();
 	//lan mode
 	wLanWindow = env->addWindow(Scale(220, 100, 800, 520), false, gDataManager->GetSysString(1200).data());
 	defaultStrings.emplace_back(wLanWindow, 1200);
@@ -2264,6 +2271,10 @@ bool Game::MainLoop() {
 			stACMessage->setText(gDataManager->GetSysString(1438).data());
 			PopupElement(wACMessage, 30);
 		}
+		{
+			std::lock_guard<epro::mutex> lock(gMutex);
+			ranked.Update();
+		}
 		if(!wQuery->isVisible()) {
 			if(!update_prompted && gClientUpdater->HasUpdate() && !(dInfo.isInDuel || dInfo.isInLobby || is_siding
 				|| wRoomListPlaceholder->isVisible() || wLanWindow->isVisible()
@@ -3869,10 +3880,11 @@ void Game::OnResize() {
 		stAbout->setRelativePosition(irr::core::recti(10, 10, minwidth, minheight));
 	}
 	wRoomListPlaceholder->setRelativePosition(irr::core::recti(0, 0, window_size.Width, window_size.Height));
-	wMainMenu->setRelativePosition(ResizeWin(mainMenuLeftX, 200, mainMenuRightX, 450));
+	wMainMenu->setRelativePosition(ResizeWin(mainMenuLeftX, 200, mainMenuRightX, btnRanked ? 485 : 450));
 	wBtnSettings->setRelativePosition(ResizeWin(0, 610, 30, 640));
 	SetCentered(wCommitsLog);
 	SetCentered(updateWindow, false);
+	ranked.ResizeWindows();
 
 	SetCentered(wYdkeManage, false);
 	SetCentered(wHandTest, false);
@@ -4039,6 +4051,9 @@ irr::core::recti Game::ResizeWin(irr::s32 x, irr::s32 y, irr::s32 x2, irr::s32 y
 	x2 = sx + x;
 	y2 = sy + y;
 	return Scale(x, y, x2, y2);
+}
+bool Game::IsFading(const irr::gui::IGUIElement* element) const {
+	return std::any_of(fadingList.begin(), fadingList.end(), [element](const FadingUnit& unit) { return unit.guiFading == element; });
 }
 void Game::SetCentered(irr::gui::IGUIElement* elem, bool use_offset) const {
 	if(use_offset && (is_building || dInfo.isInDuel))

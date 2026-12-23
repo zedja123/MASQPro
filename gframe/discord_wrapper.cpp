@@ -15,6 +15,7 @@
 #include "logging.h"
 #include "config.h"
 #include "server_lobby.h"
+#include "ranked.h"
 #include "fmt.h"
 #endif
 #include "text_types.h"
@@ -121,7 +122,7 @@ void DiscordWrapper::UpdatePresence([[maybe_unused]] PresenceType type) {
 			if(ygo::mainGame->dInfo.best_of) {
 				presenceState += epro::format(" (best of {})", ygo::mainGame->dInfo.best_of);
 			}
-			if(ygo::mainGame->dInfo.secret.game_id) {
+			if(ygo::mainGame->dInfo.secret.game_id && !ygo::gRanked->IsTicket(ygo::mainGame->dInfo.secret.pass)) {
 				partyid = epro::format("{}{}", ygo::mainGame->dInfo.secret.game_id, ygo::mainGame->dInfo.secret.host.address);
 				discordPresence.joinSecret = CreateSecret(previous_gameid != ygo::mainGame->dInfo.secret.game_id);
 				previous_gameid = ygo::mainGame->dInfo.secret.game_id;

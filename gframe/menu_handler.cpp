@@ -597,6 +597,10 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					DuelClient::JoinFromDiscord();
 					break;
 				}
+				case ACTION_DELETE_ACCOUNT: {
+					gRanked->DeleteAccount();
+					break;
+				}
 				}
 				prev_operation = 0;
 				prev_sel = -1;

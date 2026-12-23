@@ -1867,6 +1867,10 @@ bool ClientField::OnCommonEvent(const irr::SEvent& event, bool& stopPropagation)
 				stopPropagation = true;
 				return true;
 			}
+			if(gRanked->OnButton(id)) {
+				stopPropagation = true;
+				return true;
+			}
 			switch(id) {
 			case BUTTON_CLEAR_LOG: {
 				mainGame->lstLog->clear();
@@ -2114,6 +2118,11 @@ bool ClientField::OnCommonEvent(const irr::SEvent& event, bool& stopPropagation)
 		}
 		case irr::gui::EGET_EDITBOX_ENTER: {
 			switch(id) {
+			case EDITBOX_RANKED_CODE: {
+				gRanked->OnButton(BUTTON_RANKED_MAIN);
+				stopPropagation = true;
+				return true;
+			}
 			case EDITBOX_CHAT: {
 				if(mainGame->dInfo.isReplay)
 					break;
