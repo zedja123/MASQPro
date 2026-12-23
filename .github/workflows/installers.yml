@@ -57,6 +57,14 @@ jobs:
         Remove-Item C:\base\unins000.*
         Expand-Archive update/MASQPro.zip C:\base -Force
         Remove-Item "$env:PUBLIC\Desktop\MASQPro.lnk" -ErrorAction SilentlyContinue
+        # The first installer has the cards, but not their scripts: duels against the computer and puzzles had cards
+        # without effects. The repositories bring only the scripts that changed since the base version of EDOPro.
+        git -c core.autocrlf=false clone -q --depth 1 https://github.com/ProjectIgnis/CardScripts scripts
+        if ($LASTEXITCODE) { throw 'No scripts' }
+        Copy-Item scripts/*.lua C:\base\script
+        Copy-Item scripts/COPYING C:\base\script -ErrorAction SilentlyContinue
+        Get-ChildItem scripts -Directory | ForEach-Object { Copy-Item $_.FullName C:\base\script -Recurse -Force }
+        if (-not (Test-Path C:\base\script\official\c75286621.lua)) { throw 'Scripts are missing' }
         $config = Get-Content gframe/config.h -Raw
         $version = ('MAJOR', 'MINOR', 'PATCH' | ForEach-Object { [regex]::Match($config, "EDOPRO_VERSION_$_ (\d+)").Groups[1].Value }) -join '.'
         "VERSION=$version" >> $env:GITHUB_ENV
@@ -110,6 +118,7 @@ jobs:
         # The folder that the installer chooses by itself, as a new player does.
         Start-Process new/MASQProSetup.exe -ArgumentList $quiet -Wait
         $game = "$env:SystemDrive\MASQPro"
+        "$((Get-ChildItem $game\script -Recurse -Filter c*.lua).Count) card scripts"
         $p = Start-Process "$game\MASQPro.exe" -ArgumentList '-i-want-to-be-admin' -WorkingDirectory $game -PassThru
         foreach ($i in 1..3) {
           Start-Sleep 25
