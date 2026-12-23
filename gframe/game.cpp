@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <sstream>
 #include <nlohmann/json.hpp>
 #include <irrlicht.h>
@@ -2854,6 +2855,12 @@ void Game::UpdateRepoInfo(const GitRepo* repo, RepoGui* grepo) {
 	}
 }
 void Game::LoadServers() {
+	const auto add_server = [this](ServerInfo server) {
+		int i = serverChoice->addItem(server.name.data());
+		if(gGameConfig->lastServer == server.name)
+			serverChoice->setSelected(i);
+		ServerLobby::serversVector.push_back(std::move(server));
+	};
 	for(auto& _config : { &gGameConfig->user_configs, &gGameConfig->configs }) {
 		auto& config = *_config;
 		auto it = config.find("servers");
@@ -2872,10 +2879,7 @@ void Game::LoadServers() {
 							tmp_server.protocol = ServerInfo::GetProtocol(protocolIt->get_ref<std::string&>());
 						}
 					}
-					int i = serverChoice->addItem(tmp_server.name.data());
-					if(gGameConfig->lastServer == tmp_server.name)
-						serverChoice->setSelected(i);
-					ServerLobby::serversVector.push_back(std::move(tmp_server));
+					add_server(std::move(tmp_server));
 				}
 				catch(const std::exception& e) {
 					ErrorLog("Exception occurred while parsing server entry: {}", e.what());
@@ -2883,6 +2887,18 @@ void Game::LoadServers() {
 			}
 		}
 	}
+	// An update brings no configuration files, so the server of MASQPro is added here unless the player already has it.
+	ServerInfo masqpro{};
+	masqpro.name = L"MASQPro (test server)";
+	masqpro.address = "masqpro.zedja.me";
+	masqpro.roomaddress = masqpro.address;
+	masqpro.roomlistport = 7932;
+	masqpro.duelport = 7921;
+	const auto& servers = ServerLobby::serversVector;
+	if(std::none_of(servers.begin(), servers.end(), [&masqpro](const ServerInfo& server) {
+		return server.address == masqpro.address && server.duelport == masqpro.duelport;
+	}))
+		add_server(std::move(masqpro));
 }
 void Game::ShowCardInfo(uint32_t code, bool resize, imgType type) {
 	static auto prevtype = imgType::ART;

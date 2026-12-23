@@ -1,6 +1,8 @@
 name: Windows test client
 # Builds the client for people who test with it, and keeps it as a file of the run for 30 days.
 # It is not a release: it has no automatic updates and nobody receives it.
+# With "release", it makes MASQPro.zip for a release instead. Publishing it is a separate step: players
+# receive it only when updates/update.json in master names the new version and the MD5 of that file.
 on:
   push:
     branches: ['test/**']
@@ -9,13 +11,22 @@ on:
       discord:
         description: Another Discord Application ID (public) for the status and the invites
         required: false
+      release:
+        description: Make MASQPro.zip for a release, with automatic updates
+        type: boolean
+        default: false
+      run:
+        description: Only start the files that an earlier run built (number of that run)
+        required: false
 permissions:
   contents: read
+  actions: read
 env:
   # The same as in edopro.yml.
   DEPENDENCIES_BASE_URL: https://github.com/edo9300/edopro-vcpkg-cache/releases/download/20260628
 jobs:
   Windows:
+    if: ${{ !inputs.run }}
     runs-on: windows-2022
     env:
       TRAVIS_OS_NAME: windows
@@ -23,9 +34,11 @@ jobs:
       VCPKG_ROOT: /c/vcpkg2
       ARCH: x86
       DISCORD_APP_ID: ${{ inputs.discord || vars.DISCORD_APP_ID || '1523725249252687953' }}
-      PICS_URL: ${{ secrets.PICS_URL }}
-      FIELDS_URL: ${{ secrets.FIELDS_URL }}
-      COVERS_URL: ${{ secrets.COVERS_URL }}
+      PICS_URL: ${{ secrets.PICS_URL || 'https://pics.projectignis.org:2096/pics/{}.jpg' }}
+      FIELDS_URL: ${{ secrets.FIELDS_URL || 'https://pics.projectignis.org:2096/pics/field/{}.png' }}
+      # Only a release has automatic updates.
+      UPDATE_URL: ${{ inputs.release && 'https://zedja123.github.io/MASQPro/updates/update.json' || '' }}
+      COVERS_URL: ${{ secrets.COVERS_URL || 'https://pics.projectignis.org:2096/pics/cover/{}.jpg' }}
     defaults:
       run:
         shell: bash
@@ -48,22 +61,138 @@ jobs:
     - name: Build
       run: |
         options=(--oldwindows=true --bundled-font=NotoSansJP-Regular.otf --sound=miniaudio,sfml --no-joystick=true)
-        # Without --update-url the client has no automatic updates.
-        [[ -z "$PICS_URL" ]] || options+=("--pics=$PICS_URL")
-        [[ -z "$FIELDS_URL" ]] || options+=("--fields=$FIELDS_URL")
-        [[ -z "$COVERS_URL" ]] || options+=("--covers=$COVERS_URL")
+        options+=("--pics=$PICS_URL" "--fields=$FIELDS_URL" "--covers=$COVERS_URL")
+        [[ -z "$UPDATE_URL" ]] || options+=("--update-url=$UPDATE_URL")
         [[ -z "$DISCORD_APP_ID" ]] || options+=("--discord=$DISCORD_APP_ID")
         ./premake5 vs2017 "${options[@]}"
         msbuild.exe -m -p:Configuration=Release -p:Platform=Win32 ./build/ygo.sln -t:ygopro -t:ocgcoreshared -verbosity:minimal -p:EchoOff=true
     - name: Collect
       run: |
-        mkdir -p out/script
+        mkdir -p out/script out/lflists
         cp bin/release/MASQPro.exe bin/release/ocgcore.dll out/
         cp ocgcore/seats.lua ocgcore/seat_rules.lua out/script/
-        git rev-parse --short=7 HEAD > out/test-version.txt
+        cp lflists/Domain.lflist.conf lflists/Genesys.lflist.conf out/lflists/
+        if [[ -z "$UPDATE_URL" ]]; then
+          git rev-parse --short=7 HEAD > out/test-version.txt
+        else
+          # The updater extracts this file over the folder of the player.
+          (cd out && 7z a -tzip MASQPro.zip MASQPro.exe ocgcore.dll script lflists && rm -r MASQPro.exe ocgcore.dll script lflists)
+          md5sum out/MASQPro.zip
+        fi
     - uses: actions/upload-artifact@v6
       with:
-        name: MASQPro-test
+        name: ${{ inputs.release && 'MASQPro-release' || 'MASQPro-test' }}
         path: out
         retention-days: 30
         if-no-files-found: error
+  Start:
+    # Installs MASQPro as a player has it, puts the new files over it and looks at the window.
+    # A release is installed by the updater of the published version instead.
+    needs: Windows
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        sparse-checkout: |
+          installer
+          updates
+    - uses: actions/download-artifact@v4
+      with:
+        name: ${{ inputs.release && 'MASQPro-release' || 'MASQPro-test' }}
+        path: new
+        run-id: ${{ inputs.run || github.run_id }}
+        github-token: ${{ github.token }}
+    - name: Install
+      run: |
+        Start-Process installer/Output/MASQProSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\MASQPro' -Wait
+        New-Item -ItemType Directory shots | Out-Null
+        @'
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        Add-Type -Namespace Win -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(int flags, int x, int y, int data, int extra);'
+        function Shot($name) {
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD\shots\$name.png")
+        }
+        function Click($x, $y) {
+          [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point $x, $y
+          Start-Sleep 1
+          [Win.Mouse]::mouse_event(2, 0, 0, 0, 0)
+          Start-Sleep -Milliseconds 200
+          [Win.Mouse]::mouse_event(4, 0, 0, 0, 0)
+        }
+        '@ | Set-Content tools.ps1
+    - name: Copy the test client
+      if: ${{ !inputs.release }}
+      run: Copy-Item new/* C:\MASQPro -Recurse -Force
+    - name: Update the published version
+      if: ${{ inputs.release }}
+      run: |
+        . ./tools.ps1
+        $old = Get-Content updates/update.json -Raw | ConvertFrom-Json
+        Invoke-WebRequest $old.files[0].url -OutFile old.zip
+        Expand-Archive old.zip C:\MASQPro -Force
+        @{ version = '999.0.0'; files = @(@{ name = 'MASQPro.zip'; url = 'http://127.0.0.1:8000/MASQPro.zip'; md5 = (Get-FileHash new/MASQPro.zip -Algorithm MD5).Hash.ToLower() }) } |
+          ConvertTo-Json -Depth 5 | Set-Content new/update.json
+        $web = Start-Process python -ArgumentList '-m','http.server','8000','--bind','127.0.0.1','--directory','new' -PassThru
+        Start-Process C:\MASQPro\MASQPro.exe -ArgumentList '-i-want-to-be-admin','-u','http://127.0.0.1:8000/update.json' -WorkingDirectory C:\MASQPro
+        Start-Sleep 40
+        Shot 'update-1'
+        # "Yes" in the question about the update, in the middle of the window.
+        Click 421 500
+        Start-Sleep 2
+        Shot 'update-2'
+        Start-Sleep 30
+        Shot 'update-3'
+        Get-Process MASQPro -ErrorAction SilentlyContinue | Stop-Process
+        Stop-Process $web
+        Expand-Archive new/MASQPro.zip expected
+        foreach ($file in Get-ChildItem expected -Recurse -File) {
+          $path = $file.FullName.Substring((Resolve-Path expected).Path.Length)
+          if ((Get-FileHash $file).Hash -ne (Get-FileHash "C:\MASQPro$path").Hash) { throw "The updater did not install $path" }
+          "Updated: $path"
+        }
+    - name: Start
+      run: |
+        . ./tools.ps1
+        $p = Start-Process C:\MASQPro\MASQPro.exe -ArgumentList '-i-want-to-be-admin' -WorkingDirectory C:\MASQPro -PassThru
+        foreach ($i in 1..5) {
+          Start-Sleep 30
+          Shot "start-$i"
+          if ($p.HasExited) { throw "MASQPro closed with code $($p.ExitCode)" }
+        }
+        Click 305 56
+        Start-Sleep 2
+        Shot 'version'
+        Click 305 56
+        Start-Sleep 1
+        Click 518 238
+        Start-Sleep 5
+        Click 190 108
+        Start-Sleep 1
+        Shot 'servers'
+        Click 190 194
+        Start-Sleep 5
+        Shot 'test-server'
+        Click 545 230
+        Start-Sleep 1
+        Shot 'lists'
+        # This program has the core inside. It must not use one that a repository brings.
+        function InUse($path) { try { [IO.File]::Open($path, 'Open', 'ReadWrite', 'None').Close(); $false } catch [System.Management.Automation.MethodInvocationException] { $true } }
+        $cores = Get-ChildItem C:\MASQPro -Recurse -Filter ocgcore.dll | ForEach-Object { [pscustomobject]@{ InUse = InUse $_.FullName; Path = $_.FullName } }
+        $cores | Format-Table -AutoSize
+        if (($cores | Where-Object InUse).Path -like '*repositories*') { throw 'Wrong core' }
+        Stop-Process $p
+    - name: Keep the log
+      if: always()
+      run: Copy-Item C:\MASQPro\*.log shots -ErrorAction SilentlyContinue
+    - uses: actions/upload-artifact@v6
+      if: always()
+      with:
+        name: start
+        path: shots
