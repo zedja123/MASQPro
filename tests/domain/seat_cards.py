@@ -1308,7 +1308,7 @@ def mecha_dog_marron_hurts_everyone_or_one_opponent():
 def opponent_declared_when_the_text_only_announces_the_damage():
 	"""The target functions of these scripts only announce "damage to 1-tp" or look whether a card exists."""
 	for code, others in ((80045583, []), (22634473, [(89631139, 0, "mzone"), *[(70095154, s, "mzone") for s in (1, 6, 7)]])):
-		d = scene((code, 0, "hand") if others else (code, 0, "mzone"), *others)
+		d = scene((code, 0, "szone", 0, 8) if others else (code, 0, "mzone"), *others)
 		d.start()
 		p = Play([code], opponent=6)
 		d.run(p, max_prompts=60, until=lambda duel, m: p.done)
