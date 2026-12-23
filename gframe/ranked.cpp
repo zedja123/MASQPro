@@ -1,10 +1,13 @@
+#include <algorithm>
 #include <nlohmann/json.hpp>
 #include <IGUIButton.h>
+#include <IGUIComboBox.h>
 #include <IGUIEditBox.h>
 #include <IGUIEnvironment.h>
 #include <IGUIStaticText.h>
 #include <IGUIWindow.h>
 #include "ranked.h"
+#include "CGUICustomComboBox/CGUICustomComboBox.h"
 #include "bufferio.h"
 #include "config.h"
 #include "curl.h"
@@ -274,16 +277,30 @@ void Ranked::ReadStatus(const nlohmann::json& status) {
 	state.banned = FlagOf(status, "banned");
 	state.wait_until = now + std::chrono::seconds(NumberOf(status, "wait"));
 	state.searching = searching;
-	if(searching)
+	if(searching) {
 		state.searching_since = now - std::chrono::seconds(NumberOf(*queue, "seconds"));
+		state.searching_ranking = TextOf(*queue, "ranking");
+	}
 	const auto profile = status.find("profile");
 	if(profile != status.end() && profile->is_object()) {
 		state.name = BufferIO::DecodeUTF8(TextOf(*profile, "name"));
-		state.rating = NumberOf(*profile, "rating");
-		state.wins = NumberOf(*profile, "wins");
-		state.losses = NumberOf(*profile, "losses");
-		state.draws = NumberOf(*profile, "draws");
-		state.position = NumberOf(*profile, "ladderPosition");
+		const auto rankings = profile->find("rankings");
+		if(rankings != profile->end() && rankings->is_array()) {
+			state.rankings.clear();
+			for(const auto& obj : *rankings) {
+				if(!obj.is_object())
+					continue;
+				Ranking ranking;
+				ranking.id = TextOf(obj, "id");
+				ranking.name = BufferIO::DecodeUTF8(TextOf(obj, "name"));
+				ranking.rating = NumberOf(obj, "rating");
+				ranking.wins = NumberOf(obj, "wins");
+				ranking.losses = NumberOf(obj, "losses");
+				ranking.draws = NumberOf(obj, "draws");
+				ranking.position = NumberOf(obj, "ladderPosition");
+				state.rankings.push_back(std::move(ranking));
+			}
+		}
 	}
 }
 
@@ -312,8 +329,8 @@ void Ranked::Finish(std::string code) {
 	Poll();
 }
 
-void Ranked::Find(std::string version, std::string cards) {
-	const nlohmann::json body{ { "version", version }, { "cards", cards } };
+void Ranked::Find(std::string version, std::string cards, std::string ranking) {
+	const nlohmann::json body{ { "version", version }, { "cards", cards }, { "ranking", ranking } };
 	const auto answer = Request("POST", "/v1/queue", &body);
 	if(answer.ok())
 		return ReadStatus(answer.body);
@@ -343,7 +360,15 @@ void Ranked::CreateWindows() {
 		return env->addStaticText(L"", rect, false, true, parent);
 	};
 	window = addWindow(Scale(300, 150, 720, 480), Str(7170, L"Ranked"));
-	stText = addText(Scale(15, 35, 405, 185), window);
+	text_alone = Scale(15, 35, 405, 185);
+	text_below = Scale(15, 70, 405, 185);
+	stText = addText(text_alone, window);
+#if EDOPRO_ANDROID || EDOPRO_IOS
+	cbRanking = irr::gui::CGUICustomComboBox::addCustomComboBox(env, Scale(15, 35, 265, 60), window);
+#else
+	cbRanking = env->addComboBox(Scale(15, 35, 265, 60), window);
+#endif
+	cbRanking->setVisible(false);
 	stStatus = addText(Scale(15, 190, 405, 235), window);
 	ebCode = env->addEditBox(L"", Scale(15, 145, 165, 170), true, window, EDITBOX_RANKED_CODE);
 	ebCode->setMax(12);
@@ -434,7 +459,10 @@ bool Ranked::OnButton(int id) {
 				if(RepoManager::IsCustomCards(repo->url) && repo->ready)
 					cards = repo->history.head;
 			}
-			Do([this, cards] { Find(MASQPRO_VERSION_STRING, cards); });
+			const int selected = cbRanking->getSelected();
+			if(selected < 0 || selected >= static_cast<int>(listed.size()))
+				return true;
+			Do([this, cards, ranking = listed[selected]] { Find(MASQPRO_VERSION_STRING, cards, ranking); });
 		}
 		Refresh();
 		return true;
@@ -493,6 +521,38 @@ void Ranked::Join() {
 	DuelClient::JoinFromDiscord();
 }
 
+void Ranked::RefreshRankings(const State& now) {
+	const bool visible = now.phase == State::SIGNED_IN && !now.rankings.empty();
+	cbRanking->setVisible(visible);
+	const auto& rect = visible ? text_below : text_alone;
+	if(stText->getRelativePosition() != rect)
+		stText->setRelativePosition(rect);
+	if(!visible)
+		return;
+	const bool same = std::equal(listed.begin(), listed.end(), now.rankings.begin(), now.rankings.end(),
+								 [](const std::string& id, const Ranking& ranking) { return id == ranking.id; });
+	if(!same) {
+		listed.clear();
+		cbRanking->clear();
+		for(const auto& ranking : now.rankings) {
+			cbRanking->addItem(ranking.name.data());
+			if(ranking.id == gGameConfig->rankedRanking)
+				cbRanking->setSelected(static_cast<irr::s32>(listed.size()));
+			listed.push_back(ranking.id);
+		}
+	}
+	const bool free = !now.busy && !now.searching && !now.playing;
+	if(now.searching) {
+		const auto it = std::find(listed.begin(), listed.end(), now.searching_ranking);
+		if(it != listed.end() && cbRanking->getSelected() != it - listed.begin())
+			cbRanking->setSelected(static_cast<irr::s32>(it - listed.begin()));
+	}
+	if(cbRanking->isEnabled() != free)
+		cbRanking->setEnabled(free);
+	if(cbRanking->getSelected() >= 0)
+		gGameConfig->rankedRanking = listed[cbRanking->getSelected()];
+}
+
 void Ranked::Refresh() {
 	State now;
 	{
@@ -504,6 +564,7 @@ void Ranked::Refresh() {
 			element->setText(std::wstring{ text }.data());
 	};
 	const bool signed_in = now.phase == State::SIGNED_IN;
+	RefreshRankings(now);
 	const bool can_enter = !now.match.id.empty();
 	std::wstring status = now.error;
 	if(!signed_in) {
@@ -513,14 +574,15 @@ void Ranked::Refresh() {
 		set(btnMain, now.phase == State::SIGNED_OUT ? Str(7179, L"Sign in with Discord") : Str(7180, L"Confirm code"));
 		set(btnAccount, Str(7181, L"Cancel"));
 	} else {
-		const auto played = now.wins + now.losses + now.draws;
+		const auto selected = static_cast<size_t>(cbRanking->getSelected());
 		std::wstring text;
-		if(now.known) {
-			text = epro::format(Str(7182, L"{}\nRating: {}\nWon {}, lost {}, drawn {}\n"), now.name, now.rating, now.wins, now.losses, now.draws);
-			text += now.position ? epro::format(Str(7183, L"Place on the ladder: {}"), now.position)
-				: epro::format(Str(7184, L"On the ladder after 10 ranked matches ({} so far)"), played);
+		if(now.known && selected < now.rankings.size()) {
+			const auto& ranking = now.rankings[selected];
+			text = epro::format(Str(7182, L"{}\nRating: {}\nWon {}, lost {}, drawn {}\n"), now.name, ranking.rating, ranking.wins, ranking.losses, ranking.draws);
+			text += ranking.position ? epro::format(Str(7183, L"Place on the ladder: {}"), ranking.position)
+				: epro::format(Str(7184, L"On the ladder after 10 matches ({} so far)"), ranking.wins + ranking.losses + ranking.draws);
 			text += L"\n\n";
-			text += Str(7185, L"Ranked: best of 3 with official and custom cards. Leaving a match loses it.");
+			text += Str(7185, L"Best of 3. Leaving a match loses it.");
 		}
 		set(stText, text);
 		set(btnMain, can_enter ? Str(7174, L"Join") : now.searching ? Str(7186, L"Stop looking") : Str(7187, L"Find match"));
@@ -559,8 +621,8 @@ void Ranked::Refresh() {
 		auto text = now.match.challenge
 			? epro::format(Str(7194, L"{} challenged you, or accepted your challenge.\nFormat: {}\nTime to join: {}"),
 						   now.match.opponent, now.match.format, FormatTime(SecondsUntil(now.match.expires)))
-			: epro::format(Str(7195, L"Ranked match against {} ({})\nTime to join: {}"),
-						   now.match.opponent, now.match.opponent_rating, FormatTime(SecondsUntil(now.match.expires)));
+			: epro::format(Str(7195, L"Ranked match against {} ({})\nRanking: {}\nTime to join: {}"),
+						   now.match.opponent, now.match.opponent_rating, now.match.format, FormatTime(SecondsUntil(now.match.expires)));
 		if(mainGame->is_building)
 			text.append(L"\n").append(Str(7196, L"Save your deck first: changes are lost."));
 		set(stPrompt, text);
