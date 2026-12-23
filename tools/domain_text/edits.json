@@ -1,0 +1,3439 @@
+{
+	"58570206": {
+		"name": "Heavy Polymerization",
+		"official": "50ed05ee930dc524",
+		"edits": [
+			[
+				"Fusion Summon 1 Fusion",
+				"Target an opponent: Fusion Summon 1 Fusion"
+			],
+			[
+				"monsters your opponent controls",
+				"monsters that opponent controls"
+			]
+		],
+		"note": "Row 3F. The number of materials depends on one opponent, chosen on activation."
+	},
+	"36224040": {
+		"name": "Rank-Up-Magic Zexal Force",
+		"official": "0a6afcb4c8d49765",
+		"edits": [
+			[
+				"If your opponent's LP are",
+				"If an opponent's LP are"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"64697231": {
+		"name": "Trap Dustshoot",
+		"official": "c15862df98c78026",
+		"edits": [
+			[
+				"if your opponent has 4 or more",
+				"if an opponent (your choice, if more than 1) has 4 or more"
+			],
+			[
+				"Look at your opponent's",
+				"Look at that opponent's"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"43455065": {
+		"name": "Magical Spring",
+		"official": "edae073b34ac75fe",
+		"edits": [
+			[
+				"Draw a number",
+				"Target an opponent: Draw a number"
+			],
+			[
+				"Cards your opponent controls, then",
+				"Cards that opponent controls, then"
+			],
+			[
+				"Until the end of your opponent's",
+				"Until the end of that opponent's"
+			],
+			[
+				"Cards your opponent controls cannot",
+				"Cards that opponent controls cannot"
+			]
+		],
+		"note": "Row 3F; the duration is about the same opponent."
+	},
+	"83546647": {
+		"name": "Wolf in Sheep's Clothing",
+		"official": "91b9d68856a9b226",
+		"edits": [
+			[
+				"from your opponent's monster's",
+				"from an opponent's monster's"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"61944066": {
+		"name": "Nouvelles Recipe Book \"Recettes de Nouvellez\"",
+		"official": "f09adfd0cc57cf18",
+		"edits": [
+			[
+				"monsters your opponent controls",
+				"monsters your opponents control"
+			],
+			[
+				"effect, your opponent pays",
+				"effect, each opponent pays"
+			]
+		],
+		"note": "Row 3B."
+	},
+	"26357901": {
+		"name": "Imprudent Intrusion",
+		"official": "f5684b870de33b5b",
+		"edits": [
+			[
+				"lower than your opponent's to",
+				"lower than an opponent's (your choice, if more than 1) to"
+			],
+			[
+				"monster your opponent controls",
+				"monster that opponent controls"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"10069180": {
+		"name": "Spell-Stopping Statute",
+		"official": "f97d9793ab6c0a92",
+		"edits": [
+			[
+				"when your opponent",
+				"when an opponent"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"1781310": {
+		"name": "Fuh-Rin-Ka-Zan",
+		"official": "668234275120ae30",
+		"edits": [
+			[
+				"on the field: Apply",
+				"on the field, target an opponent: Apply"
+			],
+			[
+				"all monsters your opponent",
+				"all monsters that opponent"
+			],
+			[
+				"Trap Cards your opponent",
+				"Trap Cards that opponent"
+			],
+			[
+				"from your opponent's",
+				"from that opponent's"
+			]
+		],
+		"note": "Row 3F."
+	},
+	"93108433": {
+		"name": "Monster Recovery",
+		"official": "a87151a9a1d82281",
+		"edits": [
+			[
+				"by your opponent",
+				"by an opponent"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"75952542": {
+		"name": "Vaylantz World - Konig Wissen",
+		"official": "4a6801eb60b6a322",
+		"edits": [
+			[
+				"activated: Place",
+				"activated, target an opponent: Place"
+			],
+			[
+				"in your opponent's Field Zone",
+				"in that opponent's Field Zone"
+			],
+			[
+				"there are 2 cards",
+				"there are 2 or more cards"
+			],
+			[
+				"in the opponent's Main Monster Zone",
+				"in the Main Monster Zone of the opponent in front of them"
+			]
+		],
+		"note": "Row 3F; columns count only the player in front. Ruling 14: at least 2 cards."
+	},
+	"30653113": {
+		"name": "Blessings of the Nile",
+		"official": "b376ebe5521e5cd6",
+		"edits": [
+			[
+				"by your opponent",
+				"by an opponent"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"8279188": {
+		"name": "Depth Amulet",
+		"official": "d4c70c8721996691",
+		"edits": [
+			[
+				"When your opponent's",
+				"When an opponent's"
+			],
+			[
+				"during your opponent's 3rd End Phase after activation",
+				"during the 3rd End Phase of the next opponent to take a turn after activation"
+			]
+		],
+		"note": "Duration: the first opponent to have a turn."
+	},
+	"91668078": {
+		"name": "In Papa's Footsteps",
+		"official": "be80966fe49f700c",
+		"edits": [
+			[
+				"face-down, your opponent banishes",
+				"face-down, choose an opponent and that opponent banishes"
+			]
+		],
+		"note": "Row 3E."
+	},
+	"94626871": {
+		"name": "Trickstar Black Catbat",
+		"official": "67ce0d873fd89d4b",
+		"edits": [
+			[
+				"damage to your opponent",
+				"damage to each opponent"
+			],
+			[
+				"Each time your opponent",
+				"Each time an opponent"
+			]
+		],
+		"note": "Rows 3B and 3C."
+	},
+	"72926163": {
+		"name": "Elemental HERO Neos Knight",
+		"official": "5306762677908bb0",
+		"edits": [
+			[
+				"Your opponent takes",
+				"Your opponents take"
+			]
+		],
+		"note": "Row 3B."
+	},
+	"15175429": {
+		"name": "Spell Reactor ・RE",
+		"official": "e6798edf0c9f34df",
+		"edits": [
+			[
+				"when your opponent",
+				"when an opponent"
+			],
+			[
+				"to your opponent",
+				"to that opponent"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"72896720": {
+		"name": "Infernity Doom Dragon",
+		"official": "c994e641a86ff536",
+		"edits": [
+			[
+				"monster your opponent controls",
+				"monster an opponent controls"
+			],
+			[
+				"to your opponent",
+				"to that opponent"
+			]
+		],
+		"note": "The selected monster fixes the opponent."
+	},
+	"15862758": {
+		"name": "Number iC1000: Numerounius Numerounia",
+		"official": "03cca7c588366619",
+		"edits": [
+			[
+				"during your opponent's turn only",
+				"during an opponent's turn only"
+			],
+			[
+				"Monsters your opponent controls must",
+				"Monsters your opponents control must"
+			],
+			[
+				"the end of your opponent's turn",
+				"the end of an opponent's turn"
+			]
+		],
+		"note": "Rows 3A and 3B: any opponent's turn."
+	},
+	"85431040": {
+		"name": "Evil Thorn",
+		"official": "6d93763d1fd92abd",
+		"edits": [
+			[
+				"You can Tribute this card; inflict 300 damage to your opponent",
+				"You can target an opponent: Tribute this card; inflict 300 damage to that opponent"
+			]
+		],
+		"note": "Row 3F."
+	},
+	"55063751": {
+		"name": "Gameciel, the Sea Turtle Kaiju",
+		"official": "f09f1d565b309d4e",
+		"edits": [
+			[
+				"to your opponent's field",
+				"to an opponent's field"
+			],
+			[
+				"If your opponent controls",
+				"If an opponent controls"
+			],
+			[
+				"When your opponent",
+				"When an opponent"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"59965151": {
+		"name": "Ghost Gardna",
+		"official": "dc328090d1335b0b",
+		"edits": [
+			[
+				"monster your opponent controls",
+				"monster an opponent controls"
+			]
+		],
+		"note": "The script targets the monster, which fixes the opponent."
+	},
+	"99745551": {
+		"name": "Danger!? Tsuchinoko?",
+		"official": "7c5f233e525ff81f",
+		"edits": [
+			[
+				"your opponent randomly",
+				"an opponent randomly"
+			]
+		],
+		"note": "Row 3D."
+	},
+	"70711847": {
+		"name": "Danger! Nessie!",
+		"official": "9d12884f763bd4c1",
+		"edits": [
+			[
+				"your opponent randomly",
+				"an opponent randomly"
+			]
+		],
+		"note": "Row 3D."
+	},
+	"29570824": {
+		"name": "Ekto Enneacraft - \"tromarIA\"",
+		"official": "b19fe3509c5228c6",
+		"edits": [
+			[
+				"your opponent randomly",
+				"an opponent randomly"
+			],
+			[
+				"FLIP: Negate",
+				"FLIP: Target an opponent: Negate"
+			],
+			[
+				"Monster your opponent controls",
+				"Monster that opponent controls"
+			],
+			[
+				"When your opponent",
+				"When an opponent"
+			]
+		],
+		"note": "Rows 3D and 3F."
+	},
+	"96305350": {
+		"name": "Gold Pride - Captain Carrie",
+		"official": "c5582268603152d6",
+		"edits": [
+			[
+				"lower than your opponent's",
+				"lower than an opponent's"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"47829960": {
+		"name": "Chaosrider Gustaph",
+		"official": "2a9479fe22f2d907",
+		"edits": [
+			[
+				"until the end of your opponent's turn",
+				"until the end of the next opponent's turn"
+			]
+		],
+		"note": "Duration: the first opponent to have a turn."
+	},
+	"50593156": {
+		"name": "Sand Gambler",
+		"official": "942d45b5fe96bb36",
+		"edits": [
+			[
+				"Toss a coin",
+				"Target an opponent: Toss a coin"
+			],
+			[
+				"on your opponent's side",
+				"on that opponent's side"
+			]
+		],
+		"note": "Row 3F, like Dangerous Machine Type-6."
+	},
+	"35429292": {
+		"name": "Pixie Knight",
+		"official": "c0700cfa60ccffa6",
+		"edits": [
+			[
+				"battle, your opponent selects",
+				"battle, an opponent selects"
+			]
+		],
+		"note": "Row 3D."
+	},
+	"77379481": {
+		"name": "Sasuke Samurai #3",
+		"official": "eea7aeab25e85c8a",
+		"edits": [
+			[
+				"to your opponent's Life Points, your opponent draws",
+				"to an opponent's Life Points, that opponent draws"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"98745000": {
+		"name": "Mystical Knight of Jackal",
+		"official": "5554fedd399fbfac",
+		"edits": [
+			[
+				"on your opponent's side",
+				"on an opponent's side"
+			],
+			[
+				"to your opponent's Graveyard",
+				"to that opponent's Graveyard"
+			],
+			[
+				"of your opponent's Deck",
+				"of that opponent's Deck"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"61283655": {
+		"name": "Trickstar Candina",
+		"official": "76a355c37e4e4d57",
+		"edits": [
+			[
+				"Each time your opponent",
+				"Each time an opponent"
+			]
+		],
+		"note": "Rows 3B and 3C: \"them\" is the opponent who activated the card."
+	},
+	"19974580": {
+		"name": "Iron Chain Dragon",
+		"official": "9bda20d03d785d0e",
+		"edits": [
+			[
+				"to your opponent, send",
+				"to an opponent, send"
+			],
+			[
+				"of your opponent's Deck",
+				"of that opponent's Deck"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"53828396": {
+		"name": "Adhesive Explosive",
+		"official": "badf1eb7e77a9a56",
+		"edits": [
+			[
+				"during your opponent's next",
+				"during that opponent's next"
+			]
+		],
+		"note": "The attacking opponent's next Standby Phase."
+	},
+	"40384720": {
+		"name": "Sonic Shooter",
+		"official": "69c3d5298871d1d5",
+		"edits": [
+			[
+				"in your opponent's Spell",
+				"in an opponent's Spell"
+			],
+			[
+				"attack your opponent directly",
+				"attack that opponent directly"
+			],
+			[
+				"to your opponent is",
+				"to that opponent is"
+			]
+		],
+		"note": "Row 3B: checked for each opponent."
+	},
+	"1769875": {
+		"name": "Chimera the King of Phantom Beasts",
+		"official": "a9f87eb83c57263f",
+		"edits": [
+			[
+				"send 1 random card from your opponent's hand to the GY during the End Phase of this turn",
+				"during the End Phase of this turn, choose an opponent and send 1 random card from that opponent's hand to the GY"
+			],
+			[
+				"During your opponent's",
+				"During an opponent's"
+			]
+		],
+		"note": "Row 3E. The End Phase moves to the front, as in Prediction Princess Astromorrigan."
+	},
+	"83866861": {
+		"name": "Frightfur Chimera",
+		"official": "e305669f05ac709f",
+		"edits": [
+			[
+				"battles, your opponent cannot",
+				"battles, your opponents cannot"
+			],
+			[
+				"owned by your opponent",
+				"owned by an opponent"
+			]
+		],
+		"note": "Rows 3A and 3B."
+	},
+	"1918087": {
+		"name": "Minor Goblin Official",
+		"official": "51ac94208f011df6",
+		"edits": [
+			[
+				"Target an opponent: Inflict 500 points of damage to that opponent's",
+				"Inflict 500 points of damage to each opponent's"
+			]
+		],
+		"note": "Manual p. 16: one opponent meets the condition, each opponent takes the damage.",
+		"on": "rules"
+	},
+	"5208118": {
+		"name": "Solving for Pendulum",
+		"official": "4209638c43cc45f2",
+		"edits": [
+			[
+				"Then, choose an opponent and after you have",
+				"Then, after you have"
+			],
+			[
+				"Monsters that opponent controls",
+				"Monsters the opponent in front of you controls"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"5914858": {
+		"name": "Junora the Power Patron of Tuning",
+		"official": "9be5215f0e93ea2e",
+		"edits": [
+			[
+				"(Quick Effect), target an opponent: You",
+				"(Quick Effect): You"
+			],
+			[
+				"monsters that opponent controls in",
+				"monsters the opponent in front of you controls in"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"33055499": {
+		"name": "Prey of the Jirai Gumo",
+		"official": "48dc6d95cfe2e37f",
+		"edits": [
+			[
+				"you can choose an opponent and destroy 1 monster that opponent controls",
+				"you can destroy 1 monster the opponent in front of you controls"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"32472237": {
+		"name": "Metalrokket Dragon",
+		"official": "d4bd17b021b99e27",
+		"edits": [
+			[
+				"then choose an opponent and destroy all that opponent's cards in",
+				"then destroy all cards of the opponent in front of you in"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"40516623": {
+		"name": "Yoko-Zuna Sumo Spirit",
+		"official": "52505b6086e47776",
+		"edits": [
+			[
+				", you can target an opponent: Send to the GY all monsters that opponent",
+				": You can send to the GY all monsters the opponent in front of you"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"39188539": {
+		"name": "Storm Shooter",
+		"official": "0c07e50e22bc6f65",
+		"edits": [
+			[
+				"Target an opponent: Return",
+				"Return"
+			],
+			[
+				"on that opponent's side of the field",
+				"on the side of the field of the opponent in front of you"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"53330789": {
+		"name": "Vanquish Soul Trinity Burst",
+		"official": "76f916bd79dd4e9a",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			],
+			[
+				"all cards that opponent controls",
+				"all cards the opponent in front of you controls"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"20537097": {
+		"name": "Mekk-Knight Blue Sky",
+		"official": "c062a6db6fea465a",
+		"edits": [
+			[
+				", you can target an opponent: Add",
+				": You can add"
+			],
+			[
+				"number of that opponent's cards in",
+				"number of cards of the opponent in front of you in"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"71614230": {
+		"name": "Kai-Den Kendo Spirit",
+		"official": "dc70c0d3cd64cafd",
+		"edits": [
+			[
+				", you can target an opponent: Choose",
+				": You can choose"
+			],
+			[
+				"cards that opponent controls",
+				"cards the opponent in front of you controls"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"77511331": {
+		"name": "Kuro-Obi Karate Spirit",
+		"official": "bd87c6f41f168b75",
+		"edits": [
+			[
+				", you can target an opponent: Send",
+				": You can send"
+			],
+			[
+				"Spells/Traps that opponent",
+				"Spells/Traps the opponent in front of you"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"78360952": {
+		"name": "Sunlit Sentinel",
+		"official": "e8bfd76606c6fc1a",
+		"edits": [
+			[
+				"then choose an opponent and destroy all cards that opponent",
+				"then destroy all cards the opponent in front of you"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"79176962": {
+		"name": "Fantastic Striborg",
+		"official": "6586d076fabf9133",
+		"edits": [
+			[
+				", you can target an opponent: Discard",
+				": You can discard"
+			],
+			[
+				"cards that opponent controls",
+				"cards the opponent in front of you controls"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"81965543": {
+		"name": "Distrust Paranoia",
+		"official": "3077e8e837a396c1",
+		"edits": [
+			[
+				"Target an opponent: Take control of all that opponent's monsters",
+				"Take control of all monsters of the opponent in front of you"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"84635192": {
+		"name": "Tsuru-Puru-Purun",
+		"official": "05d5889e94c1d575",
+		"edits": [
+			[
+				"you can choose an opponent and destroy all face-up cards that opponent",
+				"you can destroy all face-up cards the opponent in front of you"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"95382988": {
+		"name": "Regenesis Commands",
+		"official": "1d17fba9aa5605dd",
+		"edits": [
+			[
+				"Target an opponent: Apply",
+				"Apply"
+			],
+			[
+				"cards that opponent controls",
+				"cards the opponent in front of you controls"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"47810543": {
+		"name": "Magical Musket - Crooked Crown",
+		"official": "80da870b26524d21",
+		"edits": [
+			[
+				"if an opponent's Main Monster Zone in that monster's current column",
+				"if the Main Monster Zone of the opponent in front of you in that monster's current column"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"81797573": {
+		"name": "Angelechy Enlisted",
+		"official": "231e5ed60411b0e2",
+		"edits": [
+			[
+				"then choose an opponent and change",
+				"then change"
+			]
+		],
+		"note": "The target fixes the opponent.",
+		"on": "rules"
+	},
+	"5556499": {
+		"name": "Machina Fortress",
+		"official": "f1d4969317754052",
+		"edits": [
+			[
+				"look at your opponents' hand",
+				"look at that opponent's hand"
+			]
+		],
+		"note": "The hand of the opponent whose effect targets it.",
+		"on": "rules"
+	},
+	"7180418": {
+		"name": "Armor Exe",
+		"official": "70c1f6e25f220886",
+		"edits": [
+			[
+				"your and that opponent's Standby Phases, target an opponent: Remove",
+				"your and your opponents' Standby Phases, remove"
+			]
+		],
+		"note": "Everyone's Standby Phases, nobody is chosen.",
+		"on": "rules"
+	},
+	"12632096": {
+		"name": "Neo Galaxy-Eyes Cipher Dragon",
+		"official": "b71a9b0bf0e9cdf3",
+		"edits": [
+			[
+				"You can detach up to 3 Xyz Materials",
+				"You can target an opponent: Detach up to 3 Xyz Materials"
+			],
+			[
+				"Once per turn: You",
+				"Once per turn, you"
+			],
+			[
+				"1 opponent's face-up monster",
+				"1 face-up monster that opponent controls"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"13599884": {
+		"name": "Steel Scorpion",
+		"official": "2f72261f938a9df5",
+		"edits": [
+			[
+				"of your opponents' 2nd turn",
+				"of that opponent's 2nd turn"
+			]
+		],
+		"note": "The opponent who attacked.",
+		"on": "rules"
+	},
+	"13758665": {
+		"name": "Magician's Left Hand",
+		"official": "c90d40b3b9e93156",
+		"edits": [
+			[
+				"of your opponents' first",
+				"of each opponent's first"
+			]
+		],
+		"note": "Ruling 18: the first of each opponent.",
+		"on": "rules"
+	},
+	"87769556": {
+		"name": "Magician's Right Hand",
+		"official": "77aba1752fde792c",
+		"edits": [
+			[
+				"of your opponents' first",
+				"of each opponent's first"
+			]
+		],
+		"note": "Ruling 18: the first of each opponent.",
+		"on": "rules"
+	},
+	"14166715": {
+		"name": "Recette de Viande (Meat Recipe)",
+		"official": "97500ac8608d2dec",
+		"edits": [
+			[
+				"Target an opponent: This",
+				"This"
+			],
+			[
+				"you can apply the following effect",
+				"you can choose an opponent and apply the following effect"
+			]
+		],
+		"note": "Row 3E: after \"Then\".",
+		"on": "rules"
+	},
+	"15313433": {
+		"name": "Infernity Reflector",
+		"official": "fb4428a7ed86b635",
+		"edits": [
+			[
+				"Select and Special Summon",
+				"Target an opponent: Select and Special Summon"
+			],
+			[
+				"damage to an opponent",
+				"damage to that opponent"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"15684835": {
+		"name": "Evil Blast",
+		"official": "897a8e261ee969a0",
+		"edits": [
+			[
+				"Target an opponent: Equip",
+				"Equip"
+			]
+		],
+		"note": "The condition fixes the opponent.",
+		"on": "rules"
+	},
+	"67095270": {
+		"name": "Dimension Wall",
+		"official": "0889294950f80e30",
+		"edits": [
+			[
+				"Target an opponent: Instead",
+				"Instead"
+			]
+		],
+		"note": "The condition fixes the opponent.",
+		"on": "rules"
+	},
+	"16762927": {
+		"name": "Gravekeeper's Servant",
+		"official": "7e0994092a44a5d3",
+		"edits": [
+			[
+				"Unless your opponents send",
+				"Unless an opponent sends"
+			]
+		],
+		"note": "Row 3B.",
+		"on": "rules"
+	},
+	"17621695": {
+		"name": "Enneapolis",
+		"official": "2f5ffb95bbee2f58",
+		"edits": [
+			[
+				"during the End Phase: Remove",
+				"during the End Phase, target an opponent: Remove"
+			],
+			[
+				"an opponent takes 900",
+				"that opponent takes 900"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"17955766": {
+		"name": "Neo-Spacian Aqua Dolphin",
+		"official": "cc722d4276532610",
+		"edits": [
+			[
+				", target an opponent: Destroy the chosen",
+				", destroy the chosen"
+			]
+		],
+		"note": "Goes on with the same opponent.",
+		"on": "rules"
+	},
+	"78734254": {
+		"name": "Neo-Spacian Marine Dolphin",
+		"official": "1cf0d200f014c483",
+		"edits": [
+			[
+				", target an opponent: Destroy the selected",
+				", destroy the selected"
+			]
+		],
+		"note": "Goes on with the same opponent.",
+		"on": "rules"
+	},
+	"24220368": {
+		"name": "Gem-Knight Dispersion",
+		"official": "71963d62261fb3c0",
+		"edits": [
+			[
+				"● Add 1 \"Gem-\"",
+				"● Target an opponent: Add 1 \"Gem-\""
+			],
+			[
+				"effect damage an opponent takes",
+				"effect damage that opponent takes"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"23846921": {
+		"name": "Arcana Force XXI - The World",
+		"official": "14d2c3d81382a05f",
+		"edits": [
+			[
+				"you can send 2 monsters",
+				"you can target an opponent: Send 2 monsters"
+			],
+			[
+				"skip your opponents' next turn",
+				"skip that opponent's next turn"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"24393683": {
+		"name": "Gunkan Suship Daily Special",
+		"official": "79b9c9a6d140f29a",
+		"edits": [
+			[
+				"you can target an opponent: Choose the card",
+				"you can choose the card"
+			]
+		],
+		"note": "Row 3D: the opponent who would choose.",
+		"on": "rules"
+	},
+	"24673894": {
+		"name": "Changing Destiny",
+		"official": "f554bf29dbbb9830",
+		"edits": [
+			[
+				"your opponents of this card's activator",
+				"that opponent"
+			],
+			[
+				"Your opponents (the activator of this card) takes",
+				"The activator of this card takes"
+			]
+		],
+		"note": "The attacking opponent chooses.",
+		"on": "rules"
+	},
+	"28053763": {
+		"name": "Dragonoid Generator",
+		"official": "98494ebfea9a32cc",
+		"edits": [
+			[
+				", you can target an opponent: Special Summon",
+				": You can Special Summon"
+			],
+			[
+				"during the End Phase that opponent Special",
+				"during the End Phase, choose an opponent and that opponent Special"
+			]
+		],
+		"note": "Row 3E: the later part chooses.",
+		"on": "rules"
+	},
+	"35577420": {
+		"name": "Light Spiral",
+		"official": "03a6ddf8999f4957",
+		"edits": [
+			[
+				"of your opponents' Deck",
+				"of each opponent's Deck"
+			]
+		],
+		"note": "Row 3B: each opponent.",
+		"on": "rules"
+	},
+	"37812118": {
+		"name": "Cup of Ace",
+		"official": "579e8cfb53dd632f",
+		"edits": [
+			[
+				"Toss a coin:",
+				"Target an opponent: Toss a coin:"
+			],
+			[
+				"your opponents draw",
+				"that opponent draws"
+			]
+		],
+		"note": "Row 3F, like Dangerous Machine Type-6: before the toss.",
+		"on": "rules"
+	},
+	"38299233": {
+		"name": "Needle Wall",
+		"official": "dcdcc427eb0110bc",
+		"edits": [
+			[
+				"Standby Phase: Roll",
+				"Standby Phase, target an opponent: Roll"
+			],
+			[
+				"your opponents' Main",
+				"that opponent's Main"
+			]
+		],
+		"note": "Row 3F, like Dangerous Machine Type-6: before the roll.",
+		"on": "rules"
+	},
+	"40267580": {
+		"name": "Brain Jacker",
+		"official": "de7ae3cdceadbece",
+		"edits": [
+			[
+				"Your opponents gain",
+				"That opponent gains"
+			]
+		],
+		"note": "The opponent of the FLIP effect.",
+		"on": "rules"
+	},
+	"40391316": {
+		"name": "Ojama Knight",
+		"official": "cc0be50d05e4983d",
+		"edits": [
+			[
+				"Choose up to",
+				"Target an opponent: Choose up to"
+			],
+			[
+				"of your opponents' unused",
+				"of that opponent's unused"
+			]
+		],
+		"note": "Manual (Ojama King): zones of one opponent.",
+		"on": "rules"
+	},
+	"90140980": {
+		"name": "Ojama King",
+		"official": "64776669e87f2477",
+		"edits": [
+			[
+				"Choose up to",
+				"Target an opponent: Choose up to"
+			],
+			[
+				"of your opponents' unused",
+				"of that opponent's unused"
+			]
+		],
+		"note": "Manual (Ojama King): zones of one opponent.",
+		"on": "rules"
+	},
+	"40680521": {
+		"name": "Mamonaka the Vaylantz United",
+		"official": "685b2a35431fb4e8",
+		"edits": [
+			[
+				"an opponent loses LP",
+				"that opponent loses LP"
+			]
+		],
+		"note": "The target fixes the opponent.",
+		"on": "rules"
+	},
+	"43577607": {
+		"name": "Yang Zing Prana",
+		"official": "f93e150cf7983a8a",
+		"edits": [
+			[
+				"● 3+, target an opponent: If",
+				"● 3+: If"
+			],
+			[
+				"monsters that opponent controls",
+				"monsters your opponents control"
+			]
+		],
+		"note": "Row 3B.",
+		"on": "rules"
+	},
+	"43932352": {
+		"name": "Hecahands Bait",
+		"official": "a9209187ac0be7ed",
+		"edits": [
+			[
+				"You can Tribute 1 \"Hecahands\"",
+				"You can target an opponent: Tribute 1 \"Hecahands\""
+			],
+			[
+				"owned by an opponent",
+				"owned by any opponent"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"48642904": {
+		"name": "Mesmeric Control",
+		"official": "673def3be8c19100",
+		"edits": [
+			[
+				"During that opponent's next turn after you activate this card, target an opponent: That",
+				"During the next opponent's turn after you activate this card, that"
+			]
+		],
+		"note": "The next opponent to have a turn.",
+		"on": "rules"
+	},
+	"49684352": {
+		"name": "Double Iris Magician",
+		"official": "892e8dc360550217",
+		"edits": [
+			[
+				"inflicts to that opponent this turn if it battles an opponent's",
+				"inflicts to an opponent this turn if it battles that opponent's"
+			]
+		],
+		"note": "The opponent it battles.",
+		"on": "rules"
+	},
+	"49905576": {
+		"name": "Meltiel, Sage of the Sky",
+		"official": "aa278e24fcbc9f0e",
+		"edits": [
+			[
+				"destroy 1 card an opponent",
+				"choose an opponent and destroy 1 card that opponent"
+			]
+		],
+		"note": "Row 3E: chosen when it resolves.",
+		"on": "rules"
+	},
+	"50078320": {
+		"name": "Engraver of the Mark",
+		"official": "8682c50287af5b41",
+		"edits": [
+			[
+				"your opponents declared",
+				"that opponent declared"
+			]
+		],
+		"note": "The opponent who declared it.",
+		"on": "rules"
+	},
+	"52352005": {
+		"name": "XX-Saber Gottoms",
+		"official": "9356a5c6bb6772fd",
+		"edits": [
+			[
+				"You can Tribute",
+				"You can target an opponent: Tribute"
+			],
+			[
+				"from an opponent's hand",
+				"from that opponent's hand"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"54415063": {
+		"name": "Harpie Lady 3",
+		"official": "eb0a0bffddfac73c",
+		"edits": [
+			[
+				"during your opponents' next 2 turns",
+				"during that opponent's next 2 turns"
+			]
+		],
+		"note": "The opponent it battled.",
+		"on": "rules"
+	},
+	"49460512": {
+		"name": "Blackwing - Kogarashi the Wanderer",
+		"official": "21bc3dcf43bf103f",
+		"edits": [
+			[
+				"your opponents of this card's owner",
+				"the opponents of this card's owner"
+			]
+		],
+		"note": "Every opponent of the owner.",
+		"on": "rules"
+	},
+	"28566710": {
+		"name": "Last Turn",
+		"official": "98152261d924ebe3",
+		"edits": [
+			[
+				"After that, an opponent selects",
+				"After that, that opponent selects"
+			]
+		],
+		"note": "Ruling 11: the turn player.",
+		"on": "rules"
+	},
+	"15939448": {
+		"name": "Shield Worm",
+		"official": "401a2e3d6d43d79f",
+		"edits": [
+			[
+				"Then, send 1 card from the top of your opponents' Deck",
+				"Then, choose an opponent and send 1 card from the top of that opponent's Deck"
+			]
+		],
+		"note": "Row 3E: after \"Then\".",
+		"on": "rules"
+	},
+	"84389640": {
+		"name": "Attack of the Cornered Rat",
+		"official": "75d0539758a89d57",
+		"edits": [
+			[
+				"your opponents' monster",
+				"that opponent's monster"
+			],
+			[
+				"ATK of an opponent's monster",
+				"ATK of that opponent's monster"
+			]
+		],
+		"note": "The opponent it battles.",
+		"on": "rules"
+	},
+	"87010442": {
+		"name": "Legacy Hunter",
+		"official": "2bb8cb74d08340f0",
+		"edits": [
+			[
+				"your opponents return",
+				"that opponent returns"
+			]
+		],
+		"note": "The opponent it battled.",
+		"on": "rules"
+	},
+	"86821010": {
+		"name": "Power Break",
+		"official": "978ed174bd14b447",
+		"edits": [
+			[
+				"Select up to 3",
+				"Target an opponent: Select up to 3"
+			],
+			[
+				"damage to an opponent",
+				"damage to that opponent"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"79796561": {
+		"name": "Synchro Soldier",
+		"official": "92e3e4c6e7383882",
+		"edits": [
+			[
+				"you can select 1",
+				"you can target an opponent: Select 1"
+			],
+			[
+				"damage to each opponent",
+				"damage to that opponent"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"33302407": {
+		"name": "Poison Chain",
+		"official": "a494b20f9a1ae16f",
+		"edits": [
+			[
+				"you can choose an opponent and make that opponent send cards",
+				"you can target an opponent: Make that opponent send cards"
+			]
+		],
+		"note": "Row 3F: activated in the End Phase.",
+		"on": "rules"
+	},
+	"62784717": {
+		"name": "Tour of Doom",
+		"official": "bbea09b6fa41f6d1",
+		"edits": [
+			[
+				"Heads: Your opponents cannot",
+				"Heads: That opponent cannot"
+			]
+		],
+		"note": "Ruling 11: the turn player.",
+		"on": "rules"
+	},
+	"92361635": {
+		"name": "Atomic Scrap Dragon",
+		"official": "1e056da3de40a5ff",
+		"edits": [
+			[
+				"Target an opponent: Destroy",
+				"Destroy"
+			]
+		],
+		"note": "The selected cards fix the opponent.",
+		"on": "rules"
+	},
+	"93655221": {
+		"name": "Shield Handler",
+		"official": "e5bd4cb836138e82",
+		"edits": [
+			[
+				", target an opponent: Target",
+				": Target"
+			],
+			[
+				"that opponent's targeted monster",
+				"your opponents' targeted monsters"
+			]
+		],
+		"note": "Ruling 7: one on every field.",
+		"on": "rules"
+	},
+	"71863024": {
+		"name": "Performapal Radish Horse",
+		"official": "4ddf787238e5fc8f",
+		"edits": [
+			[
+				"that opponent's monster loses ATK equal to this card's ATK, and if it does",
+				"your opponents' monsters lose ATK equal to this card's ATK, and if they do"
+			]
+		],
+		"note": "Ruling 7: one on every field.",
+		"on": "rules"
+	},
+	"89594399": {
+		"name": "Reptilianne Coatl",
+		"official": "fb14acd4d17332b7",
+		"edits": [
+			[
+				"if an opponent controls any",
+				"if an opponent (your choice, if more than 1) controls any"
+			]
+		],
+		"note": "One opponent's monsters are counted.",
+		"on": "rules"
+	},
+	"70916046": {
+		"name": "Linear Equation Cannon",
+		"official": "1d5dac958f45bf13",
+		"edits": [
+			[
+				"● If yes, target an opponent: Send",
+				"● If yes: Send"
+			]
+		],
+		"note": "Goes on with the same opponent.",
+		"on": "rules"
+	},
+	"72302403": {
+		"name": "Swords of Revealing Light",
+		"official": "21fa0db1c2623e48",
+		"edits": [
+			[
+				"activation, target an opponent: It remains",
+				"activation, it remains"
+			],
+			[
+				"If an opponent controls",
+				"If that opponent controls"
+			]
+		],
+		"note": "Row 3F. The duration is about the same opponent.",
+		"on": "rules"
+	},
+	"84808313": {
+		"name": "Big Evolution Pill",
+		"official": "f5d491ece66a77cc",
+		"edits": [
+			[
+				"activation, target an opponent: It remains",
+				"activation, it remains"
+			],
+			[
+				"that opponent's 3rd End Phase",
+				"the 3rd End Phase of the next opponent to take a turn"
+			]
+		],
+		"note": "Duration: the first opponent to have a turn.",
+		"on": "rules"
+	},
+	"81332143": {
+		"name": "Yu-Jo Friendship",
+		"official": "b67cae2861a6487b",
+		"edits": [
+			[
+				"each player's Life Points become half the combined Life Points of all players",
+				"your Life Points and that opponent's both become half your combined Life Points"
+			]
+		],
+		"note": "Ruling 20: only the two who shake hands.",
+		"on": "rules"
+	},
+	"83116692": {
+		"name": "Doombearer Psychopompos",
+		"official": "778f300e1864cf8f",
+		"edits": [
+			[
+				"an opponent banishes",
+				"that opponent banishes"
+			],
+			[
+				"an opponent sends",
+				"that opponent sends"
+			]
+		],
+		"note": "Goes on with the same opponent.",
+		"on": "rules"
+	},
+	"73820802": {
+		"name": "Onikuji",
+		"official": "184c7fc77ee63ac0",
+		"edits": [
+			[
+				"an opponent draws",
+				"that opponent draws"
+			]
+		],
+		"note": "Goes on with the same opponent.",
+		"on": "rules"
+	},
+	"76532077": {
+		"name": "Bottomless Shifting Sand",
+		"official": "fb06160e09c22d77",
+		"edits": [
+			[
+				"that opponent's turn, target an opponent: Destroy",
+				"an opponent's turn, destroy"
+			]
+		],
+		"note": "Row 3A: any opponent's turn.",
+		"on": "rules"
+	},
+	"85277313": {
+		"name": "Signs of the Tistina",
+		"official": "733a1ce65c64446e",
+		"edits": [
+			[
+				"● During that opponent's turn, when that target leaves the field, target an opponent: Destroy",
+				"● During an opponent's turn, when that target leaves the field, destroy"
+			],
+			[
+				"During that opponent's turn, when this",
+				"During an opponent's turn, when this"
+			]
+		],
+		"note": "Row 3A: any opponent's turn.",
+		"on": "rules"
+	},
+	"89642993": {
+		"name": "Number 63: Shamoji Soldier",
+		"official": "7d01bda90dc64c19",
+		"edits": [
+			[
+				"that opponent's next Standby Phase, target an opponent: Each",
+				"the next opponent's Standby Phase, each"
+			]
+		],
+		"note": "Duration: the first opponent to have a turn.",
+		"on": "rules"
+	},
+	"65433790": {
+		"name": "Battle Royal Mode - Joining",
+		"official": "05be5743c02720b4",
+		"edits": [
+			[
+				"the turn player's opponent takes",
+				"an opponent of the turn player takes"
+			]
+		],
+		"note": "Any opponent of the turn player.",
+		"on": "rules"
+	},
+	"57844634": {
+		"name": "Nimble Musasabi",
+		"official": "63dae436ae6c76fb",
+		"edits": [
+			[
+				"to an opponent's side",
+				"to that opponent's side"
+			]
+		],
+		"note": "The opponent it battled.",
+		"on": "rules"
+	},
+	"62632427": {
+		"name": "Margin Trading",
+		"official": "65b4f705ff1be2c5",
+		"edits": [
+			[
+				"all players look at their opponent's Deck and",
+				"all players look at the next player's Deck and"
+			],
+			[
+				"chosen by their opponent to",
+				"chosen by the player before them to"
+			]
+		],
+		"note": "Manual (Exchange): each player acts on the next one.",
+		"on": "rules"
+	},
+	"32446630": {
+		"name": "Number C43: High Manipulator of Chaos",
+		"official": "31d6ea2eba9c4817",
+		"edits": [
+			[
+				"You can detach",
+				"You can target an opponent: Detach"
+			],
+			[
+				"Once per turn: You",
+				"Once per turn, you"
+			],
+			[
+				"half your opponents' current",
+				"half that opponent's current"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"16306932": {
+		"name": "Odd-Eyes Revolution Dragon",
+		"official": "1a735427b123716e",
+		"edits": [
+			[
+				"half of your opponents' LP",
+				"half of your opponents' combined LP"
+			]
+		],
+		"note": "Ruling 19: all opponents' LP together.",
+		"on": "rules"
+	},
+	"42141493": {
+		"name": "Mulcharmy Fuwalos",
+		"official": "764298a4c79118aa",
+		"edits": [
+			[
+				"during this End Phase, if the number",
+				"during this End Phase, choose an opponent and if the number"
+			],
+			[
+				"of cards an opponent controls +6, you must",
+				"of cards that opponent controls +6, you must"
+			]
+		],
+		"note": "Ruling 12: chosen freely in the End Phase.",
+		"on": "rules"
+	},
+	"84192580": {
+		"name": "Mulcharmy Purulia",
+		"official": "0f53cf1acf7595fd",
+		"edits": [
+			[
+				"during this End Phase, if the number",
+				"during this End Phase, choose an opponent and if the number"
+			],
+			[
+				"of cards an opponent controls +6, you must",
+				"of cards that opponent controls +6, you must"
+			]
+		],
+		"note": "Ruling 12: chosen freely in the End Phase.",
+		"on": "rules"
+	},
+	"87126721": {
+		"name": "Mulcharmy Meowls",
+		"official": "d92e9a937edd3dbb",
+		"edits": [
+			[
+				"during this End Phase, if the number",
+				"during this End Phase, choose an opponent and if the number"
+			],
+			[
+				"of cards an opponent controls +6, you must",
+				"of cards that opponent controls +6, you must"
+			]
+		],
+		"note": "Ruling 12: chosen freely in the End Phase.",
+		"on": "rules"
+	},
+	"1041278": {
+		"name": "Branded Expulsion",
+		"official": "43be28e0a9baa3bd",
+		"edits": [
+			[
+				"Tribute 1 Fusion",
+				"Target an opponent: Tribute 1 Fusion"
+			],
+			[
+				"in either GY",
+				"in any GY"
+			],
+			[
+				"1 on each field",
+				"1 on your field and 1 on that opponent's"
+			]
+		],
+		"note": "Manual p. 15: one on your field, one on a chosen opponent's."
+	},
+	"5556668": {
+		"name": "Exchange",
+		"official": "23f69399c02fefef",
+		"edits": [
+			[
+				"Both players reveal",
+				"All players reveal"
+			],
+			[
+				"from each other's hand",
+				"from the next player's hand"
+			]
+		],
+		"note": "Manual (Exchange): each player acts on the next one."
+	},
+	"31036355": {
+		"name": "Creature Swap",
+		"official": "cd7157d0303b7a9e",
+		"edits": [
+			[
+				"and switches control of those monsters with each other",
+				"and gives control of it to the next player"
+			]
+		],
+		"note": "Manual (Creature Swap): each player gives to the next one."
+	},
+	"8841431": {
+		"name": "Centur-Ion Primera Primus",
+		"official": "ee46499a1fc0bbc3",
+		"edits": [
+			[
+				"you can destroy 2 cards (1 on each field)",
+				"you can choose an opponent and destroy 2 cards (1 on your field and 1 on that opponent's)"
+			],
+			[
+				"by an opponent's",
+				"by an opponent's"
+			]
+		],
+		"note": "Manual p. 15: one of yours, one of a chosen opponent; chosen after \"then\"."
+	},
+	"10000080": {
+		"name": "The Winged Dragon of Ra - Sphere Mode",
+		"official": "e57b3d4c99fb06fe",
+		"edits": [
+			[
+				"either side of the field",
+				"any 1 player's side of the field"
+			],
+			[
+				"Your opponent cannot",
+				"Your opponents cannot"
+			],
+			[
+				"your opponent controls",
+				"your opponents control"
+			]
+		],
+		"note": "Rows 3A and 3B."
+	},
+	"20899496": {
+		"name": "Ice Dragon's Prison",
+		"official": "6f9a07c70c1d1e45",
+		"edits": [
+			[
+				"your opponent's GY",
+				"an opponent's GY"
+			],
+			[
+				"both players' fields",
+				"all players' fields"
+			]
+		],
+		"note": "Ruling 7: one from every field."
+	},
+	"26364381": {
+		"name": "Demiurge Ema",
+		"official": "3569d2af95e35a61",
+		"edits": [
+			[
+				"both players'",
+				"all players'"
+			]
+		],
+		"note": "Rulings 6 and 7: every field."
+	},
+	"69811710": {
+		"name": "Girsu, the Orcust Mekk-Knight",
+		"official": "d034af4c7363defd",
+		"edits": [
+			[
+				"both players'",
+				"all players'"
+			]
+		],
+		"note": "Ruling 6: every field."
+	},
+	"46647144": {
+		"name": "World Legacy - \"World Lance\"",
+		"official": "bffe8ef8d1949031",
+		"edits": [
+			[
+				"your opponent controls",
+				"your opponents control"
+			],
+			[
+				"the opponent's battling",
+				"that opponent's battling"
+			],
+			[
+				"both players'",
+				"all players'"
+			]
+		],
+		"note": "Ruling 6: every field."
+	},
+	"33145233": {
+		"name": "Djinn Demolisher of Rituals",
+		"official": "c9640f3adebc1408",
+		"edits": [
+			[
+				"of the other player.",
+				"of the other players."
+			]
+		],
+		"note": "Every other player."
+	},
+	"35563539": {
+		"name": "Mystical Refpanel",
+		"official": "7361802ffbbe1372",
+		"edits": [
+			[
+				"to the other player instead",
+				"to another player of your choice instead"
+			]
+		],
+		"note": "Ruling 21: another player of your choice."
+	},
+	"38811586": {
+		"name": "Albion the Sanctifire Dragon",
+		"official": "d42fe16b26d4440d",
+		"edits": [
+			[
+				"Your opponent cannot",
+				"Your opponents cannot"
+			],
+			[
+				"During your opponent's",
+				"During an opponent's"
+			],
+			[
+				"1 to each field",
+				"1 to your field and 1 to that opponent's"
+			]
+		],
+		"note": "Manual p. 15 and ruling 11: your field and the turn player's."
+	},
+	"90091224": {
+		"name": "Dark Rebellion Xyz Dragon of the Four Heavenly Dragons",
+		"official": "5b039b58f38e593d",
+		"edits": [
+			[
+				"When your opponent",
+				"When an opponent"
+			]
+		],
+		"note": "Ruling 7: every field."
+	},
+	"90091225": {
+		"name": "Dark Rebellion Xyz Dragon of the Four Heavenly Dragons",
+		"official": "5b039b58f38e593d",
+		"edits": [
+			[
+				"When your opponent",
+				"When an opponent"
+			]
+		],
+		"note": "Ruling 7: every field."
+	},
+	"58720904": {
+		"name": "Pendransaction",
+		"official": "6ac7b3a473204b5d",
+		"edits": [
+			[
+				"You can detach 1",
+				"You can target an opponent: Detach 1"
+			],
+			[
+				"than your opponent's, apply",
+				"than that opponent's, apply"
+			],
+			[
+				"gains 1000 ATK until the end of your opponent's",
+				"gains 1000 ATK until the end of that opponent's"
+			],
+			[
+				"Neither player",
+				"No player"
+			],
+			[
+				"effects until the end of your opponent's",
+				"effects until the end of that opponent's"
+			],
+			[
+				"card your opponent controls",
+				"card that opponent controls"
+			],
+			[
+				"Make your opponent's",
+				"Make that opponent's"
+			]
+		],
+		"note": "Row 3F."
+	},
+	"5914184": {
+		"name": "Double Payback",
+		"official": "35f2c8b6d2526913",
+		"edits": [
+			[
+				"End Phase of an opponent's next turn",
+				"End Phase of that opponent's next turn"
+			]
+		],
+		"note": "The condition fixes the opponent.",
+		"on": "rules"
+	},
+	"52140003": {
+		"name": "Explosive Urchin",
+		"official": "91643af04a8a5312",
+		"edits": [
+			[
+				"Phase, target an opponent: Inflict",
+				"Phase, inflict"
+			],
+			[
+				"Your opponents must",
+				"That opponent must"
+			]
+		],
+		"note": "The condition fixes the opponent.",
+		"on": "rules"
+	},
+	"56856951": {
+		"name": "Meteor Flare",
+		"official": "62b9ae88ce2dc5e0",
+		"edits": [
+			[
+				"while an opponent has",
+				"while an opponent (your choice, if more than 1) has"
+			]
+		],
+		"note": "Row 3C.",
+		"on": "rules"
+	},
+	"57069605": {
+		"name": "Frozen Soul",
+		"official": "af6ca2fcee927776",
+		"edits": [
+			[
+				"than an opponent's",
+				"than an opponent's (your choice, if more than 1)"
+			]
+		],
+		"note": "Row 3C.",
+		"on": "rules"
+	},
+	"61068510": {
+		"name": "Tornado",
+		"official": "26dd8cd87114745b",
+		"edits": [
+			[
+				"in an opponent's Spell & Trap Card Zone",
+				"in an opponent's (your choice, if more than 1) Spell & Trap Card Zone"
+			]
+		],
+		"note": "Row 3C.",
+		"on": "rules"
+	},
+	"52817046": {
+		"name": "Mind Wipe",
+		"official": "85bc14ffd5ad23b0",
+		"edits": [
+			[
+				"if an opponent has",
+				"if an opponent (your choice, if more than 1) has"
+			]
+		],
+		"note": "Row 3C.",
+		"on": "rules"
+	},
+	"69091732": {
+		"name": "Introduction to Gallantry",
+		"official": "d290fd3aa5e6e7b7",
+		"edits": [
+			[
+				"when an opponent has",
+				"when an opponent (your choice, if more than 1) has"
+			]
+		],
+		"note": "Row 3C.",
+		"on": "rules"
+	},
+	"29590905": {
+		"name": "Super Junior Confrontation",
+		"official": "ada4b08bdd548c70",
+		"edits": [
+			[
+				"Target an opponent: Negate",
+				"Negate"
+			]
+		],
+		"note": "The condition fixes the opponent.",
+		"on": "rules"
+	},
+	"63323539": {
+		"name": "Trojan Blast",
+		"official": "eed944418ef2cd5c",
+		"edits": [
+			[
+				"Target an opponent: Destroy",
+				"Destroy"
+			]
+		],
+		"note": "The condition fixes the opponent.",
+		"on": "rules"
+	},
+	"84491298": {
+		"name": "Cell Explosion Virus",
+		"official": "b2407a8202526cd4",
+		"edits": [
+			[
+				"Target an opponent: Destroy",
+				"Destroy"
+			]
+		],
+		"note": "The condition fixes the opponent.",
+		"on": "rules"
+	},
+	"92854392": {
+		"name": "Staunch Defender",
+		"official": "8a2a80926cac6723",
+		"edits": [
+			[
+				"Target an opponent: Select",
+				"Select"
+			]
+		],
+		"note": "The condition fixes the opponent.",
+		"on": "rules"
+	},
+	"96700602": {
+		"name": "Barrier Wave",
+		"official": "71fd959f3eb98e63",
+		"edits": [
+			[
+				"Target an opponent: Change",
+				"Change"
+			]
+		],
+		"note": "The condition fixes the opponent.",
+		"on": "rules"
+	},
+	"49568943": {
+		"name": "Vaylantz World - Shinra Bansho",
+		"official": "14a0daff1339870a",
+		"edits": [
+			[
+				"there are 2 cards in the Field Zones",
+				"there are 2 or more cards in the Field Zones"
+			]
+		],
+		"note": "Ruling 14: at least 2.",
+		"on": "rules"
+	},
+	"73490417": {
+		"name": "Jungle Dweller",
+		"official": "c21468e2eb4fb02e",
+		"edits": [
+			[
+				"there are 2 cards in the Field Zones",
+				"there are 2 or more cards in the Field Zones"
+			]
+		],
+		"note": "Ruling 14: at least 2.",
+		"on": "rules"
+	},
+	"49511705": {
+		"name": "Proton Blast",
+		"official": "bf430ea2bffebc80",
+		"edits": [
+			[
+				"immediately after it resolves, apply",
+				"immediately after it resolves, choose an opponent and apply"
+			],
+			[
+				"damage to your opponent",
+				"damage to that opponent"
+			],
+			[
+				"card your opponent controls",
+				"card that opponent controls"
+			],
+			[
+				"your opponent's hand",
+				"that opponent's hand"
+			]
+		],
+		"note": "One opponent for all results."
+	},
+	"78778375": {
+		"name": "Frightfur Cruel Whale",
+		"official": "8585c3b93909ad3c",
+		"edits": [
+			[
+				"both players'",
+				"all players'"
+			]
+		],
+		"note": "Ruling 7: one on every field."
+	},
+	"85969517": {
+		"name": "Plunder Patrollship Jord",
+		"official": "6e3892d19b251dd2",
+		"edits": [
+			[
+				"both players'",
+				"all players'"
+			],
+			[
+				"If your opponent Special",
+				"If an opponent Special"
+			]
+		],
+		"note": "Ruling 6: every field."
+	},
+	"97997309": {
+		"name": "Spellbook of Fate",
+		"official": "474f5bbae2663fde",
+		"edits": [
+			[
+				"● 3: Banish 1 card your opponent",
+				"● 3, target an opponent: Banish 1 card that opponent"
+			]
+		],
+		"note": "Row 3F: the number is known on activation."
+	},
+	"69073023": {
+		"name": "Infinitrack Fortress Megaclops",
+		"official": "cbc0233a757287f3",
+		"edits": [
+			[
+				"You can target 1 Xyz Monster in your GY and 1 card your opponent controls; ",
+				"You can target 1 Xyz Monster in your GY and 1 card an opponent controls; "
+			],
+			[
+				"any damage your opponent takes is halved. ",
+				"any damage that opponent takes is halved. "
+			]
+		],
+		"note": "The target fixes the opponent."
+	},
+	"24175232": {
+		"name": "Cerulean Sacred Phoenix of Nephthys",
+		"official": "9adb898fcc0f8749",
+		"edits": [
+			[
+				"then destroy an equal number of monsters your opponent controls.\r\n● During your next Standby Phase after this card was destroyed by battle or card effect and sent to the GY: ",
+				"then choose an opponent and destroy an equal number of monsters that opponent controls.\r\n● During your next Standby Phase after this card was destroyed by battle or card effect and sent to the GY: "
+			]
+		],
+		"note": "Row 3E: after \"then\"."
+	},
+	"24299458": {
+		"name": "Forbidden Droplet",
+		"official": "c27b09e131abed95",
+		"edits": [
+			[
+				"Send any number of other cards from your hand and/or field to the GY; ",
+				"Target an opponent: Send any number of other cards from your hand and/or field to the GY; "
+			],
+			[
+				"choose that many Effect Monsters your opponent controls, ",
+				"choose that many Effect Monsters that opponent controls, "
+			],
+			[
+				"your opponent cannot activate cards, ",
+				"your opponents cannot activate cards, "
+			]
+		],
+		"note": "Row 3F; the response part is about every opponent."
+	},
+	"73148972": {
+		"name": "Ruthless Denial",
+		"official": "cefe2e2b33ee2f47",
+		"edits": [
+			[
+				"Select 1 monster",
+				"Target an opponent: Select 1 monster"
+			],
+			[
+				"in an opponent's hand",
+				"in that opponent's hand"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"99274184": {
+		"name": "Crystron Impact",
+		"official": "de6136ebb5c26746",
+		"edits": [
+			[
+				"Target 1 of your banished",
+				"Target an opponent: Target 1 of your banished"
+			],
+			[
+				"if an opponent controls any",
+				"if that opponent controls any"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"47128571": {
+		"name": "Hidden Fangs of Revenge",
+		"official": "da97b46d4ab80a15",
+		"edits": [
+			[
+				"choose an opponent and choose 1 and destroy as many",
+				"choose 1, choose an opponent and destroy as many"
+			]
+		],
+		"note": "Row 3E: after \"then\"; any monster can have attacked.",
+		"on": "rules"
+	},
+	"90669991": {
+		"name": "Pineapple Blast",
+		"official": "51ec8839c8b7516e",
+		"edits": [
+			[
+				"if an opponent controls more",
+				"if an opponent (your choice, if more than 1) controls more"
+			]
+		],
+		"note": "Row 3C.",
+		"on": "rules"
+	},
+	"91345518": {
+		"name": "The Agent of Judgment - Saturn",
+		"official": "5b0544b270fe9374",
+		"edits": [
+			[
+				"You can Tribute this card; inflict damage to an opponent equal",
+				"You can target an opponent: Tribute this card; inflict damage to that opponent equal"
+			],
+			[
+				"higher than an opponent's",
+				"higher than that opponent's"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"10691144": {
+		"name": "Mirror of the Ice Barrier",
+		"official": "1b42e80a15bd0752",
+		"edits": [
+			[
+				"During this turn, target an opponent: Each time",
+				"During this turn, each time"
+			],
+			[
+				"by each opponent's activated",
+				"by an opponent's activated"
+			]
+		],
+		"note": "The opponent whose effect banished them.",
+		"on": "rules"
+	},
+	"2992467": {
+		"name": "Click & Echo",
+		"official": "5b35770d57f9d9d7",
+		"edits": [
+			[
+				", target an opponent: Special Summon",
+				": Special Summon"
+			],
+			[
+				"to that opponent's field of the player that Link Summoned",
+				"to the field of an opponent of the player that Link Summoned"
+			]
+		],
+		"note": "Only 'the opponent' of the Link Summoning player.",
+		"on": "rules"
+	},
+	"32360466": {
+		"name": "Beginning of Heaven and Earth",
+		"official": "4e8115f52bac6803",
+		"edits": [
+			[
+				"Target an opponent: Reveal",
+				"Reveal"
+			],
+			[
+				"have that opponent randomly",
+				"have an opponent randomly"
+			]
+		],
+		"note": "Only a decision of the opponent: chosen while resolving (guide 3D).",
+		"on": "rules"
+	},
+	"38723936": {
+		"name": "Question",
+		"official": "9f44c87fc30ad48c",
+		"edits": [
+			[
+				"target an opponent: That opponent cannot",
+				"your opponents cannot"
+			],
+			[
+				"That opponent calls",
+				"An opponent calls"
+			]
+		],
+		"note": "Only a decision of the opponent: chosen while resolving (guide 3D). The ban on checking the Graveyard holds for every opponent.",
+		"on": "rules"
+	},
+	"58577036": {
+		"name": "Reasoning",
+		"official": "bbf7edbf366c3bea",
+		"edits": [
+			[
+				"Target an opponent: That opponent declares",
+				"An opponent declares"
+			]
+		],
+		"note": "Only a decision of the opponent: chosen while resolving (guide 3D).",
+		"on": "rules"
+	},
+	"60866277": {
+		"name": "Earthshaker",
+		"official": "dc18c4f11c4c0dc7",
+		"edits": [
+			[
+				"Target an opponent: Select",
+				"Select"
+			],
+			[
+				"That opponent then selects",
+				"An opponent then selects"
+			]
+		],
+		"note": "Only a decision of the opponent: chosen while resolving (guide 3D).",
+		"on": "rules"
+	},
+	"4059313": {
+		"name": "Blaze Cannon",
+		"official": "f36717aa597302b0",
+		"edits": [
+			[
+				", you can target an opponent: Tribute any",
+				": You can Tribute any"
+			],
+			[
+				"if this card attacked: You can send all monsters",
+				"if this card attacked, you can target an opponent: Send all monsters"
+			]
+		],
+		"note": "Each gained effect chooses its own opponent.",
+		"on": "rules"
+	},
+	"63545861": {
+		"name": "Constellar Meteor",
+		"official": "a08192b3ada16e5b",
+		"edits": [
+			[
+				"target an opponent: If an opponent's",
+				"if an opponent's"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"60434189": {
+		"name": "Pendulum Impenetrable",
+		"official": "015d2e81e59e9e34",
+		"edits": [
+			[
+				"Target an opponent: This",
+				"This"
+			],
+			[
+				"activated by that opponent that",
+				"activated by an opponent that"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"79698395": {
+		"name": "Realm of Danger!",
+		"official": "168d12f1fa2b2825",
+		"edits": [
+			[
+				", you can target an opponent: Target",
+				": You can target"
+			],
+			[
+				"prevent that opponent from",
+				"prevent your opponents from"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"80143954": {
+		"name": "Altergeist Camouflage",
+		"official": "566d6f4635952cae",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			],
+			[
+				"prevent that opponent from",
+				"prevent your opponents from"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"94151981": {
+		"name": "Xyz Armor Torpedo",
+		"official": "a2aa72787d0dd3f6",
+		"edits": [
+			[
+				"You can target an opponent: Detach",
+				"You can detach"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"327051": {
+		"name": "Magistus Vritra",
+		"official": "fed3745c5bc72b71",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			],
+			[
+				"by that opponent's card effect",
+				"by an opponent's card effect"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"26647858": {
+		"name": "Hero Ring",
+		"official": "86e693cb1ea81ddb",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			],
+			[
+				"Monsters that opponent controls",
+				"Monsters your opponents control"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"91663373": {
+		"name": "Cyber Esper",
+		"official": "6a1af2826ff575c7",
+		"edits": [
+			[
+				"you can target an opponent: Look at every card that opponent draws",
+				"you can look at every card your opponents draw"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"15935204": {
+		"name": "Storm Caller",
+		"official": "2850d8bc2f16a14d",
+		"edits": [
+			[
+				"You can target an opponent: Put that opponent's monsters",
+				"You can put your opponents' monsters"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"55521751": {
+		"name": "Floowandereeze and the Unexplored Winds",
+		"official": "9bfe2c6ddafb4fc6",
+		"edits": [
+			[
+				"You can target an opponent: Conduct",
+				"You can conduct"
+			],
+			[
+				"1 card that opponent controls",
+				"1 card an opponent controls"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"59160188": {
+		"name": "Lair of Darkness",
+		"official": "cfcfdc8552e80c19",
+		"edits": [
+			[
+				"you can target an opponent: Tribute",
+				"you can Tribute"
+			],
+			[
+				"monster that opponent controls",
+				"monster an opponent controls"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"76869711": {
+		"name": "Rikka Konkon",
+		"official": "469fc1d717993afd",
+		"edits": [
+			[
+				"you can target an opponent: Tribute",
+				"you can Tribute"
+			],
+			[
+				"monster that opponent controls",
+				"monster an opponent controls"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"64753988": {
+		"name": "Cyberdark Realm",
+		"official": "aace2a0682fc3ef8",
+		"edits": [
+			[
+				"you can target an opponent: Equip from that opponent's",
+				"you can equip from an opponent's"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"32164201": {
+		"name": "ZW - Pegasus Twin Saber",
+		"official": "48dd634b4c743865",
+		"edits": [
+			[
+				"you can target an opponent: Negate",
+				"you can negate"
+			],
+			[
+				"activated on that opponent's",
+				"activated on an opponent's"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"54828837": {
+		"name": "Cerulean Skyfire",
+		"official": "057f11a69b35442a",
+		"edits": [
+			[
+				"you can target an opponent: Negate",
+				"you can negate"
+			],
+			[
+				"activated by that opponent",
+				"activated by an opponent"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"56322832": {
+		"name": "Tensei Ryu-Ge Anva",
+		"official": "894bdd3ab86eb77e",
+		"edits": [
+			[
+				"You can target an opponent: Negate that opponent's",
+				"You can negate an opponent's"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"17473466": {
+		"name": "Nervedo the Shadebeast Power Patron",
+		"official": "1774ac65edcb7c9d",
+		"edits": [
+			[
+				"You can target an opponent: Negate",
+				"You can negate"
+			],
+			[
+				"activated by that opponent",
+				"activated by an opponent"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"62892347": {
+		"name": "Arcana Force 0 - The Fool",
+		"official": "a7cc677f4154e626",
+		"edits": [
+			[
+				", target an opponent: Toss",
+				": Toss"
+			],
+			[
+				"Negate that opponent's card effects",
+				"Negate your opponents' card effects"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"45420955": {
+		"name": "Groza, Tyrant of Thunder",
+		"official": "bf5ce8ab6a07fb6d",
+		"edits": [
+			[
+				", you can target an opponent: Apply",
+				": You can apply"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"34545235": {
+		"name": "Iron Core Luster",
+		"official": "090bc064abc5ddd1",
+		"edits": [
+			[
+				"Target an opponent: Reveal",
+				"Reveal"
+			],
+			[
+				"of that opponent's Spell",
+				"of an opponent's Spell"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"58607704": {
+		"name": "Fiend's Hand Mirror",
+		"official": "5d25465e58544efc",
+		"edits": [
+			[
+				"Target an opponent: Switch that opponent's",
+				"Switch an opponent's"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"72083436": {
+		"name": "Pegasus Wing",
+		"official": "0546f324e618f655",
+		"edits": [
+			[
+				", target an opponent: Target",
+				": Target"
+			],
+			[
+				"inflicted to that opponent is",
+				"inflicted to your opponents is"
+			]
+		],
+		"note": "The damage is halved for whichever opponent is attacked.",
+		"on": "rules"
+	},
+	"13235258": {
+		"name": "Corrosive Scales",
+		"official": "fa6f7aef0b9c6bbc",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			],
+			[
+				"that opponent's monsters cannot",
+				"your opponents' monsters cannot"
+			],
+			[
+				"each time that opponent Normal",
+				"each time an opponent Normal"
+			],
+			[
+				"Each monster that opponent controls",
+				"Each monster your opponents control"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"2542230": {
+		"name": "Red Cocoon",
+		"official": "da4dbc5c095a436c",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"22200403": {
+		"name": "Hypnosister",
+		"official": "427834d98cf7af45",
+		"edits": [
+			[
+				", target an opponent: Destroy that",
+				": Destroy that"
+			],
+			[
+				"Monsters that opponent controls must",
+				"Monsters your opponents control must"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"23920796": {
+		"name": "Mimighoul Cerberus",
+		"official": "8863581726c3b265",
+		"edits": [
+			[
+				", target an opponent: Apply",
+				": Apply"
+			]
+		],
+		"note": "Ruling 10: chosen after \"then\"; the second effect stays with that opponent.",
+		"on": "rules"
+	},
+	"61681816": {
+		"name": "Propa Gandake",
+		"official": "78420fae633cdd5d",
+		"edits": [
+			[
+				", you can target an opponent: Declare",
+				": You can declare"
+			],
+			[
+				"monsters that opponent controls",
+				"monsters your opponents control"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"43575579": {
+		"name": "Afterglow",
+		"official": "6d3dcf71d72a7a92",
+		"edits": [
+			[
+				"Target an opponent: Banish",
+				"Banish"
+			],
+			[
+				"inflict 4000 damage to that opponent if it is",
+				"inflict 4000 damage to an opponent if it is"
+			]
+		],
+		"note": "The damage comes in a later phase: chosen then (guide 3E).",
+		"on": "rules"
+	},
+	"61496006": {
+		"name": "Abyss Shark",
+		"official": "24f4d9560d08bbb3",
+		"edits": [
+			[
+				", you can target an opponent: Special",
+				": You can Special"
+			],
+			[
+				"inflicted to that opponent this turn",
+				"inflicted to an opponent this turn"
+			]
+		],
+		"note": "The opponent is the one battled.",
+		"on": "rules"
+	},
+	"88341502": {
+		"name": "Ebon Arrow",
+		"official": "7379556ac8d870f6",
+		"edits": [
+			[
+				"Target an opponent: Select",
+				"Select"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"95096437": {
+		"name": "Secrets of the Gallant",
+		"official": "79557a7b4f4105f7",
+		"edits": [
+			[
+				"Target an opponent: Select",
+				"Select"
+			],
+			[
+				"Damage to that opponent this",
+				"Damage to an opponent this"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"37129797": {
+		"name": "Vampire Sucker",
+		"official": "6316783ff5748ccf",
+		"edits": [
+			[
+				"you can target an opponent: Tribute a Zombie",
+				"you can Tribute a Zombie"
+			],
+			[
+				"monster(s) that opponent controls",
+				"monster(s) an opponent controls"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"71159974": {
+		"name": "Magikey Dragon - Andrabime",
+		"official": "3b15df2d31913f17",
+		"edits": [
+			[
+				", target an opponent: That opponent cannot",
+				", your opponents cannot"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"8632967": {
+		"name": "Evo-Karma",
+		"official": "0272091216e752e8",
+		"edits": [
+			[
+				", target an opponent: That opponent cannot",
+				", your opponents cannot"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"83743222": {
+		"name": "Goddess Bow",
+		"official": "54644fcaf40703a1",
+		"edits": [
+			[
+				"negate your opponents' first effect",
+				"negate each opponent's first effect"
+			]
+		],
+		"note": "Ruling 18: the first of each opponent.",
+		"on": "rules"
+	},
+	"85065943": {
+		"name": "Saint Azamina",
+		"official": "1a71a0f45968bd10",
+		"edits": [
+			[
+				"Your opponents take any battle damage you would have taken",
+				"The opponent you battled takes any battle damage you would have taken"
+			]
+		],
+		"note": "Ruling 15: the opponent battled.",
+		"on": "rules"
+	},
+	"6659193": {
+		"name": "Performage Trapeze High Magician",
+		"official": "0651f120fb186d46",
+		"edits": [
+			[
+				"Your opponents take any effect damage",
+				"An opponent of your choice takes any effect damage"
+			]
+		],
+		"note": "Ruling 22: one opponent of your choice takes it.",
+		"on": "rules"
+	},
+	"18158397": {
+		"name": "Natural Disaster",
+		"official": "40437c01d3597266",
+		"edits": [
+			[
+				"damage to each opponent each time",
+				"damage to an opponent each time"
+			]
+		],
+		"note": "The opponent whose card is destroyed.",
+		"on": "rules"
+	},
+	"34906152": {
+		"name": "Mass Driver",
+		"official": "76c98f7f0969274a",
+		"edits": [
+			[
+				"Tribute 1 monster",
+				"Target an opponent: Tribute 1 monster"
+			],
+			[
+				"damage to each opponent's",
+				"damage to that opponent's"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"40633297": {
+		"name": "Bad Reaction to Simochi",
+		"official": "07db1e2306b46e90",
+		"edits": [
+			[
+				"increasing your opponents' Life",
+				"increasing an opponent's Life"
+			],
+			[
+				"damage to each opponent's",
+				"damage to that opponent's"
+			]
+		],
+		"note": "The opponent who would gain the Life Points.",
+		"on": "rules"
+	},
+	"44330098": {
+		"name": "Gorz the Emissary of Darkness",
+		"official": "10437d594b04df68",
+		"edits": [
+			[
+				"damage to each opponent equal",
+				"damage to that opponent equal"
+			]
+		],
+		"note": "The opponent whose card caused the damage.",
+		"on": "rules"
+	},
+	"44330100": {
+		"name": "Gorz the Emissary of Darkness",
+		"official": "10437d594b04df68",
+		"edits": [
+			[
+				"damage to each opponent equal",
+				"damage to that opponent equal"
+			]
+		],
+		"note": "The opponent whose card caused the damage.",
+		"on": "rules"
+	},
+	"52709508": {
+		"name": "Genex Ally Triforce",
+		"official": "9b6577100e7bfa63",
+		"edits": [
+			[
+				"damage to each opponent equal",
+				"damage to that opponent equal"
+			]
+		],
+		"note": "The opponent battled.",
+		"on": "rules"
+	},
+	"69230391": {
+		"name": "Thestalos the Mega Monarch",
+		"official": "f6d6d731999612b6",
+		"edits": [
+			[
+				"damage to each opponent.",
+				"damage to that opponent."
+			]
+		],
+		"note": "The added effect goes on with the same opponent.",
+		"on": "rules"
+	},
+	"89493368": {
+		"name": "Summon Reactor ・SK",
+		"official": "d633a57078e8a814",
+		"edits": [
+			[
+				"to your opponents' side",
+				"to an opponent's side"
+			],
+			[
+				"damage to each opponent.",
+				"damage to that opponent."
+			],
+			[
+				"you can target an opponent: Negate the attack of 1 monster that opponent controls",
+				"you can negate the attack of 1 monster an opponent controls"
+			]
+		],
+		"note": "The opponent on whose side the monster is Summoned; checked for each opponent.",
+		"on": "rules"
+	},
+	"47432275": {
+		"name": "Kuribon",
+		"official": "3af0aa50375afd3a",
+		"edits": [
+			[
+				"your opponents gain LP",
+				"that opponent gains LP"
+			]
+		],
+		"note": "The attacking opponent.",
+		"on": "rules"
+	},
+	"71275181": {
+		"name": "Fifty Fifty?",
+		"official": "35aeada6772a6997",
+		"edits": [
+			[
+				"picked by your opponents, and",
+				"picked by that opponent, and"
+			],
+			[
+				"not picked by your opponents nor",
+				"not picked by that opponent nor"
+			]
+		],
+		"note": "The opponent who picks also decides (guide 3D).",
+		"on": "rules"
+	},
+	"76865611": {
+		"name": "Morphtronic Lantron",
+		"official": "8d86789fde066d56",
+		"edits": [
+			[
+				"inflicted to your opponents instead",
+				"inflicted to that opponent instead"
+			]
+		],
+		"note": "The opponent whose card caused the damage.",
+		"on": "rules"
+	},
+	"79718768": {
+		"name": "Out of the Blue",
+		"official": "661ce88c7090700e",
+		"edits": [
+			[
+				"your opponents shuffle all cards",
+				"that opponent shuffles all cards"
+			]
+		],
+		"note": "The opponent whose card caused the destruction.",
+		"on": "rules"
+	},
+	"14017402": {
+		"name": "Dragon Knight Draco-Equiste",
+		"official": "5cf486e31530f89d",
+		"edits": [
+			[
+				"your opponents take any effect",
+				"an opponent takes any effect"
+			]
+		],
+		"note": "The opponent whose card caused the damage.",
+		"on": "rules"
+	},
+	"45025640": {
+		"name": "Boycotton",
+		"official": "70f6fb7f01b01831",
+		"edits": [
+			[
+				"damage your opponents would have",
+				"damage an opponent would have"
+			]
+		],
+		"note": "The opponent battled.",
+		"on": "rules"
+	},
+	"93039339": {
+		"name": "Super Starslayer TY-PHON - Sky Crisis",
+		"official": "11ec648cef39343f",
+		"edits": [
+			[
+				"after, your opponents Special",
+				"after, an opponent Special"
+			]
+		],
+		"note": "One opponent who did it is enough (ruling 5).",
+		"on": "rules"
+	},
+	"93039340": {
+		"name": "Super Starslayer TY-PHON - Sky Crisis",
+		"official": "11ec648cef39343f",
+		"edits": [
+			[
+				"after, your opponents Special",
+				"after, an opponent Special"
+			]
+		],
+		"note": "One opponent who did it is enough (ruling 5).",
+		"on": "rules"
+	},
+	"22419772": {
+		"name": "Fairy Guardian",
+		"official": "e9b9d4601c060675",
+		"edits": [
+			[
+				"Graveyard by your opponents during",
+				"Graveyard by an opponent during"
+			]
+		],
+		"note": "Any opponent's effect counts.",
+		"on": "rules"
+	},
+	"9715126": {
+		"name": "Boot-Up Order - Gear Force",
+		"official": "8e6e9d81874e0698",
+		"edits": [
+			[
+				": Destroy Attack Position monsters",
+				", target an opponent: Destroy Attack Position monsters"
+			]
+		],
+		"note": "Any player's monsters can be in this battle, so it names no opponent of yours (guide 3F).",
+		"on": "rules"
+	},
+	"30488793": {
+		"name": "Counterforce",
+		"official": "a0dbd5fb13249453",
+		"edits": [
+			[
+				": Inflict damage",
+				", target an opponent: Inflict damage"
+			]
+		],
+		"note": "Any player's monsters can be in this battle, so it names no opponent of yours (guide 3F).",
+		"on": "rules"
+	},
+	"38057522": {
+		"name": "Grand Spiritual Art - Ichirin",
+		"official": "5b771eb360024c91",
+		"edits": [
+			[
+				"Negate your opponents' first",
+				"Negate each opponent's first"
+			]
+		],
+		"note": "Ruling 18: the first of each opponent.",
+		"on": "rules"
+	},
+	"40678060": {
+		"name": "Angelica's Angelic Ring",
+		"official": "1c2f8d08377eed31",
+		"edits": [
+			[
+				"effect of your opponents' first",
+				"effect of each opponent's first"
+			]
+		],
+		"note": "Ruling 18: the first of each opponent.",
+		"on": "rules"
+	},
+	"74725513": {
+		"name": "Qebehsenuef, Protection of Horus",
+		"official": "390772460634e153",
+		"edits": [
+			[
+				"that opponent's monsters cannot target",
+				"your opponents' monsters cannot target"
+			],
+			[
+				"also that opponent cannot target",
+				"also your opponents cannot target"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"17269895": {
+		"name": "King's Resonance",
+		"official": "c5e69a4473796743",
+		"edits": [
+			[
+				"unaffected by that opponent's activated",
+				"unaffected by your opponents' activated"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"17691568": {
+		"name": "Gagaku-P.U.N.K. Crash Beat",
+		"official": "037d67ef58537b32",
+		"edits": [
+			[
+				"that opponent cannot target",
+				"your opponents cannot target"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"37552929": {
+		"name": "Maiden of the Millennium Moon",
+		"official": "5b93fedab5c18e5a",
+		"edits": [
+			[
+				"that opponent cannot target",
+				"your opponents cannot target"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"43886072": {
+		"name": "Prank-Kids Bow-Wow-Bark",
+		"official": "7a59b7b3e887551e",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"44001993": {
+		"name": "Magician of Dark Chaos - Black Chaos",
+		"official": "8cfc861916348a71",
+		"edits": [
+			[
+				"Unaffected by an opponent's activated",
+				"Unaffected by your opponents' activated"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"44001994": {
+		"name": "Magician of Dark Chaos - Black Chaos",
+		"official": "8cfc861916348a71",
+		"edits": [
+			[
+				"Unaffected by an opponent's activated",
+				"Unaffected by your opponents' activated"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"54408264": {
+		"name": "Magikey Battle",
+		"official": "bb742fe511d95d28",
+		"edits": [
+			[
+				"unaffected by that opponent's card effect",
+				"unaffected by your opponents' card effect"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"67809530": {
+		"name": "The Crimson King",
+		"official": "1fc749ec43a6f5d2",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"70333910": {
+		"name": "Noctovision Dragon",
+		"official": "634afc2313483b20",
+		"edits": [
+			[
+				"that opponent cannot target",
+				"your opponents cannot target"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"71555408": {
+		"name": "Gouki Iron Claw",
+		"official": "815bd8f31909aafe",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"72318602": {
+		"name": "Red Gardna",
+		"official": "6dbf36a37b757bb9",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"85080444": {
+		"name": "Artifact Aegis",
+		"official": "44da1c9b6c5ea875",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"59277750": {
+		"name": "Intruder Alarm - Yellow Alert",
+		"official": "742fbfde439cd7f4",
+		"edits": [
+			[
+				"that opponent cannot target",
+				"your opponents cannot target"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"89086647": {
+		"name": "Okiku's Dish Count",
+		"official": "47e24e51b060d89a",
+		"edits": [
+			[
+				"That opponent cannot target",
+				"Your opponents cannot target"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"86682165": {
+		"name": "Icejade Gymir Aegirine",
+		"official": "9466666aec080058",
+		"edits": [
+			[
+				"(Quick Effect), target an opponent: You",
+				"(Quick Effect): You"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			],
+			[
+				"in response to that opponent's card",
+				"in response to an opponent's card"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"48576971": {
+		"name": "Necklace of Command",
+		"official": "edef290dd1bc24f7",
+		"edits": [
+			[
+				"Target an opponent: Discard",
+				"Discard"
+			]
+		],
+		"note": "The opponent battled (ruling 15).",
+		"on": "rules"
+	},
+	"15967552": {
+		"name": "Small Scuffle",
+		"official": "c1e0faab38ad4a68",
+		"edits": [
+			[
+				"then choose an opponent and that opponent can",
+				"then the opponent in front of you can"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"71652522": {
+		"name": "Battle Teleportation",
+		"official": "725d8748261a0534",
+		"edits": [
+			[
+				"give control of that monster to that opponent",
+				"give control of that monster to an opponent"
+			]
+		],
+		"note": "Chosen at the end of the Battle Phase (guide 3E); it may not have attacked.",
+		"on": "rules"
+	}
+}
