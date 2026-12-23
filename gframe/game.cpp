@@ -2908,7 +2908,9 @@ void Game::ShowCardInfo(uint32_t code, bool resize, imgType type) {
 	if(cd->IsInArtworkOffsetRange())
 		tmp_code = cd->alias;
 	stName->setText(gDataManager->GetName(tmp_code).data());
-	stPasscodeScope->setText(epro::format(L"[{:08}] {}", tmp_code, gDataManager->FormatScope(cd->ot)).data());
+	const auto domain_text = dInfo.ShowsDomainTexts() ? gDataManager->GetDomainText(code) : epro::stringview{};
+	// A card with another text in this duel shows DOMAIN instead of OCG/TCG
+	stPasscodeScope->setText(epro::format(L"[{:08}] {}", tmp_code, domain_text.empty() ? gDataManager->FormatScope(cd->ot) : L"DOMAIN").data());
 	stSetName->setText(L"");
 	auto setcodes = cd->setcodes;
 	if (cd->alias) {
@@ -2956,10 +2958,11 @@ void Game::ShowCardInfo(uint32_t code, bool resize, imgType type) {
 			stDataInfo->setText(L"");
 	}
 	RefreshCardInfoTextPositions();
-	const auto domain_text = dInfo.ShowsDomainTexts() ? gDataManager->GetDomainText(code) : epro::stringview{};
 	if(domain_text.empty())
 		stText->setText(gDataManager->GetText(code).data());
-	else
+	else if(stPasscodeScope->isVisible())
+		stText->setText(BufferIO::DecodeUTF8(domain_text).data());
+	else // the label with DOMAIN is hidden by the settings
 		stText->setText(epro::format(L"{}\n\n{}", BufferIO::DecodeUTF8(domain_text),
 									 gDataManager->HasSysString(7127) ? gDataManager->GetSysString(7127) : L"(Text for Domain with 3 or 4 players)"sv).data());
 }
