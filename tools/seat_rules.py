@@ -5,6 +5,9 @@ Card scripts are written for two players. In most of them the engine can tell wh
 means with more players, from the way the script uses it. This tool finds the effects where it can't,
 by comparing the script with the card text, and writes them to ocgcore/seat_rules.lua:
 
+  one         the opponent is chosen when this part of the effect applies
+  chosen      what the effect leaves for a later phase is about the same opponent
+  compare     the cards of all the players are compared at once
   activation  the effect does something to the opponent, but only shows it while resolving:
               the opponent is declared on activation
   everyone    "each player ...": all players do it
@@ -176,6 +179,14 @@ class Card:
 			elif (m := SETTER.search(line)) and m.group(1) in cur:
 				cur[m.group(1)][m.group(2)] = m.group(3)
 		return effects
+
+	def operation(self, effect, name):
+		"""The same as body(), with "tp" in place of the player that the target function sets."""
+		text = self.body(name)
+		if "Duel.SetTargetPlayer(tp)" in self.of(effect, "Target"):
+			for v in re.findall(r"local (\w+)(?:,\w+)?=Duel\.GetChainInfo\(0,CHAININFO_TARGET_PLAYER\b", text):
+				text = re.sub(rf"\b{v}\b", "tp", text)
+		return text
 
 	def body(self, name, seen=None):
 		"""Text of s.name and of the functions of the script that it calls."""
@@ -367,6 +378,30 @@ def continuous_rule(card, effect, name):
 	return {}
 
 
+def choosing(target):
+	"""The part of a target function that can declare the opponent."""
+	# (the announced operation asks nothing: many effects announce "damage to 1-tp" without declaring anyone)
+	target = re.sub(r"Duel\.Set(?:Possible)?OperationInfo\([^\n]*", "", re.sub(r"\bif chk==0 then.*?\bend\b", "", target, flags=re.S))
+	# (nor do questions about cards)
+	target = re.sub(r":(?:FilterCount|IsExists)\([^\n]*", "", target)
+	return re.sub(r"\b\w*:Is\w+|\bCard\.Is\w+", "", target)
+
+
+def delayed_functions(card, name):
+	"""Operations that an activated effect leaves for a later phase, once, and that use the opponent."""
+	text = card.functions.get(name, "")
+	res = []
+	for part in re.split(r"(?=\blocal \w+\s*=\s*(?:Effect\.CreateEffect|\w+:Clone))", text):
+		m = re.match(r"local (\w+)", part)
+		if not m or not re.search(r":SetCode\(EVENT_PHASE", part) or not re.search(rf"Duel\.RegisterEffect\({m.group(1)},tp\b", text):
+			continue
+		if op := re.search(r":SetOperation\(s\.(\w+)\)", part):
+			body = turn_player_first(opponent_by_name(card.body(op.group(1))))
+			if "affects" in opponent_uses(body) and not is_symmetric(body) and not re.search(r"\bfor \w+=0,1 do", body):
+				res.append(op.group(1))
+	return res
+
+
 def classify(card):
 	"""({operation name: rule}, [notes])"""
 	rules, notes = {}, []
@@ -383,7 +418,7 @@ def classify(card):
 		if "CONTINUOUS" in kind:
 			rules.update(continuous_rule(card, effect, name))
 			continue
-		op = card.body(name)
+		op = card.operation(effect, name)
 		if wins:
 			op = op.replace("SetLabel(1-tp)", "")
 		op = turn_player_first(opponent_by_name(op))
@@ -392,11 +427,7 @@ def classify(card):
 		uses = opponent_uses(op)
 		if re.search(r"SetValue\(aux\.(?:tgoval|indoval)\)", op):
 			uses.append("affects")  # "your opponent cannot target ... this turn"
-		# (the announced operation asks nothing: many effects announce "damage to 1-tp" without declaring anyone)
-		choosing = re.sub(r"Duel\.Set(?:Possible)?OperationInfo\([^\n]*", "", re.sub(r"\bif chk==0 then.*?\bend\b", "", target, flags=re.S))
-		# (nor do questions about a card)
-		choosing = re.sub(r"\b\w*:Is\w+|\bCard\.Is\w+", "", choosing)
-		declared = opponent_uses(choosing) or opponent_uses(condition)
+		declared = opponent_uses(choosing(target)) or opponent_uses(condition)
 		if "affects" in opponent_uses(card.of(effect, "Cost")) and not opponent_uses(condition):
 			# the cost depends on the opponent, so the opponent is declared before paying
 			check = re.search(r"\bif chk==0 then(.*?)\bend\b", target, re.S)
@@ -468,6 +499,17 @@ def classify(card):
 			rules[m.group(1)] = "sum"
 			if limit := re.search(r"\(max\. (\d+)\)", card.text):
 				rules["max"] = limit.group(1)
+	# "during the End Phase of this turn, destroy all monsters your opponent controls": about the opponent of the effect,
+	# or one chosen in that phase if nothing before was about one
+	for effect in card.effects:
+		m = re.fullmatch(r"s\.(\w+)", effect.get("Operation", ""))
+		if not m or "CONTINUOUS" in effect.get("Type", ""):
+			continue
+		op = opponent_by_name(card.body(m.group(1)))
+		before = re.search(r"\brp[=~]=(?:1-)?tp\b", card.of(effect, "Condition")) or "affects" in opponent_uses(op + card.of(effect, "Condition") + choosing(opponent_by_name(card.of(effect, "Target"))))
+		for name in delayed_functions(card, m.group(1)):
+			if rules.get(name) in (None, "apart", "noted") and rules.get(m.group(1)) in (None, "activation"):
+				rules[name] = "chosen" if before else "one"
 	if OWN_TURN.search(card.text) and any_turn_count(card.source):
 		rules["turns"] = "own"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))

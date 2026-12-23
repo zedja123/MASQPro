@@ -1034,11 +1034,14 @@ function Seat.Together(f,around,refusal,own_part,compare)
 end
 
 -- An effect given to a player is a single object: each opponent gets a copy
+-- (rule "chosen": what it leaves for a later phase is about the opponent declared for the effect)
+local chosen=setmetatable({},{__mode="k"})
 local register=Duel.RegisterEffect
 function Duel.RegisterEffect(e,player,...)
 	local opponent=Seat.Get()
+	if opponent<ALL and Seat.Self() and chosen[e:GetOperation()] then Seat.Touch() end
 	if opponent<ALL or not Seat.Self() then return register(e,player,...) end
-	if opponent==LAZY and (player==1 or Seat.IsAboutOpponent(e)) and Seat.CanAsk() then
+	if opponent==LAZY and (player==1 or Seat.IsAboutOpponent(e) or chosen[e:GetOperation()]) and Seat.CanAsk() then
 		Seat.Ask()
 		return register(e,player,...)
 	end
@@ -1196,6 +1199,14 @@ function Seat.Sum(f,most)
 	end
 end
 
+-- "Once, during this End Phase": the opponent is chosen when it applies
+function Seat.One(f)
+	return function(...)
+		if Seat.Self() and Seat.Get()>=ALL and Seat.CanAsk() then Seat.Ask() end
+		return f(...)
+	end
+end
+
 -- The function with the rule of its card
 local function with_rule(f,rule,card_rules)
 	if rule=="condition_alone" or rule=="alone" then f=Seat.EachAlone(f,rule=="condition_alone",card_rules.masks) end
@@ -1214,6 +1225,8 @@ local function with_rule(f,rule,card_rules)
 	if rule=="fields" or rule=="then_fields" then f=Seat.EachField(f) end
 	if rule=="sum" then f=Seat.Sum(f,math.tointeger(tonumber(card_rules.max))) end
 	if rule=="field_pairs" then f=Seat.FieldPairs(f) end
+	if rule=="one" then f=Seat.One(f) end
+	if rule=="chosen" then chosen[f]=true end
 	if rules[rule] then Seat.ByFunction[f]=rules[rule] end
 	return f
 end

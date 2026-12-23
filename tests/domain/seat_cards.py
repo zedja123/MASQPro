@@ -1417,6 +1417,53 @@ def lp_differences_with_every_opponent_add_up():
 
 
 @ground
+def mulcharmy_hand_limit_is_about_an_opponent_chosen_in_the_end_phase():
+	for code in (42141493, 84192580, 87126721):
+		d = scene((code, 0, "hand"), *[(FILLER, 0, "hand")] * 12, (WARWOLF, 1, "mzone"), *[(WARWOLF, 6, "mzone", i) for i in range(3)], (WARWOLF, 7, "mzone"))
+		d.start()
+		p = Play([code], opponent=6)
+		d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+		eq(p.asked, [], f"{code}: asked on activation")
+		deck = len(d.cards(0, "deck"))
+		d.run(p, max_prompts=80, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > 1)
+		finish(d)
+		eq((p.asked, len(d.cards(0, "deck")) - deck), ([(0, [1, 6, 7])], 13 - (3 + 6)), f"{code}: asked, and cards shuffled into the Deck")
+
+
+@ground
+def what_happens_later_is_about_the_same_opponent_or_one_chosen_then():
+	"""Prediction Princess Astromorrigan chooses in the End Phase."""
+	d = scene((5010422, 0, "mzone", 0, 8), *[(WARWOLF, s, "mzone", 1, 4) for s in (1, 6, 7)])
+	d.start()
+	d.lua(IN_STANDBY % "Duel.ChangePosition(Duel.GetFieldGroup(tp,LOCATION_MZONE,0),POS_FACEUP_DEFENSE)")
+	p = Play([], opponent=6)
+	d.run(p, max_prompts=80, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > 1)
+	finish(d)
+	eq((p.asked, monsters(d), d.lp()), ([(0, [1, 6, 7])], {0: 1, 1: 1, 6: 0, 7: 1}, {0: 8000, 1: 8000, 6: 7500, 7: 8000}), "asked, monsters and LP")
+
+
+@ground
+def counts_and_comparisons_with_every_opponent():
+	"""War Rock Skyler counts the monsters of all the opponents. One opponent with fewer monsters destroys Starduston."""
+	skyler, starduston = 72554862, 95403418
+	d = scene((skyler, 0, "mzone"), (WARWOLF, 1, "mzone"), (WARWOLF, 6, "mzone"), (WARWOLF, 6, "mzone", 1), (WARWOLF, 7, "mzone"))
+	play(d, Play([]))
+	eq(attack_of(d, 0), 2200 + 4 * 100, "ATK of War Rock Skyler")
+	for mine, left in ((1, 1), (2, 1)):
+		d = scene((starduston, 0, "mzone", 0), *[(WARWOLF, 0, "mzone", i) for i in range(1, mine)], *[(WARWOLF, s, "mzone", i) for s in (1, 6, 7) for i in range(1 if s == 6 else 3)])
+		play(d, Play([]))
+		eq(len(d.cards(0, "mzone")), left, f"{mine} monsters against 3, 1 and 3")
+
+
+@ground
+def marauding_captain_protects_the_warriors_of_every_player():
+	"""Literal: monsters of opponents cannot attack Warriors, whoever controls them."""
+	captain = 2460565
+	eq(attack_targets((captain, 0, "mzone", 0, 1), (WARRIOR, 0, "mzone", 1, 1), (WARRIOR, 1, "mzone", 0, 1), (FILLER, 1, "mzone", 1, 1), (FILLER, 6, "mzone", 0, 1), (WARRIOR, 6, "mzone", 1, 1)),
+	   sorted([(0, captain), (1, FILLER), (6, FILLER)]), "monsters that can be attacked")
+
+
+@ground
 def cards_of_each_player_are_all_compared_at_once():
 	"""Matching Outfits: the same type only if all are. Fukubiki: the single highest ATK wins, a tie for it is a tie for all."""
 	spell, places = 12580477, ("hand", "removed", "grave", "deck")
