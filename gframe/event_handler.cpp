@@ -1827,6 +1827,90 @@ static bool IsTrulyVisible(const irr::gui::IGUIElement* elem) {
 	}
 	return false;
 }
+// Escape: leaves the text box or the open list, or else closes the window on top as its own button would.
+// It never answers for the player in a duel, leaves a room or a duel, or discards a deck or a replay.
+static void GoBack(const irr::SEvent& event) {
+	if(auto* focus = mainGame->env->getFocus()) {
+		if(focus->hasType(irr::gui::EGUIET_EDIT_BOX)) {
+			mainGame->env->removeFocus(focus);
+			return;
+		}
+		auto* parent = focus->getParent();
+		if(focus->hasType(irr::gui::EGUIET_LIST_BOX) && parent && parent->hasType(irr::gui::EGUIET_COMBO_BOX)) {
+			parent->OnEvent(event);
+			return;
+		}
+	}
+	if(mainGame->fadingList.size())
+		return;
+	auto* receiver = mainGame->device->getEventReceiver();
+	const bool in_duel = receiver == &mainGame->dField;
+	if(in_duel && mainGame->wCmdMenu->isVisible()) {
+		mainGame->wCmdMenu->setVisible(false);
+		return;
+	}
+	// the cards of a pile, or the ones that can be used there: nothing is asked yet
+	const auto message = mainGame->dInfo.curMsg;
+	const bool only_a_list = message == MSG_SELECT_IDLECMD || message == MSG_SELECT_BATTLECMD;
+	struct Exit {
+		const irr::gui::IGUIElement* window;
+		int button;
+		bool in_duels;
+	};
+	const Exit exits[]{
+		{ mainGame->wMessage, BUTTON_MSG_OK, true },
+		{ mainGame->wCardDisplay, BUTTON_CARD_DISP_OK, true },
+		{ mainGame->wCardSelect, BUTTON_CARD_SEL_OK, only_a_list },
+		{ mainGame->wQuery, BUTTON_NO, false },
+		{ mainGame->wFileSave, BUTTON_FILE_CANCEL, false },
+		{ mainGame->wCommitsLog, BUTTON_REPO_CHANGELOG_EXIT, false },
+		{ mainGame->wLanWindow, BUTTON_JOIN_CANCEL, false },
+		{ mainGame->wRoomListPlaceholder, BUTTON_JOIN_CANCEL2, false },
+		{ mainGame->wRoomPassword, BUTTON_ROOMPASSWORD_CANCEL, false },
+		{ mainGame->wCreateHost, BUTTON_HOST_CANCEL, false },
+		{ mainGame->wRules, BUTTON_RULE_OK, false },
+		{ mainGame->wReplay, BUTTON_CANCEL_REPLAY, false },
+		{ mainGame->wSinglePlay, BUTTON_CANCEL_SINGLEPLAY, false },
+		{ mainGame->wHandTest, BUTTON_HAND_TEST_CANCEL, false },
+		{ mainGame->wYdkeManage, BUTTON_CLOSE_YDKE_WINDOW, false },
+		{ mainGame->wCategories, BUTTON_CATEGORY_OK, false },
+		{ mainGame->wLinkMarks, BUTTON_MARKERS_OK, false },
+		{ gRanked->window, BUTTON_RANKED_BACK, false },
+		{ gRanked->prompt, BUTTON_RANKED_NOT_NOW, false },
+	};
+	// the last child is drawn on top
+	irr::gui::IGUIElement* top = nullptr;
+	int button = 0;
+	for(auto* window : mainGame->env->getRootGUIElement()->getChildren()) {
+		if(!window->isVisible())
+			continue;
+		if(window == mainGame->gSettings.window) {
+			top = window;
+			button = 0;
+			continue;
+		}
+		for(const auto& exit : exits) {
+			if(window == exit.window && (!in_duel || exit.in_duels)) {
+				top = window;
+				button = exit.button;
+			}
+		}
+	}
+	if(!top)
+		return;
+	if(!button) {
+		mainGame->HideElement(top);
+		return;
+	}
+	auto* caller = top->getElementFromId(button, true);
+	if(!caller || !caller->isEnabled())
+		return;
+	irr::SEvent click{};
+	click.EventType = irr::EET_GUI_EVENT;
+	click.GUIEvent.Caller = caller;
+	click.GUIEvent.EventType = irr::gui::EGET_BUTTON_CLICKED;
+	receiver->OnEvent(click);
+}
 bool ClientField::OnCommonEvent(const irr::SEvent& event, bool& stopPropagation) {
 	static irr::u32 buttonstates = 0;
 	static uint8_t resizestate = gGameConfig->fullscreen ? 2 : 0;
@@ -2246,8 +2330,12 @@ bool ClientField::OnCommonEvent(const irr::SEvent& event, bool& stopPropagation)
 			return true;
 		}
 		case irr::KEY_ESCAPE: {
-			if(!mainGame->HasFocus(irr::gui::EGUIET_EDIT_BOX))
-				mainGame->device->minimizeWindow();
+			// once for each press, not for every repetition while the key is held
+			static bool held = false;
+			if(event.KeyInput.PressedDown && !held)
+				GoBack(event);
+			held = event.KeyInput.PressedDown;
+			stopPropagation = true;
 			return true;
 		}
 		case irr::KEY_F9: {
