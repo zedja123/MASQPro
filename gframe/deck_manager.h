@@ -25,6 +25,9 @@ struct LFList {
 	// list. Card lines may carry a third number, "code count points".
 	bool genesys{ false };
 	uint32_t genesys_cap{ 0 };
+	// "$genesys <cap> ocg": the list of the OCG, which has its own points and
+	// allows cards of the OCG only. Any other Genesys list allows the TCG only.
+	bool genesys_ocg{ false };
 	std::unordered_map<uint32_t, uint32_t> points;
 	// Domain format: a "$domain" line, followed by "#@" data lines with the
 	// domain of each Deck Master and the forbidden Deck Masters.
@@ -59,6 +62,10 @@ enum class DuelAllowedCards {
 	ALLOWED_CARDS_PRERELEASE_CUSTOM
 	
 };
+// The allowed cards of a Genesys list, whatever the host asks for.
+constexpr DuelAllowedCards GenesysAllowedCards(const LFList& lflist) {
+	return lflist.genesys_ocg ? DuelAllowedCards::ALLOWED_CARDS_OCG_ONLY : DuelAllowedCards::ALLOWED_CARDS_TCG_ONLY;
+}
 // Domain is played with official cards only: returns the same setting without
 // custom or other unofficial cards.
 constexpr DuelAllowedCards OfficialCardsOnly(DuelAllowedCards allowed) {

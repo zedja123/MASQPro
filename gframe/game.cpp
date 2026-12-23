@@ -3307,9 +3307,9 @@ std::wstring Game::GetPlayersText(int count) {
 // A Genesys banlist forces the Genesys rule (original field layout without
 // Pendulum Zones or Extra Monster Zones) and a Domain banlist the Domain rule.
 // The rule selector and the options fixed by the rule are locked while such a
-// list is selected. Genesys also fixes the allowed cards to TCG. The Domain
-// rule only exists with a Domain list: choosing it selects one, leaving the
-// list leaves the rule.
+// list is selected. Genesys also fixes the allowed cards to TCG or OCG. The
+// Domain rule only exists with a Domain list: choosing it selects one, leaving
+// the list leaves the rule.
 void Game::ApplyFormatHostRules(bool rule_changed) {
 	const auto FindList = [this]() -> const LFList* {
 		const auto sel = cbHostLFList->getSelected();
@@ -3345,11 +3345,13 @@ void Game::ApplyFormatHostRules(bool rule_changed) {
 		menuHandler.OnEvent(event);
 	}
 	cbDuelRule->setEnabled(!genesys && !domain);
-	// Genesys: TCG cards only. Another list gives the player's choice back.
-	if(genesys && allowedBeforeGenesys < 0) {
-		allowedBeforeGenesys = cbRule->getSelected();
-		cbRule->setSelected(static_cast<int>(DuelAllowedCards::ALLOWED_CARDS_TCG_ONLY));
-	} else if(!genesys && allowedBeforeGenesys >= 0) {
+	// Genesys: cards of the TCG or of the OCG only. Another list gives the
+	// player's choice back.
+	if(genesys) {
+		if(allowedBeforeGenesys < 0)
+			allowedBeforeGenesys = cbRule->getSelected();
+		cbRule->setSelected(static_cast<int>(GenesysAllowedCards(*list)));
+	} else if(allowedBeforeGenesys >= 0) {
 		cbRule->setSelected(allowedBeforeGenesys);
 		allowedBeforeGenesys = -1;
 	}
