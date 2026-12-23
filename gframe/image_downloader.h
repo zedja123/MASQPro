@@ -6,6 +6,7 @@
 #include "epro_thread.h"
 #include <vector>
 #include <atomic>
+#include <chrono>
 #include <deque>
 #include <map>
 #include "text_types.h"
@@ -57,7 +58,10 @@ private:
 	std::deque<downloadParam> to_download;
 	std::pair<std::atomic<int>, std::atomic<int>> sizes[3];
 	epro::mutex pic_download;
-	epro::mutex domain_names_lock;
+	bool IsUnreachable(const std::string& url);
+	void SetUnreachable(const std::string& url);
+	epro::mutex domain_lock;
+	std::map<std::string/*url*/, std::chrono::steady_clock::time_point> unreachable_until;
 	std::map<uint32_t/*code*/, std::string> domain_names;
 	epro::condition_variable cv;
 	bool stop_threads;
