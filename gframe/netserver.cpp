@@ -368,14 +368,16 @@ void NetServer::HandleCTOSPacket(DuelPlayer* dp, uint8_t* data, uint32_t len) {
 		if(hash == 1)
 			pkt.info.lflist = gdeckManager->_lfList[0].hash;
 		const auto* lflist = gdeckManager->GetLFList(pkt.info.lflist);
-		// Domain and Genesys: official cards only.
-		if(lflist && (lflist->genesys || lflist->domain))
+		// Domain: official cards only.
+		if(lflist && lflist->domain)
 			pkt.info.rule = static_cast<uint8_t>(OfficialCardsOnly(static_cast<DuelAllowedCards>(pkt.info.rule)));
 		// Genesys lists force the Genesys field: no Pendulum Zones, no Extra
-		// Monster Zones, no Link or Pendulum Monsters.
+		// Monster Zones, no Link or Pendulum Monsters. Genesys is a TCG format:
+		// cards of the OCG only are not legal.
 		if(lflist && lflist->genesys) {
 			pkt.info.duel_flag_low &= ~static_cast<uint32_t>(DUEL_PZONE | DUEL_SEPARATE_PZONE | DUEL_EMZONE);
 			pkt.info.forbiddentypes |= DUEL_MODE_GENESYS_FORB;
+			pkt.info.rule = static_cast<uint8_t>(DuelAllowedCards::ALLOWED_CARDS_TCG_ONLY);
 		}
 		// Domain follows the banlist only: a Domain list forces the Domain
 		// rule (1 vs 1, its deck sizes, no extra rules), any other list

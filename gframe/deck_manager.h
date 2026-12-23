@@ -59,8 +59,8 @@ enum class DuelAllowedCards {
 	ALLOWED_CARDS_PRERELEASE_CUSTOM
 	
 };
-// Domain and Genesys are played with official cards only: returns the same
-// setting without custom or other unofficial cards.
+// Domain is played with official cards only: returns the same setting without
+// custom or other unofficial cards.
 constexpr DuelAllowedCards OfficialCardsOnly(DuelAllowedCards allowed) {
 	switch(allowed) {
 	case DuelAllowedCards::ALLOWED_CARDS_OCG_ONLY:

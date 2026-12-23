@@ -663,6 +663,8 @@ public:
 	int GetDomainPlayers() const;
 	static std::wstring GetPlayersText(int count);
 	void ApplyFormatHostRules(bool rule_changed = false);
+	// "Allowed Cards" as chosen by the player, while a Genesys list fixes it to TCG, else -1
+	int allowedBeforeGenesys{ -1 };
 	// WindBot master rule filter; the Genesys rule (index 8) uses the MR5 list,
 	// the Domain rule (index 9) matches no bot.
 	int BotRuleFilter() const;
