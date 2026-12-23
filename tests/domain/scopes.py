@@ -365,6 +365,9 @@ def work(players, prompts):
 
 def report(a):
 	rows = [json.loads(x) for x in Path(a.out).read_text().splitlines()]
+	for r in rows:
+		if "found" not in r:  # the worker ended: too slow, or a crash
+			r.update(found={}, details={}, links=0, errors=list(r["errors"]))
 	total, by = Counter(), defaultdict(list)
 	for r in rows:
 		for k, n in r["found"].items():

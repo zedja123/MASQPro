@@ -307,7 +307,7 @@ def table(cards, code, variant, players, wanted=(), make=None, mirror=False):
 	placed = {"mzone": [], "szone": [], "hand": [], "grave": [], "removed": [], "deck": [], "extra": []}
 	other = {k: [] for k in placed}
 	from seats import LOC
-	for s, o, c in wanted:
+	for s, o, c in (w for w in wanted if w[2] in cards.rows):
 		for mask, side in ((s, placed), (o, other)):
 			options = [n for n in placed if mask & LOC[n]]
 			if options:
@@ -400,6 +400,21 @@ def run_duel(d, policy, prompts, watch=None):
 			d.respond(policy.respond(d, m))
 
 
+def own_faults_removed(errors):
+	"""Without the errors that come from the events this test raises: single events have no group nor cause."""
+	out, ours = [], False
+	for e in errors:  # the traceback comes first, then the message
+		if "stack traceback" in e:
+			ours = "'announce'" in e
+			if not ours:
+				out.append(e)
+		elif not ours:
+			out.append(e)
+		else:
+			ours = False
+	return out
+
+
 def play(cards, code, variant, players, prompts, wanted=()):
 	"""(functions that ran, what was missing, [errors], [invalid answers])"""
 	d, names, rng = table(cards, code, variant, players, wanted)
@@ -416,7 +431,7 @@ def play(cards, code, variant, players, prompts, wanted=()):
 			reached |= {int(x) for x in line.split()[1:]}
 		elif line.startswith("MISSING"):
 			missing += [tuple(map(int, x.split(","))) for x in line.split()[1:]]
-	problems += d.errors
+	problems += own_faults_removed(d.errors)
 	retries = [f"{n} {p}" for n, p, _ in d.retry_log]
 	d.close()
 	return reached, missing, problems, retries, names

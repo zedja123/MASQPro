@@ -409,6 +409,23 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 	}
 	return res;
 }
+// Whether the checks pass without ever naming "your opponent", when no player is that opponent.
+bool effect::is_about_nobody(uint8_t playerid, const tevent& e) {
+	if(e.met_effect == this && e.met_player == playerid && (e.met_touched & seat_view::HARD))
+		return false;
+	auto* game_field = pduel->game_field;
+	uint8_t touched = 0;
+	game_field->save_lp_cost();
+	effect* oreason = game_field->core.reason_effect;
+	const uint8_t op = game_field->core.reason_player;
+	game_field->core.reason_effect = this;
+	game_field->core.reason_player = playerid;
+	const bool ready = is_activate_ready_for(this, playerid, e, FALSE, FALSE, FALSE, seat_view::LAZY, touched);
+	game_field->core.reason_effect = oreason;
+	game_field->core.reason_player = op;
+	game_field->restore_lp_cost();
+	return ready && !(touched & seat_view::HARD);
+}
 // opponents for whom the condition is met
 uint32_t effect::condition_opponents(effect* reason_effect, uint8_t playerid, const tevent& e) {
 	uint32_t res = 0;
@@ -681,8 +698,10 @@ int32_t effect::is_player_effect_target(card* pcard) {
 	return TRUE;
 }
 int32_t effect::is_immuned(card* pcard) {
+	// an effect that isn't on a card yet has no player
+	const uint8_t player = is_flag(EFFECT_FLAG_FIELD_ONLY) || get_handler() ? get_handler_player() : PLAYER_NONE;
 	for (const auto& peffect : pcard->immune_effect) {
-		if(peffect->is_available(get_handler_player()) && peffect->value) {
+		if(peffect->is_available(player) && peffect->value) {
 			pduel->lua->add_param<LuaParam::EFFECT>(this);
 			pduel->lua->add_param<LuaParam::CARD>(pcard);
 			if(peffect->check_value_condition(2))

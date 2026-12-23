@@ -343,7 +343,14 @@ local function wrap(name,f,spec)
 				return _G[name:match("^%a+")][name:match("%a+$")](unpack(args,1,args.n))
 			end
 		end
-		if opponent<ALL then return f(...) end
+		if opponent<ALL then
+			local controller=zones[name] and target_controller()
+			if not controller or controller==opponent then return f(...) end
+			Seat.Set(controller)
+			local res=pack(f(...))
+			Seat.Set(opponent)
+			return unpack(res,1,res.n)
+		end
 		local named=false
 		for i=1,count do
 			if (select(spec[i],...))==1 then named=true break end
@@ -537,6 +544,8 @@ function Seat.Together(f,around)
 					for _,run in ipairs(moving) do advance(run) end
 					return true
 				end
+				-- (the group can belong to the engine, like the cards of an event)
+				first.args[1]=first.args[1]:Clone()
 				for i=2,#runs do first.args[1]:Merge(runs[i].args[1]) end
 				Seat.Set(first.next.seat,first.seat)
 				local res=pack(Duel[first.name:sub(6)](unpack(first.args,1,first.args.n)))
@@ -649,7 +658,7 @@ end
 -- operation that uses the notes afterwards runs for each opponent, with the notes about that one.
 local notes=setmetatable({},{__mode="k"})
 local noting
-local register_flag,get_flag,has_flag,reset_flag=Card.RegisterFlagEffect,Card.GetFlagEffect,Card.HasFlagEffect,Card.ResetFlagEffect
+local register_flag,get_flag,reset_flag=Card.RegisterFlagEffect,Card.GetFlagEffect,Card.ResetFlagEffect
 function Card.RegisterFlagEffect(c,code,...)
 	local seat=Seat.Self() and Seat.Get()
 	local card_rules=seat and seat<ALL and Seat.Rules[c:GetOriginalCode()]
@@ -664,13 +673,9 @@ end
 local function noted(c,code)
 	return noting and noting.card==c and notes[c] and notes[c][code] and (notes[c][code][noting.seat] or 0)
 end
+-- (Card.HasFlagEffect of the helper files uses it too)
 function Card.GetFlagEffect(c,code,...)
 	return noted(c,code) or get_flag(c,code,...)
-end
-function Card.HasFlagEffect(c,code,count,...)
-	local cur=noted(c,code)
-	if cur then return cur>=(count or 1) end
-	return has_flag(c,code,count,...)
 end
 function Card.ResetFlagEffect(c,code,...)
 	if noted(c,code) then
@@ -751,7 +756,8 @@ local function limit_mixed_groups()
 	if not select_group then return end
 	mixed_groups_limited=true
 	function Auxiliary.SelectUnselectGroup(g,e,tp,minc,maxc,rescon,chk,...)
-		local card_rules=e and Seat.Self() and Seat.Rules[e:GetHandler():GetOriginalCode()]
+		-- some scripts give a number instead of the effect
+		local card_rules=type(e)=="userdata" and Seat.Self() and Seat.Rules[e:GetHandler():GetOriginalCode()]
 		if not card_rules or not card_rules.mixed then return select_group(g,e,tp,minc,maxc,rescon,chk,...) end
 		local sg=select_group(g,e,tp,minc,maxc,one_opponent(rescon),chk,...)
 		if chk~=0 and Seat.Get()>=ALL and Seat.CanAsk() then

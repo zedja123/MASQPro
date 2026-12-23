@@ -1150,6 +1150,15 @@ def master_ogre_limit_only_for_the_player_with_face_up_monsters():
 	eq(offers[:1], [[(1, WARWOLF), (6, WARWOLF)]], "monsters that can be attacked")
 
 
+@ground
+def nazuki_target_on_any_field_without_declaring_an_opponent():
+	d = scene((41525660, 0, "mzone", 0), (WARWOLF, 6, "mzone", 2), (WARWOLF, 1, "mzone", 2))
+	p = stage(d, Play([41525660], select_card=lambda duel, m: resp_cards([[c["con"] for c in m.data["cards"]].index(6)])))
+	eq(p.asked, [], "asked")
+	moves = [m.data for m in d.messages if m.name == "MOVE" and m.data["prev"]["loc"] == 4]
+	eq([(x["cur"]["con"], abs(x["cur"]["seq"] - 2)) for x in moves], [(6, 1)], "moves")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0

@@ -1080,8 +1080,15 @@ LUA_FUNCTION(CheckActivateEffect) {
 	tevent pe;
 	for(const auto& eit : self->field_effect) {
 		effect* peffect = eit.second;
-		if((peffect->type & EFFECT_TYPE_ACTIVATE)
-		        && pduel->game_field->check_event_c(peffect, pduel->game_field->core.reason_player, neglect_con, neglect_cost, copy_info, &pe)) {
+		if(!(peffect->type & EFFECT_TYPE_ACTIVATE))
+			continue;
+		// the effect that takes this one over is about an opponent already: this one will be about the same
+		const auto bound = peffect->bound_opponent;
+		if(pduel->game_field->table.multi && pduel->lua->view.bound())
+			peffect->bound_opponent = pduel->lua->view.opponent;
+		const bool usable = pduel->game_field->check_event_c(peffect, pduel->game_field->core.reason_player, neglect_con, neglect_cost, copy_info, &pe);
+		peffect->bound_opponent = bound;
+		if(usable) {
 			if(!copy_info || (peffect->code == EVENT_FREE_CHAIN)) {
 				interpreter::pushobject(L, peffect);
 				return 1;

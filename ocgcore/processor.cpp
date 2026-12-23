@@ -3713,6 +3713,10 @@ bool field::process(Processors::AddChain& arg) {
 			clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, FALSE, FALSE, FALSE, touched);
 			if(!clit.opponents)
 				clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, TRUE, FALSE, FALSE, touched);
+			// "1 monster on the field": the script handles the number of its controller, whoever that is
+			if((touched & seat_view::HARD) && rule == seat_rule::NONE && clit.opponents == opponents_mask(clit.triggering_player)
+			   && clit.triggering_effect->is_about_nobody(clit.triggering_player, clit.evt))
+				touched = seat_view::SOFT;
 			if(rule == seat_rule::EVERYONE)
 				clit.opponent = seat_view::ALL;
 			else if(acting != PLAYER_NONE && (!touched || (clit.opponents >> acting & 1)))
