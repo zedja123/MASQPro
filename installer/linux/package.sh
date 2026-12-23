@@ -14,6 +14,8 @@ fill() { # <root of the package>
 	mkdir -p "$1/usr/lib/masqpro" "$1/usr/share/applications" "$1/usr/share/icons/hicolor/256x256/apps" "$1/usr/share/doc/masqpro"
 	cp -r "$GAME" "$1/usr/lib/masqpro/game"
 	install -m 755 "$PROGRAM" "$1/usr/lib/masqpro/game/MASQPro"
+	# Otherwise the first start asks about the experimental Wayland backend.
+	echo 'useWayland = 0' >> "$1/usr/lib/masqpro/game/config/system.conf"
 	install -m 755 "$HERE/masqpro.sh" "$1/usr/lib/masqpro/masqpro.sh"
 	cp "$HERE/masqpro.desktop" "$1/usr/share/applications/"
 	cp "$HERE/../masqpro.png" "$1/usr/share/icons/hicolor/256x256/apps/masqpro.png"
@@ -35,7 +37,7 @@ Priority: optional
 Maintainer: zedja123 <zedja123@users.noreply.github.com>
 Homepage: https://github.com/zedja123/MASQPro
 Installed-Size: $(du -sk "$WORK/deb/usr" | cut -f1)
-Depends: libc6 (>= 2.27), libgl1, libx11-6, libxxf86vm1, xdg-utils
+Depends: libc6 (>= 2.27), libgl1, libx11-6, xdg-utils
 Recommends: mono-runtime, libmono-system-core4.0-cil, libmono-system-data4.0-cil, libmono-system-runtime-serialization4.0-cil, libmono-system-xml4.0-cil, libsqlite3-0
 Description: Duel simulator with custom cards, Domain and Genesys
  MASQPro is a fork of EDOPro. The recommended packages run the computer opponent.

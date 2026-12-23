@@ -87,7 +87,8 @@ extern "C" int real_main(int argc, epro::path_char** argv) {
 		while((pid = waitpid(-1, &status, WNOHANG)) > 0);
 	};
 	sigemptyset(&sa.sa_mask);
-	sa.sa_flags = 0;
+	// Without SA_RESTART the end of a child, such as xdg-mime at the start, interrupts the download of a repository.
+	sa.sa_flags = SA_RESTART;
 	(void)sigaction(SIGCHLD, &sa, 0);
 #endif //EDOPRO_POSIX
 	cli_args = ParseArguments(argc, argv);

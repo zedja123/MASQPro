@@ -143,7 +143,7 @@ jobs:
         ARCH: x64
         PREMAKE_VERSION: 5.0.0-beta1
         VCPKG_ROOT: /src/vcpkg
-        # Nothing is there yet, so it offers no update. MASQPro.zip of update.json is only for Windows.
+        # It offers no update yet. MASQPro.zip of update.json is only for Windows.
         UPDATE_URL: https://zedja123.github.io/MASQPro/updates/update-linux.json
       run: |
         docker run --rm -v "$PWD:/src" -w /src -e VCPKG_CACHE_7Z_URL=$DEPENDENCIES_BASE_URL/installed_x64-linux.7z \
@@ -179,6 +179,7 @@ jobs:
         path: program
     - name: Package
       run: |
+        sudo apt-get install -qy desktop-file-utils > /dev/null
         curl -fsSL --retry 5 -o appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage
         chmod +x appimagetool
         APPIMAGETOOL=$PWD/appimagetool ./installer/linux/package.sh game program/MASQPro out
@@ -195,6 +196,8 @@ jobs:
         include:
         - { name: macos-x64, package: installed_x64-osx-cctools.7z, clang: x86_64-macosx, tools: x86_64, arch: x64, os: macosx, rt: osx }
         - { name: macos-arm64, package: installed_aarch64-osx-cctools.7z, clang: arm64-macosx, tools: arm, arch: arm64, os: macosx, rt: osx }
+        - { name: ios-arm64, package: installed_aarch64-ios-cctools.7z, clang: arm64-iphoneos, tools: arm, arch: arm64, os: ios, rt: ios, triplet: arm64-ios }
+        - { name: ios-simulator, package: installed_x64-iossim-cctools.7z, clang: x86_64-iphonesimulator, tools: x86_64, arch: x64-iossim, os: ios, rt: iossim, triplet: x64-iossim }
     runs-on: ubuntu-22.04
     env:
       TRAVIS_OS_NAME: linux
@@ -204,6 +207,8 @@ jobs:
       CC: /opt/cctools/bin/${{ matrix.clang }}-clang
       CXX: /opt/cctools/bin/${{ matrix.clang }}-clang++
       AR: /opt/cctools/bin/${{ matrix.tools }}-apple-darwin11-ar
+      RANLIB: /opt/cctools/bin/${{ matrix.tools }}-apple-darwin11-ranlib
+      VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
       LDFLAGS: /opt/cctools/darwin/libclang_rt.${{ matrix.rt }}.a
       # The updater can't replace an app.
       NO_UPDATES: 1
@@ -212,9 +217,9 @@ jobs:
     - name: Download cctools
       run: |
         cd /opt
-        curl -fsSL --retry 5 https://github.com/edo9300/cctools-build/releases/download/preview/cctools.tar.xz | tar xJ
+        curl -fsSL --retry 5 https://github.com/edo9300/cctools-build/releases/download/preview/cctools${{ matrix.os == 'ios' && '-ios' || '' }}.tar.xz | tar xJ
         cd cctools/bin
-        ln -s x86_64-apple-darwin11-lipo lipo
+        ln -s ${{ matrix.os == 'ios' && 'arm' || 'x86_64' }}-apple-darwin11-lipo lipo
         ln -s llvm-install-name-tool install_name_tool
     - name: Build
       run: |
@@ -232,6 +237,8 @@ jobs:
         if-no-files-found: error
   macOS:
     needs: [Windows, Apple-program]
+    # A failure of iOS must not stop macOS.
+    if: ${{ !cancelled() && needs.Windows.result == 'success' }}
     runs-on: macos-15
     steps:
     - uses: actions/checkout@v6
@@ -250,6 +257,7 @@ jobs:
         if-no-files-found: error
   macOS-start:
     needs: macOS
+    if: ${{ !cancelled() && needs.macOS.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -279,4 +287,46 @@ jobs:
       if: always()
       with:
         name: ${{ matrix.os }}-start
+        path: shots
+  iOS:
+    needs: [Windows, Apple-program]
+    if: ${{ !cancelled() && needs.Windows.result == 'success' }}
+    # The simulator program is for Intel.
+    runs-on: macos-15-intel
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/download-artifact@v4
+      with:
+        path: parts
+    - name: Package
+      run: |
+        ./installer/ios/package.sh parts/game parts/ios-arm64/MASQPro out
+        ls -l out
+    - uses: actions/upload-artifact@v6
+      with:
+        name: ios
+        path: out
+        if-no-files-found: error
+    - name: Start in the simulator
+      run: |
+        mkdir shots
+        ./installer/ios/package.sh parts/game parts/ios-simulator/MASQPro sim simulator
+        device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\([0-9A-F-]{36}' | grep -oE '[0-9A-F-]{36}$')
+        xcrun simctl boot "$device"
+        xcrun simctl bootstatus "$device"
+        xcrun simctl install "$device" sim/MASQPro.app
+        xcrun simctl launch --stdout="$PWD/shots/output.txt" --stderr="$PWD/shots/errors.txt" "$device" io.github.zedja123.masqpro
+        for i in 1 2 3; do
+          sleep 25
+          xcrun simctl io "$device" screenshot shots/start-$i.png || true
+        done
+        documents=$(xcrun simctl get_app_container "$device" io.github.zedja123.masqpro data)/Documents
+        ls -la "$documents" "$documents/repositories" || true
+        cp "$documents"/*.log ~/Library/Logs/DiagnosticReports/MASQPro* shots/ 2>/dev/null || true
+        cat shots/*.txt
+        xcrun simctl spawn "$device" launchctl list | grep -i masqpro
+    - uses: actions/upload-artifact@v6
+      if: always()
+      with:
+        name: ios-start
         path: shots
