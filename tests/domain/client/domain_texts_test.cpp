@@ -2,7 +2,9 @@
 //   python3 tools/domain_text/domain_text.py build --cdb cards.cdb --cards all --out domain-texts.cdb
 //   TEST=domain_texts_test bash run_dmz_ui_test.sh <build root> <cards.cdb> <domain-texts.cdb>
 #include <cstdio>
+#include <string>
 #include <sqlite3.h>
+#include "bufferio.h"
 #include "data_manager.h"
 #include "text_types.h"
 #include "utils.h"
@@ -28,7 +30,9 @@ int main(int argc, char* argv[]) {
 		++expected;
 		const auto code = static_cast<uint32_t>(sqlite3_column_int64(stmt, 0));
 		const epro::stringview text{ reinterpret_cast<const char*>(sqlite3_column_text(stmt, 1)), static_cast<size_t>(sqlite3_column_bytes(stmt, 1)) };
-		if(manager.GetDomainText(code) != text) {
+		// decoded as the card panel does it: the texts have no null character at their end
+		const auto shown = manager.GetDomainText(code);
+		if(shown != text || BufferIO::DecodeUTF8(shown) != BufferIO::DecodeUTF8(std::string{ text })) {
 			++different;
 			printf("different: %u\n", code);
 		}
