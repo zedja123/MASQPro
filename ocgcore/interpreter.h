@@ -94,6 +94,7 @@ public:
 	uint8_t bind_opponent{ PLAYER_NONE };
 	// how the last function called used its opponent
 	uint8_t last_touched{ 0 };
+	uint8_t last_opponent{ seat_view::ALL };	// of the last operation that ended
 	std::unordered_map<int32_t, seat_view> coroutine_views;
 
 	interpreter(duel* pd, const OCG_DuelOptions& options, bool& valid_lua_lib);

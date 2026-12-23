@@ -3039,6 +3039,12 @@ void field::calculate_battle_damage(effect** pdamchange, card** preason_card, st
 			if(a > d) {
 				effect_set eset;
 				core.attacker->filter_effect(EFFECT_PIERCE, &eset);
+				if(table.multi) {
+					// "while your LP is higher than your opponent's": the opponent who would take the damage
+					eset.erase(std::remove_if(eset.begin(), eset.end(), [&](effect* peff) {
+						return !peff->is_available(battle_seat(peff->get_handler_player()));
+					}), eset.end());
+				}
 				if(eset.size()) {
 					pierce = true;
 					uint8_t dp[SEAT_SLOTS] = {};
@@ -4662,6 +4668,10 @@ bool field::process(Processors::RefreshLoc& arg) {
 		if(disabled_locations == 0)
 			disabled_locations = 0x80;
 		if(table.multi) {
+			// the zones are those of the opponent chosen by the operation
+			const auto opponent = pduel->lua->last_opponent;
+			if(is_seat(opponent) && opponent != arg.current_disable_field_effect->get_handler_player())
+				arg.current_disable_field_effect->bound_opponent = opponent;
 			arg.current_disable_field_effect->value = disabled_locations;
 			add_disabled_locations(arg.current_disable_field_effect, disabled_locations);
 		} else if(arg.current_disable_field_effect->get_handler_player() == 0) {

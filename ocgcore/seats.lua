@@ -337,7 +337,7 @@ local function fitting(name,f,...)
 end
 
 local ring
-local ring_call
+local ring_call,copied
 
 -- "The opponent of that player" (1-p) when that player is not "me" nor "my opponent": a negative number.
 -- That player chooses who it is, once for each time an effect resolves.
@@ -482,6 +482,26 @@ function Seat.Again(f)
 	end
 end
 
+-- Two runs never share a group: a script adds cards to its own
+copied=function(res)
+	local new=pack(unpack(res,1,res.n))
+	for i=1,res.n do
+		if is_group(res[i]) then new[i]=res[i]:Clone() end
+	end
+	return new
+end
+-- What a player shows is seen by everyone, once
+local function show_cards(f,viewer,cards,...)
+	local shown=ring.shown
+	Seat.Pause("move","Duel.ConfirmCards",pack(viewer,cards,...))
+	local new=Group.CreateGroup()
+	for card in (is_group(cards) and cards or Group.FromCards(cards)):Iter() do
+		if not shown[card] then new:AddCard(card) end
+		if viewer==1 then shown[card]=true end
+	end
+	if #new>0 then f(viewer,new,...) end
+end
+
 -- Effects that compare one card of each player: all the cards are compared at once, and each run only
 -- moves the card of its own player
 local own_moves={["Duel.SendtoHand"]=true,["Duel.SendtoGrave"]=true,["Duel.Remove"]=true,["Duel.Destroy"]=true}
@@ -498,6 +518,7 @@ function ring_call(name,f,spec,...)
 			return field_call[name](f,...)
 		end
 	end
+	if name=="Duel.ConfirmCards" then return show_cards(f,...) end
 	local choice=choices[name]
 	if not choice and not moves[name] then return f(...) end
 	local key=name
@@ -515,19 +536,19 @@ function ring_call(name,f,spec,...)
 		res=pack(f(...))
 		local paid=run.next.paid
 		paid[key]=paid[key] or {}
-		paid[key][run.mirrored[key]]=res
+		paid[key][run.mirrored[key]]=copied(res)
 		return unpack(res,1,res.n)
 	end
 	local own=run.own
 	own[key]=own[key] or {}
 	local paid=run.paid[key] and run.paid[key][#own[key]+1]
 	if paid then
-		table.insert(own[key],paid)
-		return unpack(paid,1,paid.n)
+		table.insert(own[key],copied(paid))
+		return unpack(copied(paid),1,paid.n)
 	end
 	local res=Seat.Pause(choice and "choice" or "move",name,pack(...))
 	if not res then res=pack(f(...)) end
-	table.insert(own[key],res)
+	table.insert(own[key],copied(res))
 	return unpack(res,1,res.n)
 end
 
@@ -625,9 +646,20 @@ end
 function Group.GetClassCount(g,f,...)
 	return f==Card.GetControler and fields[Seat.Running()] and one_of_each(g) and 2 or class_count(g,f,...)
 end
+-- "from both GYs": of every opponent
+local any_card=Group.IsExists
+function Group.IsExists(g,f,count,ex,...)
+	local named=false
+	for i=1,select("#",...) do named=named or (select(i,...))==1 end
+	if not named or not fields[Seat.Running()] then return any_card(g,f,count,ex,...) end
+	return field_call["Group.IsExists"](any_card,g,f,count,ex,...)
+end
 -- Auxiliary.SelectUnselectGroup for 2 cards of different players, or for the same number of each
 local function select_of_each(select_group,g,e,tp,minc,maxc,rescon,chk,seltp,hintmsg,finishcon,...)
 	local thread,count=Seat.Running(),#Seat.Players()
+	local most,all_owners,all_seats=math.huge,controllers(g)
+	-- nobody can give more cards than the player with the fewest (without this the search takes forever)
+	for _,n in pairs(all_seats) do most=all_owners==count and math.min(most,n) or 0 end
 	local function fits(sg,...)
 		local owners,seats=controllers(sg)
 		if maxc==2 then
@@ -638,6 +670,9 @@ local function select_of_each(select_group,g,e,tp,minc,maxc,rescon,chk,seltp,hin
 			local res=rescon(sg,...)
 			fields[thread]=nil
 			return res
+		end
+		for _,n in pairs(seats) do
+			if n>most then return false,true end
 		end
 		if owners<count then return false end
 		for _,n in pairs(seats) do
@@ -718,6 +753,29 @@ local function everyone(f)
 		local res=pack(f(...))
 		symmetric[thread]=nil
 		return unpack(res,1,res.n)
+	end
+end
+-- "Both players send cards from their Extra Deck to the GY": each opponent's part comes from their own cards
+for _,name in ipairs{"Select","FilterSelect","RandomSelect"} do
+	local f=Group[name]
+	Group[name]=function(g,...)
+		if not symmetric[Seat.Running()] or not Seat.Self() or Seat.Get()<ALL then return f(g,...) end
+		local seats,count={},0
+		for card in g:Iter() do
+			local seat=Seat.Decode(card:GetControler())
+			if seat==Seat.Self() then return f(g,...) end
+			if not seats[seat] then seats[seat],count=true,count+1 end
+		end
+		if count<2 then return f(g,...) end
+		local opponent,res=Seat.Get(),Group.CreateGroup()
+		for _,seat in ipairs(Seat.Opponents()) do
+			if seats[seat] then
+				Seat.Set(seat)
+				res:Merge(f(g:Filter(function(c) return Seat.Decode(c:GetControler())==seat end,nil),...))
+			end
+		end
+		Seat.Set(opponent)
+		return res
 	end
 end
 -- "Your opponent ..., then each player ...": the effect is about the chosen opponent up to the "then"
@@ -889,12 +947,12 @@ local function compare_cards()
 		return f(c)
 	end
 end
-function Seat.Together(f,around,refusal,own_part,compare)
+function Seat.Together(f,around,refusal,own_part,compare,delays)
 	return function(e,...)
 		if ring or not Seat.Self() then return f(e,...) end
 		local previous,seats=Seat.Get(),Seat.Players()
 		local me=seats[1]
-		local cur={refusal=refusal,compare=compare}
+		local cur={refusal=refusal,compare=compare,shown={},later={},delays=delays}
 		local runs={}
 		for i,seat in ipairs(seats) do
 			runs[i]={seat=seat,thread=Seat.Thread(f),own={},mirrored={},paid={}}
@@ -958,7 +1016,7 @@ function Seat.Together(f,around,refusal,own_part,compare)
 				if run.wait=="choice" then advance(run) return true end
 				if run.wait=="mirror" then
 					local done=run.next.own[run.name]
-					if done and done[run.args] then advance(run,done[run.args]) return true end
+					if done and done[run.args] then advance(run,copied(done[run.args])) return true end
 				end
 			end
 			for _,run in ipairs(runs) do
@@ -982,6 +1040,9 @@ function Seat.Together(f,around,refusal,own_part,compare)
 				return #waiting>0
 			end
 			local first=moving[1]
+			for _,run in ipairs(moving) do
+				if run.name=="Duel.ConfirmCards" and run.args[1]==1 then advance(run) return true end
+			end
 			if compare then
 				-- nobody goes on with the next cards before everyone is done with these
 				local breaking=true
@@ -1039,11 +1100,42 @@ function Seat.Together(f,around,refusal,own_part,compare)
 	end
 end
 
+-- What each run of such an effect leaves for a later phase ("during the End Phase, both players add to their hands
+-- the card their opponent banished") happens together too: a single effect, that does the part of each player
+local function delayed(e)
+	local run=ring.run
+	local count=(run.delayed or 0)+1
+	run.delayed=count
+	local later=ring.later[count]
+	if later then later[run.seat]=e return true end
+	later={[run.seat]=e}
+	ring.later[count]=later
+	local condition,operation,ready=e:GetCondition(),e:GetOperation(),{}
+	e:SetCondition(function(_,_,...)
+		local opponent,me,seats,found=Seat.Get(),Seat.Self(),Seat.Players(),false
+		for i,seat in ipairs(seats) do
+			Seat.Set(seats[i%#seats+1],seat)
+			ready[seat]=later[seat] and (not condition or condition(later[seat],0,...))
+			found=found or ready[seat]
+		end
+		Seat.Set(opponent,me)
+		return found
+	end)
+	local together=Seat.Together(function(_,...)
+		local seat=Seat.Self()
+		if ready[seat] then operation(later[seat],...) end
+	end,false,false,true)
+	Seat.ByFunction[together]=2
+	e:SetOperation(together)
+	return false
+end
+
 -- An effect given to a player is a single object: each opponent gets a copy
 -- (rule "chosen": what it leaves for a later phase is about the opponent declared for the effect)
 local same_opponent=setmetatable({},{__mode="k"})
 local register=Duel.RegisterEffect
 function Duel.RegisterEffect(e,player,...)
+	if ring and ring.delays and player==0 and e:GetOperation() and e:IsHasType(EFFECT_TYPE_CONTINUOUS) and delayed(e) then return end
 	local opponent=Seat.Get()
 	if opponent<ALL and Seat.Self() and same_opponent[e:GetOperation()] then Seat.Touch() end
 	if opponent<ALL or not Seat.Self() then return register(e,player,...) end
@@ -1213,10 +1305,26 @@ function Seat.One(f)
 	end
 end
 
+-- "If both players have 5 or more monsters in their GYs": every opponent
+function Seat.Every(f)
+	return function(...)
+		local chk=select(9,...)
+		if not Seat.Self() or chk and chk~=0 then return f(...) end
+		local opponent,res=Seat.Get(),nil
+		for _,seat in ipairs(Seat.Opponents()) do
+			Seat.Set(seat)
+			res=f(...)
+			if not res then break end
+		end
+		Seat.Set(opponent)
+		return res
+	end
+end
+
 -- The function with the rule of its card
 local function with_rule(f,rule,card_rules)
 	if rule=="condition_alone" or rule=="alone" then f=Seat.EachAlone(f,rule=="condition_alone",card_rules.masks) end
-	if rule=="around" or rule=="together" then f=Seat.Together(f,rule=="around") end
+	if rule=="around" or rule=="together" then f=Seat.Together(f,rule=="around",false,false,false,true) end
 	if rule=="compare" or rule=="compare_numbers" then f=Seat.Together(f,false,false,false,rule=="compare" and "all" or "numbers") end
 	if rule=="own_part" then f=Seat.Together(f,false,false,true) end
 	if rule=="or_around" then f=Seat.Together(f,true,true) end
@@ -1232,6 +1340,7 @@ local function with_rule(f,rule,card_rules)
 	if rule=="sum" then f=Seat.Sum(f,math.tointeger(tonumber(card_rules.max))) end
 	if rule=="field_pairs" then f=Seat.FieldPairs(f) end
 	if rule=="one" then f=Seat.One(f) end
+	if rule=="every" then f=Seat.Every(f) end
 	if rule=="chosen" then same_opponent[f]=true end
 	if rules[rule] then Seat.ByFunction[f]=rules[rule] end
 	return f
@@ -1246,7 +1355,7 @@ for _,name in ipairs{"SetCondition","SetOperation","SetTarget","SetValue"} do
 			local rule=card_rules and card_rules["line_"..line]
 			if rule then f=with_rule(f,rule,card_rules) end
 			-- the operation of a Fusion or Ritual Summon, written in the helper files
-			local summoning=name=="SetOperation" and file:find("^proc_") and Seat.Rules[e:GetOwner():GetOriginalCode()]
+			local summoning=name=="SetOperation" and file:find("proc_") and Seat.Rules[e:GetOwner():GetOriginalCode()]
 			if summoning and summoning.summon=="activation" then Seat.ByFunction[f]=rules.activation end
 		end
 		return set(e,f,...)

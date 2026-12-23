@@ -233,8 +233,8 @@ LUA_FUNCTION(GetLinkedZone) {
 	auto cp = lua_get_player(L, 2, self->current.controler);
 	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
-	else
-		lua_pushinteger(L, zone);
+	else // (with more players, only those in front of each other share columns and Link Arrows)
+		lua_pushinteger(L, cp != self->current.controler && pduel->game_field->table.multi ? 0 : zone);
 	return 1;
 }
 LUA_FUNCTION(GetFreeLinkedZone) {
@@ -242,8 +242,8 @@ LUA_FUNCTION(GetFreeLinkedZone) {
 	auto cp = lua_get_player(L, 2, self->current.controler);
 	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
-	else
-		lua_pushinteger(L, zone);
+	else // (with more players, only those in front of each other share columns and Link Arrows)
+		lua_pushinteger(L, cp != self->current.controler && pduel->game_field->table.multi ? 0 : zone);
 	return 1;
 }
 LUA_FUNCTION(GetMutualLinkedGroup) {
@@ -264,8 +264,8 @@ LUA_FUNCTION(GetMutualLinkedZone) {
 	auto cp = lua_get_player(L, 2, self->current.controler);
 	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
-	else
-		lua_pushinteger(L, zone);
+	else // (with more players, only those in front of each other share columns and Link Arrows)
+		lua_pushinteger(L, cp != self->current.controler && pduel->game_field->table.multi ? 0 : zone);
 	return 1;
 }
 LUA_FUNCTION(IsLinked) {
@@ -302,8 +302,8 @@ LUA_FUNCTION(GetColumnZone) {
 	uint32_t zone = self->get_column_zone(loc, left, right);
 	if(cp != self->current.controler && cp == pduel->game_field->facing_seat(self->current.controler))
 		lua_pushinteger(L, (((zone & 0xffff) << 16) | (zone >> 16)));
-	else
-		lua_pushinteger(L, zone);
+	else // (with more players, only those in front of each other share columns and Link Arrows)
+		lua_pushinteger(L, cp != self->current.controler && pduel->game_field->table.multi ? 0 : zone);
 	return 1;
 }
 LUA_FUNCTION(IsAllColumn) {

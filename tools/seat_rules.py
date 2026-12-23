@@ -26,6 +26,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   or_around      the same, where cards then go from one player to another
   all_everyone   one operation for "your opponent" and for "both players": everyone when it is about PLAYER_ALL
   facing      about a column of the opponent: the player in front
+  every       a condition about both players: every opponent has to meet it
   own_part    "each player ... for each of the cards they controlled": each player only does the part of the
               script about themselves
   apart       an effect that isn't activated ("each time your opponent ...") and does something to
@@ -237,6 +238,28 @@ def turn_player_first(body):
 	for v in set(re.findall(r"local (\w+)\s*=\s*Duel\.GetTurnPlayer\(\)", body)):
 		body = opponent_by_name(re.sub(rf"\b{v}\b", "tp", body))
 	return body
+
+
+BOTH_MEET = re.compile(r"\b(?:both|all) players (?:have|control)\b", re.I)
+
+
+def checked(target):
+	"""What a target function checks before the activation."""
+	return "".join(re.findall(r"\bif chk==0 then(.*?)\bend\b", target, re.S))
+
+
+def checks_both(check):
+	"""Whether a condition asks the same of tp and of 1-tp."""
+	def alike(text):
+		text = re.sub(r"\btp,0,(LOCATION[\w|+]*)", r"tp,\1,0", text.replace("1-tp", "tp"))
+		return re.sub(r"\s|^return|\bend$", "", text.strip())
+	for sentence in re.findall(r"return ([^\n]*(?:\n\s*and [^\n]*)*)", check):
+		if " or " in sentence:
+			continue
+		parts = re.split(r"\band\b|==(?!0)", sentence)
+		if any(a != b and alike(a) == alike(b) for i, a in enumerate(parts) for b in parts[:i]):
+			return True
+	return False
 
 
 def helpers_for_each(op):
@@ -478,6 +501,13 @@ def classify(card):
 				rule = "or_everyone"
 		if rule and rules.setdefault(name, rule) != rule:
 			notes.append(f"{name}: {rules[name]} or {rule}, depending on the effect")
+		# "if both players have 5 or more monsters in their GYs"
+		for part in ("Condition", "Target"):
+			n = re.fullmatch(r"s\.(\w+)", effect.get(part, ""))
+			if n and n.group(1) not in rules and (part == "Condition" and BOTH_MEET.search(card.text) or rule in ("around", "together", "everyone")):
+				looks = opponent_by_name(card.functions.get(n.group(1), ""))
+				if checks_both(looks if part == "Condition" else checked(looks)):
+					rules[n.group(1)] = "every"
 	# "that effect becomes 'each player draws 1 card'"
 	for name in re.findall(r"ChangeChainOperation\([^()]*,s\.(\w+)\)", card.source):
 		op = turn_player_first(card.body(name))

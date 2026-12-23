@@ -3489,6 +3489,9 @@ uint8_t field::battle_seat(uint8_t p) const {
 		return attacking;
 	if(p != defending && is_seat(defending))
 		return defending;
+	// an attack that was moved to a monster of the attacking player is still a battle with the player who was attacked
+	if(p != core.attacked_player && is_seat(core.attacked_player))
+		return core.attacked_player;
 	return next_seat(p);
 }
 uint8_t field::opponent_of(uint8_t p, effect* peffect) const {

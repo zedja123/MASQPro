@@ -1600,6 +1600,368 @@ def lists_with_a_value_for_each_player():
 	eq(sorted({x for x in d.script_log if x.startswith("LIST")}), [f"LIST {p} {1 << p}" for p in SEATS], "lists")
 
 
+# The examples of the rulebook that aren't tested above (pp. 11 to 19)
+POT, COMPULSORY, KUNOZAN = 55144522, 94192409, 11384280   # KUNOZAN is Cannon Soldier
+
+
+def query(d, *expressions):
+	"""Values of Lua expressions, with the numbers of the seats."""
+	before = len(d.script_log)
+	d.lua(" ".join(f"Debug.Message(tostring({x}))" for x in expressions))
+	return d.script_log[before:]
+
+
+def mine(what, loc="LOCATION_MZONE"):
+	return f"Duel.GetFieldGroup(0,{loc},0):Filter(Card.IsCode,nil,{what}):GetFirst()"
+
+
+def summoned(code, how="0", loc="LOCATION_HAND"):
+	"""That monster of seat 0 is Special Summoned in the first Standby Phase, as if by `how`."""
+	return IN_STANDBY % f"Duel.SpecialSummon({mine(code, loc)},{how},tp,tp,true,true,POS_FACEUP)"
+
+
+def codes_only(*wanted):
+	"""Picks the wanted cards when they are there."""
+	def pick(duel, m):
+		found = [i for i, c in enumerate(m.data["cards"]) if c["code"] in wanted]
+		return resp_cards(found[:m.data["max"]]) if len(found) >= max(m.data["min"], 1) else None
+	return pick
+
+
+def cards_of(*seats):
+	"""Picks a card of the first of those seats that has one there."""
+	def pick(duel, m):
+		found = [i for s in seats for i, c in enumerate(m.data["cards"]) if c["con"] == s]
+		return resp_cards(found[:m.data["min"] or 1]) if found else None
+	return pick
+
+
+def attack(code, target, *cards, **handlers):
+	"""Seat 7 attacks a monster of seat `target` with its monster."""
+	d = scene(*cards)
+	d.start()
+	p = Play([], turn=7, battle=True, attack=code, select_card=cards_of(target), **handlers)
+	return d, p
+
+
+def runs_to_next_turn(d, p, turns=1):
+	d.run(p, max_prompts=400, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > turns)
+	finish(d)
+
+
+@rulebook
+def columns_are_about_the_player_in_front():
+	"""p. 11. Mekk-Knight Purple Nightfall, and Kuro-Obi Karate Spirit and Prey of the Jirai Gumo for effects about "your opponent"."""
+	for seat, there in ((1, False), (6, False), (7, True)):
+		d = scene((28692962, 0, "hand"), (WARWOLF, seat, "mzone", 2), (JAR, seat, "szone", 2, 8))
+		eq(28692962 in offered(d, Play([]), key="spsummon"), there, f"Purple Nightfall, two cards of seat {seat} in a column")
+	d = scene((79176962, 0, "mzone", 2), (FILLER, 0, "hand"), *[(JAR, s, "szone", i, 10) for s in (1, 6, 7) for i in range(5)])
+	p = play(d, Play([79176962]))
+	eq((p.asked, spells(d)), ([], {0: 0, 1: 5, 6: 5, 7: 4}), "Fantastic Striborg: asked, and Spells and Traps left")
+
+
+@rulebook
+def vassal_token_stays_when_its_owner_is_removed():
+	"""p. 12, Mithra the Thunder Vassal."""
+	d = scene((22404675, 0, "hand"), *one_each(seats=(1, 6, 7)))
+	p = play(d, Play([22404675], opponent=6))
+	eq((p.asked, monsters(d)), ([(0, [1, 6, 7])], {0: 1, 1: 1, 6: 2, 7: 1}), "asked, and monsters with the Token")
+	d.lua("Duel.SetLP(0,0)")
+	d.run(Play([], turn=1), max_prompts=20)
+	eq((list(d.eliminated()), monsters(d)), ([0], {0: 0, 1: 1, 6: 2, 7: 1}), "after its owner lost")
+
+
+@rulebook
+def eradicator_epidemic_virus_affects_one_opponent():
+	"""p. 13. It goes on after its player is removed."""
+	d = scene((54974237, 0, "szone", 0, 10), (46986414, 0, "mzone"), *[(POT, s, "hand") for s in (1, 6, 7)], *[(POT, s, "szone", 0, 10) for s in (1, 6, 7)], (POT, 6, "deck"))
+	p = Play([54974237], opponent=6)
+	play(d, p)
+	eq((p.asked, {s: len(d.cards(s, "grave")) for s in (1, 6, 7)}), ([(0, [1, 6, 7])], {1: 0, 6: 2, 7: 0}), "asked, and Spells destroyed")
+	d.lua("Duel.SetLP(0,0)")
+	runs_to_next_turn(d, Play([], turn=-1), 3)
+	eq((list(d.eliminated()), len(d.cards(6, "grave"))), ([0], 3), "the player of the Virus is out, and the Spell that was drawn")
+
+
+@rulebook
+def zaborg_sends_cards_of_every_extra_deck():
+	"""p. 14."""
+	d = scene((87602890, 0, "hand"), (WARWOLF, 0, "mzone", 0), (WARWOLF, 0, "mzone", 1), *[(23995346, s, "extra") for s in SEATS for _ in range(10)])
+	play(d, Play([87602890]))
+	eq(fields(d, "extra"), dict.fromkeys(SEATS, 2), "Extra Decks after 8 cards each")
+
+
+@rulebook
+def gift_exchange_goes_around():
+	"""p. 15."""
+	marks = {0: 46986414, 1: 74677422, 6: 71625222, 7: 40640057}
+	d = scene((82257940, 0, "hand"), *[(c, s, "deck") for s, c in marks.items()], (FILLER, 0, "deck"))
+	d.start()
+	p = Play([82257940], select_card=codes_only(*marks.values()))
+	d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+	eq(fields(d, "removed"), dict.fromkeys(SEATS, 1), "banished")
+	runs_to_next_turn(d, p)
+	eq({s: [m for m in marks.values() if m in d.codes(s, "hand")] for s in SEATS}, {0: [marks[1]], 1: [marks[6]], 6: [marks[7]], 7: [marks[0]]}, "cards added to the hands")
+
+
+@rulebook
+def fossil_fusion_works_without_its_protection():
+	"""p. 15. The protection needs monsters from all the GYs."""
+	rock, skull = 13039848, 86520461   # Giant Soldier of Stone, Fossil Warrior Skull Bone
+	for players, protected in ((4, False), (3, False), (2, True)):
+		d = table(4)
+		for c, s, place in ((59419719, 0, "hand"), (skull, 0, "extra"), (rock, 0, "grave"), (WARWOLF, 1, "grave")):
+			d.add(c, s, place)
+		d.start()
+		for s in (7, 6)[:4 - players]:
+			d.lua(f"Duel.SetLP({s},0)")
+		p = Play([59419719])
+		d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+		finish(d)
+		eq(query(d, f"{mine(skull)}:IsHasEffect(EFFECT_CANNOT_BE_EFFECT_TARGET)~=nil"), [str(protected).lower()], f"protected with {players} players")
+
+
+@rulebook
+def primera_primus_destroys_one_card_of_a_chosen_opponent():
+	"""p. 15, "2 cards (1 on each field)"."""
+	d = scene((8841431, 0, "extra"), (JAR, 0, "szone", 0, 10), (61950680, 0, "grave"), *one_each(seats=(1, 6, 7)))
+	p = Play([], opponent=6, select_unselect_card=lambda duel, m: struct.pack("<ii", 1, len(m.data["select"]) - 1) if m.data["select"] else None)
+	stage(d, p, lua=summoned(8841431, "SUMMON_TYPE_SYNCHRO", "LOCATION_EXTRA"))
+	eq((p.asked, [monsters(d)[s] for s in (1, 6, 7)], monsters(d)[0] + spells(d)[0]), ([(0, [1, 6, 7])], [1, 0, 1], 1), "asked, monsters left, and own cards left")
+
+
+@rulebook
+def appropriate_counts_the_draws_of_every_opponent():
+	"""p. 16."""
+	d = scene((48539234, 0, "szone", 0, 10), (POT, 1, "hand"), (POT, 6, "hand"))
+	stage(d, Play([]), Play([POT], {0: 48539234}, turn=1), Play([POT], turn=6))
+	eq(len(d.cards(0, "hand")), 1 + 2, "cards drawn by its player")
+
+
+@rulebook
+def minor_goblin_official_hits_each_opponent():
+	"""p. 16. One opponent with 3000 LP is enough to activate it."""
+	d = scene((1918087, 0, "szone", 0, 10))
+	d.lua(" Duel.SetLP(6,3000)")
+	stage(d, Play([1918087]), *[Play([], turn=s) for s in (1, 6, 7)])
+	eq(d.lp(), {0: 8000, 1: 7500, 6: 2500, 7: 7500}, "LP")
+
+
+@rulebook
+def attacking_an_own_monster_is_still_a_battle_with_that_opponent():
+	"""pp. 16 and 17. Blue-Eyes Chaos MAX attacks seat 1, who changes the target with Attack Guidance Armor."""
+	chaos, armor = 55410871, 3103067
+	d, p = attack(chaos, 1, (chaos, 7, "mzone", 0), (WARWOLF, 7, "mzone", 1, 4), (WARWOLF, 1, "mzone"), (armor, 1, "szone", 0, 10), (WARWOLF, 0, "mzone"), (WARWOLF, 6, "mzone"))
+	p.handlers["select_chain"] = lambda duel, m: i32(1) if m.player == 1 and len(m.data["chains"]) == 2 else None
+	p.handlers["select_card"] = lambda duel, m: (cards_of(1) if m.player == 7 else cards_of(7))(duel, m)
+	d.run(p, max_prompts=150, until=lambda duel, m: p.done)
+	finish(d)
+	eq((d.lp(), monsters(d)), ({0: 8000, 1: 8000 - 2 * (4000 - 100), 6: 8000, 7: 8000}, {0: 1, 1: 1, 6: 1, 7: 1}), "LP and monsters")
+
+
+@rulebook
+def balerdroch_banishes_a_monster_of_anyone():
+	"""p. 18."""
+	doom, mezuki = 39185163, 92826944
+	d = scene((doom, 0, "mzone"), (mezuki, 0, "grave"), (doom, 0, "grave"), *one_each(seats=(1, 6, 7)), *[(WARWOLF, s, "grave") for s in (1, 6, 7)])
+	seen = []
+	def pick(duel, m):
+		seen.append({(c["con"], c["loc"]) for c in m.data["cards"]})
+		return cards_of(6)(duel, m)
+	play(d, Play([mezuki], {0: doom}, select_card=pick, select_option=lambda duel, m: i32(len(m.data["options"]) - 1)))
+	eq({(s, LOC[p]) for s in (1, 6, 7) for p in ("mzone", "grave")} | {(0, LOC["mzone"])} <= seen[-1], True, f"monsters that can be banished {seen}")
+	eq(fields(d, "removed"), {0: 1, 1: 0, 6: 1, 7: 0}, "banished, with Mezuki")
+
+
+@rulebook
+def diffusion_wave_motion_attacks_everyone():
+	"""p. 18."""
+	d = scene((87880531, 7, "hand"), (46986414, 7, "mzone"), *[(WARWOLF, s, "mzone", i) for s in (0, 1, 6) for i in range(2)])
+	d.start()
+	p = Play([87880531], turn=7, battle=True)
+	p.handlers["select_battlecmd"] = lambda duel, m: resp_idle(1, 0) if m.player == 7 and m.data["attack"] else None
+	d.run(p, max_prompts=300, until=lambda duel, m: p.done)
+	finish(d)
+	eq((p.asked, monsters(d)), ([], {0: 0, 1: 0, 6: 0, 7: 1}), "asked, and monsters left")
+
+
+@rulebook
+def rune_eyes_is_unaffected_by_every_opponent():
+	"""p. 18."""
+	rune, odd, poly = 1516510, 16178681, 24094653
+	for how, left in (("SUMMON_TYPE_PENDULUM", 1), ("0", 0)):
+		d = scene((rune, 0, "extra"), (odd, 0, "hand"), (46986414, 0, "hand"), (poly, 0, "hand"), (COMPULSORY, 1, "szone", 0, 10), (COMPULSORY, 7, "szone", 0, 10))
+		d.start()
+		d.lua(summoned(odd, how))
+		used = []
+		def respond(duel, m):
+			if m.player in (1, 7) and rune in duel.codes(0, "mzone") and m.data["chains"] and m.player not in used:
+				used.append(m.player)
+				return i32(0)
+		materials = lambda duel, m: struct.pack("<ii", 1, next((i for i, c in enumerate(m.data["select"]) if c["code"] in (odd, 46986414)), 0)) if m.data["select"] else None
+		p = Play([poly], select_card=codes_only(rune), select_chain=respond, select_unselect_card=materials)
+		d.run(p, max_prompts=150, until=lambda duel, m: p.done)
+		finish(d)
+		eq((sorted(used), d.codes(0, "mzone").count(rune)), ([1, 7], left), f"traps used on it, and Rune-Eyes left, material summoned as {how}")
+
+
+@rulebook
+def dark_magic_expanded_is_about_every_opponent():
+	"""p. 18."""
+	expanded, magician = 111280, 46986414
+	d = scene((expanded, 0, "hand"), (magician, 0, "mzone"), (magician, 0, "grave"), (magician, 0, "grave"), (POT, 0, "hand"), *[(COMPULSORY, s, "szone", 0, 10) for s in (1, 6, 7)])
+	could = []
+	def respond(duel, m):
+		types = [x.type for x in duel.messages]
+		if m.player and m.data["chains"] and (types + [MSG["CHAINING"]]).index(MSG["CHAINING"]) < len(types) and MSG_CHAIN_SOLVING not in types[len(types) - types[::-1].index(MSG["CHAINING"]):]:
+			could.append((m.player, types.count(MSG["CHAINING"])))
+	play(d, Play([expanded, POT], select_chain=respond))
+	eq(could, [(s, 1) for s in (1, 6, 7)], "opponents who could respond to the first Spell and to the second")
+	eq(query(d, *[f"{mine(magician)}:IsHasEffect(EFFECT_IMMUNE_EFFECT)~=nil"]), ["true"], "Dark Magician is unaffected")
+
+
+@rulebook
+def nobody_responds_to_borreload_dragon():
+	"""p. 18."""
+	d = scene((31833038, 0, "mzone", 5), *one_each(seats=(1, 6, 7)), *[(COMPULSORY, s, "szone", 0, 10) for s in (1, 6, 7)])
+	could = []
+	def respond(duel, m):
+		types = [x.type for x in duel.messages]
+		if m.player and m.data["chains"] and MSG["CHAINING"] in types and MSG_CHAIN_SOLVING not in types:
+			could.append(m.player)
+	play(d, Play([31833038], select_chain=respond))
+	eq(could, [], "opponents who could respond")
+	d = scene((POT, 0, "hand"), *one_each(seats=(1, 6, 7)), *[(COMPULSORY, s, "szone", 0, 10) for s in (1, 6, 7)])
+	play(d, Play([POT], select_chain=respond))
+	eq(could, [1, 6, 7], "opponents who could respond to Pot of Greed")
+
+
+@rulebook
+def bergamot_pierces_only_opponents_with_less_lp():
+	"""p. 18."""
+	bergamot = 85967160
+	for seat, damage in ((0, 2400 - 100), (1, 0)):
+		d, p = attack(bergamot, seat, (bergamot, 7, "mzone"), *[(WARWOLF, s, "mzone", 0, 4) for s in (0, 1, 6)])
+		d.lua(" Duel.SetLP(0,7000) Duel.SetLP(1,9000)")
+		before = {0: 7000, 1: 9000, 6: 8000, 7: 8000}
+		d.run(p, max_prompts=150, until=lambda duel, m: p.done)
+		finish(d)
+		eq(d.lp(), {**before, seat: before[seat] - damage}, f"LP after attacking seat {seat}")
+
+
+@rulebook
+def arcana_triumph_joker():
+	"""p. 19."""
+	joker = 93880808
+	d = scene((joker, 0, "mzone"), (WARWOLF, 0, "hand"), *[(FILLER, 6, "hand")] * 3, (FILLER, 7, "hand"), *one_each(seats=(1, 6, 7)))
+	seen = []
+	def look(duel, m):
+		if m.player == 0 and not seen:
+			seen.append((attack_of(duel, 0), sum(len(duel.cards(s, "hand")) for s in SEATS)))
+	p = play(d, Play([joker], opponent=6, select_idlecmd=look))
+	eq(seen, [(500 * 6, 6)], "ATK and cards in the hands")
+	eq((p.asked, monsters(d)), ([(0, [1, 6, 7])], {0: 1, 1: 1, 6: 0, 7: 1}), "asked, and monsters")
+
+
+@rulebook
+def ojama_king_blocks_three_zones_of_one_opponent():
+	"""p. 19."""
+	d = scene((90140980, 0, "extra"))
+	p = Play([], opponent=6)
+	stage(d, p, lua=summoned(90140980, "SUMMON_TYPE_FUSION", "LOCATION_EXTRA"))
+	eq(p.asked, [(0, [1, 6, 7])], "asked")
+	eq(query(d, *[f"Duel.GetLocationCount({s},LOCATION_MZONE)" for s in (1, 6, 7)]), ["5", "2", "5"], "Monster Zones that can be used")
+
+
+@rulebook
+def mystic_mine_compares_with_each_opponent():
+	"""p. 19."""
+	mine_ = 76375976
+	d = scene((mine_, 0, "fzone", 0, 5), *[(WARWOLF, s, "mzone", i) for s, n in ((0, 2), (1, 3), (6, 1), (7, 2)) for i in range(n)])
+	play(d, Play([]))
+	eq(query(d, *[f"Duel.IsPlayerAffectedByEffect({s},EFFECT_CANNOT_ACTIVATE)~=nil" for s in SEATS]), ["true", "true", "false", "false"], "can't activate monster effects")
+	for last, left in ((1, 0), (2, 1)):
+		d = scene((mine_, 0, "fzone", 0, 5), *one_each(seats=(0, 1, 6)), *[(WARWOLF, 7, "mzone", i) for i in range(last)])
+		d.start()
+		runs_to_next_turn(d, Play([]))
+		eq(d.codes(0, "szone").count(mine_), left, f"left when the last player has {last} monsters")
+
+
+@rulebook
+def bystial_dis_pater_and_the_deck_of_the_card():
+	"""p. 19."""
+	pater, target = 27572350, 46986414
+	seen = []
+	d = scene((pater, 0, "mzone"), *[(target, s, "removed") for s in SEATS])
+	def look(duel, m):
+		seen.append({c["con"] for c in m.data["cards"]})
+		return cards_of(6)(duel, m)
+	play(d, Play([pater], select_card=look))
+	eq((seen[0], monsters(d)[0]), (set(SEATS), 2), "banished monsters that can be targeted, and monsters after the Summon")
+	for owner, soldiers, damage in ((0, 0, 500), (6, 1, 0), (1, 1, 500), (7, 1, 500)):
+		d = scene((pater, 0, "mzone"), (KUNOZAN, 6, "mzone"), (WARWOLF, 6, "mzone", 1), *[(target, s, "removed") for s in SEATS])
+		stage(d, Play([]), Play([], turn=1), Play([KUNOZAN], {0: pater}, turn=6, opponent=1, select_unselect_card=lambda duel, m: struct.pack("<ii", 1, 1), select_card=lambda duel, m: (cards_of(owner) if m.player == 0 else codes_only(WARWOLF))(duel, m)))
+		eq((d.codes(6, "mzone").count(KUNOZAN), 8000 - d.lp()[1]), (soldiers, damage), f"card of seat {owner}: Cannon Soldier left, and damage")
+
+
+@rulebook
+def guardian_chimera_destroys_cards_of_one_opponent():
+	"""p. 19."""
+	chimera, poly = 11321089, 24094653
+	d = scene((chimera, 0, "extra"), (poly, 0, "hand"), (WARWOLF, 0, "hand"), (WARRIOR, 0, "mzone", 0), (46986414, 0, "mzone", 1), *[(JAR, s, "szone", i, 10) for s in (1, 6, 7) for i in range(3)])
+	p = play(d, Play([poly], opponent=6))
+	# (3 materials: a card is drawn for each one from the hand, a card is destroyed for each one from the field)
+	drawn = len(d.cards(0, "hand"))
+	eq((p.asked, spells(d), drawn in (1, 2)), ([(0, [1, 6, 7])], {0: 0, 1: 3, 6: 3 - (3 - drawn), 7: 3}, True), "asked, Traps left, and hand")
+
+
+@rulebook
+def chengying_banishes_from_the_field_and_gy_of_one_opponent():
+	"""p. 19."""
+	chengying = 96633955
+	d = scene((chengying, 0, "mzone"), *one_each(seats=(1, 6, 7)), *[(WARWOLF, s, "grave") for s in (1, 6, 7)])
+	p = Play([], opponent=6)
+	stage(d, p, lua=IN_STANDBY % "Duel.Remove(Duel.GetFieldGroup(tp,LOCATION_DECK,0):GetFirst(),POS_FACEUP,REASON_EFFECT)")
+	eq((p.asked, monsters(d), fields(d, "grave")), ([(0, [1, 6, 7])], {0: 1, 1: 1, 6: 0, 7: 1}, {0: 0, 1: 1, 6: 0, 7: 1}), "asked, monsters and GYs")
+	eq([attack_of(d, s) for s in (0, 1, 7)], [3300, 1700, 1700], "ATK, with 3 banished cards")
+
+
+@ground
+def later_parts_of_fusion_and_ritual_summons_choose_on_activation():
+	"""Ultimate Fusion: "Fusion Summon ..., then, you can destroy cards your opponent controls"."""
+	d = scene((71143015, 0, "hand"), (23995346, 0, "extra"), *[(FILLER, 0, "mzone", i) for i in range(3)], *one_each(seats=(1, 6, 7)))
+	d.start()
+	p, when = Play([71143015], opponent=6), []
+	ask = p.on_select_opponent
+	p.on_select_opponent = lambda duel, m: when.append(MSG_CHAIN_SOLVING in [x.type for x in duel.messages]) or ask(duel, m)
+	play(d, p)
+	eq((when, [len(d.cards(s, "mzone")) for s in (1, 6, 7)]), ([False], [1, 0, 1]), "chosen while resolving, and monsters")
+
+
+@ground
+def ante_compares_and_shows_every_card():
+	"""The highest Level wins and all the others lose; a tie for it is a tie for all. Every card is shown to everyone."""
+	ante = 34236961
+	for hands, losers in (((WARWOLF, FILLER, WARWOLF, POT), (0, 6, 7)), ((FILLER, FILLER, WARWOLF, POT), ()), ((POT, POT, POT, POT), ())):
+		d = scene((ante, 0, "szone", 1, 10), *[(c, s, "hand") for c, s in zip(hands, SEATS)])
+		play(d, Play([ante], select_card=codes_only(WARWOLF, POT)))
+		eq(d.lp(), {s: 7000 if s in losers else 8000 for s in SEATS}, f"LP {hands}")
+		eq({s: len([c for c in d.cards(s, "grave") if c[1] != ante]) for s in SEATS}, {s: int(s in losers) for s in SEATS}, "GYs")
+		shown = {(m.raw[0], m.raw[9]) for m in d.messages if m.type == MSG_CONFIRM_CARDS}
+		eq(shown >= {(a, b) for a in SEATS for b in SEATS if a != b}, True, f"who saw whose card {shown}")
+
+
+@ground
+def the_same_number_of_cards_on_each_field():
+	"""Dark Rebellion Xyz Dragon of the Four Heavenly Dragons."""
+	dragon = 90091224
+	d = scene((dragon, 0, "extra"), *[(JAR, s, "szone", i, 10) for s, n in ((0, 5), (1, 4), (6, 2), (7, 5)) for i in range(n)])
+	everything = lambda duel, m: struct.pack("<ii", 1, 0) if m.data["select"] else None
+	stage(d, Play([], select_unselect_card=everything), lua=summoned(dragon, "0", "LOCATION_EXTRA"))
+	left = [a - b for a, b in zip((6, 4, 2, 5), [len(d.cards(s, "szone")) + len(d.cards(s, "mzone")) for s in SEATS])]
+	eq(left, [2, 2, 2, 2], "cards destroyed of each player")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0

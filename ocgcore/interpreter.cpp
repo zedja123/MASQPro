@@ -834,6 +834,7 @@ int32_t interpreter::call_coroutine(int32_t function, uint32_t param_count, lua_
 		return COROUTINE_YIELD;
 	}
 	coroutine_views.erase(function);
+	last_opponent = view.opponent;
 	view = prev_view;
 	if(result != LUA_OK) {
 		print_stacktrace(rthread);

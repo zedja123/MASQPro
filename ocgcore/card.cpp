@@ -2027,8 +2027,10 @@ void card::reset(uint32_t id, uint32_t reset_type) {
 			battled_seats = 0;
 			reset_effect_count();
 			auto pr = field_effect.equal_range(EFFECT_DISABLE_FIELD);
-			for(; pr.first != pr.second; ++pr.first)
+			for(; pr.first != pr.second; ++pr.first) {
 				pr.first->second->value = 0;
+				pr.first->second->bound_opponent = PLAYER_NONE;
+			}
 		}
 		if(id & (RESET_TODECK | RESET_TOHAND | RESET_TOGRAVE | RESET_REMOVE | RESET_TEMP_REMOVE
 			| RESET_OVERLAY | RESET_MSCHANGE | RESET_TOFIELD  | RESET_TURN_SET)) {
