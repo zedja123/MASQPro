@@ -1,6 +1,6 @@
-// node draw.mjs --ygocarder DIR --jobs jobs.json --art DIR --out DIR [--workers 4] [--size 561x818] [--quality 0.85]
+// node draw.mjs --ygocarder DIR --jobs jobs.json --art DIR --out DIR [--workers 4] [--size 561x818] [--quality 0.85] [--keep]
 // Draws <name>.jpg for every job, using <art>/<passcode>.jpg. done.json in the output folder remembers what each image
-// was drawn from, so a second run only draws what changed. Images of older texts are removed.
+// was drawn from, so a second run only draws what changed. Images of older texts are removed, unless --keep is given.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,6 +11,7 @@ const { values: a } = parseArgs({ options: {
 	ygocarder: { type: 'string' }, jobs: { type: 'string' }, art: { type: 'string' }, out: { type: 'string' },
 	workers: { type: 'string', default: '4' }, size: { type: 'string', default: '561x818' },
 	quality: { type: 'string', default: '0.85' }, port: { type: 'string', default: '3112' },
+	keep: { type: 'boolean', default: false },
 } });
 const [width, height] = a.size.split('x').map(Number);
 const look = `${a.size} ${a.quality}`;
@@ -20,7 +21,7 @@ const done = existsSync(doneFile) ? JSON.parse(readFileSync(doneFile, 'utf8')) :
 const save = () => { writeFileSync(`${doneFile}.tmp`, JSON.stringify(done)); renameSync(`${doneFile}.tmp`, doneFile); };
 const jobs = JSON.parse(readFileSync(a.jobs, 'utf8'));
 const names = new Map(jobs.map(j => [String(j.id), j.name]));
-for (const name of Object.keys(done)) {
+for (const name of a.keep ? [] : Object.keys(done)) {
 	const wanted = names.get(name.split('-')[0]);
 	if (wanted && wanted !== name) { rmSync(`${a.out}/${name}.jpg`, { force: true }); delete done[name]; }
 }
@@ -66,7 +67,9 @@ const work = async () => {
 			]);
 			error = result.error ?? page.problems[0];
 			if (!error) {
-				writeFileSync(`${a.out}/${job.name}.jpg`, Buffer.from(result.image.split(',')[1], 'base64'));
+				// a web server may be giving out this folder: never show half an image
+				writeFileSync(`${a.out}/${job.name}.part`, Buffer.from(result.image.split(',')[1], 'base64'));
+				renameSync(`${a.out}/${job.name}.part`, `${a.out}/${job.name}.jpg`);
 				done[job.name] = `${job.mark} ${look}`;
 			}
 		} catch (e) {

@@ -34,6 +34,13 @@ than the card panel. It therefore needs images made from the same texts as `gfra
 2. `pics/domain/` in the game folder
 3. the addresses of the type `domain` in `config/configs.json`: `{ "url": "https://.../{}.jpg", "type": "domain" }`, where `{}` is
    the file name. What it downloads is kept in `pics/domain/`.
-4. the usual image of the card
+4. the server of the ranked matches (`RANKED_SERVICE_URL`, or `rankedService` in `config/configs.json`): `<address>/cards/{}.jpg`
+5. the usual image of the card
 
 `"url": "default"` stands for the address the program was built with: `./premake5 ... --domain-pics="https://.../{}.jpg"`.
+
+## On the server
+
+`server.sh <folder>` draws the images on a machine that only has Docker, and draws again what changed when it is started
+again. It takes the texts from the master branch and the cards from BabelCDBZedja. The web server gives out
+`<folder>/images` as `/cards/`. Images of older texts stay, for the players who have an older client.
