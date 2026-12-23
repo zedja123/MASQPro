@@ -10,7 +10,7 @@ every opponent has the same cards and notes whom it reached. The two must agree:
   MANY   one opponent expected, several reached           FEW    all expected, only some reached
   WRONG  only the player's own cards expected             ACTOR  not the opponent who acted
   CHOICE the cards offered for a choice came from the wrong fields
-  LATE   an opponent was only declared while the effect resolved, not when it was activated
+  LATE   an opponent was only declared while the effect resolved, not when it was activated (right after "then")
   ASKED  an opponent had to be declared although the text mentions none
 Actions the text reader does not understand are counted as not checked.
 """
@@ -33,6 +33,7 @@ HAND, DECK, MZONE, SZONE, GRAVE, REMOVED, EXTRA = 2, 1, 4, 8, 16, 32, 64
 PLACES = {HAND: "hand", MZONE: "mzone", SZONE: "szone", GRAVE: "grave", REMOVED: "removed", DECK: "deck", EXTRA: "extra"}
 M = dict(MOVE=50, POS=53, CHAINING=70, CHAINED=71, SOLVING=72, SOLVED=73, CHAIN_END=74, TARGET=83, DRAW=90, DAMAGE=91, RECOVER=92,
          ATTACK=110, SUMMONING=60, SPSUMMONING=62, CONFIRM=31, ELIMINATED=213)
+LATER = re.compile(r"(?:^|[:;.●])(?:(?!\bopponent)[^:;])*\bthen\b[^:;]*\bopponent", re.I)
 PROCEDURES = range(26, 40)  # ways to Summon a card: they belong to its owner
 
 
@@ -253,7 +254,8 @@ def judge(text, link):
 			out.append(("ASKED", "opponent", f"{link['asked']}, the text mentions no opponent"))
 		elif link["asked"][0] == "late":
 			# (somebody who only makes a decision, as in Painful Choice, is chosen while resolving)
-			reached = any(s != 0 for seats in link["did"].values() for s in seats)
+			# (nothing before "then" is about an opponent, or it happens in a later phase: chosen when that part applies)
+			reached = any(s != 0 for seats in link["did"].values() for s in seats) and not LATER.search(text.text)
 			out.append(("LATE" if reached else "-", "opponent", "declared while resolving" if reached else ""))
 		else:
 			out.append(("ok", "opponent", ""))

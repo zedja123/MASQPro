@@ -164,12 +164,25 @@ bool interpreter::has_card_rule(const char* rule) {
 	lua_pop(L, 2);
 	return own;
 }
+// Scripts that find "your next Standby Phase" by adding 2 to the number of the turn, or 1 in an opponent's turn:
+// they get the number it would have if only the turns of the player and those between them counted
+int32_t interpreter::turn_number() {
+	const auto& infos = pduel->game_field->infos;
+	if(!has_card_rule("turn_number"))
+		return infos.turn_id;
+	auto* source = view.source;
+	const auto player = !source->is_flag(EFFECT_FLAG_INITIAL) && pduel->game_field->is_seat(source->effect_owner) ? source->effect_owner : view.self;
+	if(!pduel->game_field->is_seat(player))
+		return infos.turn_id;
+	return infos.turn_id_by_player[player] * 2 + (infos.turn_player == player ? 0 : 1);
+}
 uint16_t interpreter::own_turn_count(uint32_t reset, uint16_t count) {
 	const auto* field = pduel->game_field;
 	constexpr uint32_t any_turn = RESET_PHASE | RESET_SELF_TURN | RESET_OPPO_TURN;
 	if(!field || !field->table.multi || count < 2 || (reset & any_turn) != any_turn || !field->is_seat(view.self))
 		return count;
-	if(!has_card_rule("turns"))
+	const bool of_opponent = has_card_rule("opponent_turns"), of_turn_player = has_card_rule("controller_turns");
+	if(!has_card_rule("turns") && !of_opponent && !of_turn_player)
 		return count;
 	// with two players: how many of those phases are in the player's own turns, and if the last one is
 	const bool passed = (reset & 0x3ff) < field->infos.phase;
@@ -178,26 +191,51 @@ uint16_t interpreter::own_turn_count(uint32_t reset, uint16_t count) {
 	for(uint16_t i = 0; i < count; ++i, mine = !mine)
 		own_turns += mine;
 	const bool ends_in_mine = !mine;
-	// the same with everyone, up to that turn or to the one before the next
-	const auto& ring = field->table.ring;
+	const auto& table = field->table;
+	// whose turn comes after that of a player; the turns of eliminated players are skipped
 	auto next = [&](uint8_t p) {
+		const auto& ring = table.ring;
 		uint8_t i = 0;
 		while(ring.seat[i] != p)
 			++i;
-		return ring.seat[(i + 1) % ring.size()];
+		do {
+			i = (i + 1) % ring.size();
+		} while(ring.seat[i] != p && !table.all.has(ring.seat[i]));
+		return ring.seat[i];
 	};
-	auto seat = field->infos.turn_player;
+	const auto turn_player = field->infos.turn_player;
+	const bool opponents_turn = turn_player != view.self;
+	// "until the end of your opponent's next turn": of the one the effect is about, else of the next one to play;
+	// "its controller's next turn": of the player whose turn it is
+	uint8_t whose = view.self;
+	if(!ends_in_mine && (of_opponent || (of_turn_player && opponents_turn))) {
+		if(!of_opponent)
+			whose = turn_player;
+		else if(view.bound() && view.opponent != view.self)
+			whose = view.opponent;
+		else if((whose = next(turn_player)) == view.self)
+			whose = next(whose);
+		own_turns = count - own_turns;
+		if(opponents_turn && !passed && whose != turn_player)
+			--own_turns;
+	} else if(!has_card_rule("turns"))
+		return count;
+	const bool ends_in_theirs = ends_in_mine || whose != view.self;
+	if(!table.all.has(whose))
+		return count;
+	// the same with everyone, up to that turn or to the one before the next
+	auto seat = turn_player;
 	if(passed)
 		seat = next(seat);
 	uint16_t res = 0;
 	while(true) {
-		if(seat == view.self) {
+		if(seat == whose) {
 			if(own_turns == 0)
 				return res;
 			--own_turns;
 		}
 		++res;
-		if(ends_in_mine && own_turns == 0)
+		if(ends_in_theirs && own_turns == 0)
 			return res;
 		seat = next(seat);
 	}

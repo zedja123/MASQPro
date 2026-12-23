@@ -2456,7 +2456,7 @@ void card::filter_effect(int32_t code, effect_set* eset, uint8_t sort) {
 	for(auto eit = rg.first; eit != rg.second;) {
 		peffect = eit->second;
 		++eit;
-		if (!peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_available()
+		if (!peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_available_for(this)
 						&& peffect->is_target(this) && is_affect_by_effect(peffect))
 			eset->push_back(peffect);
 	}
@@ -2909,7 +2909,7 @@ effect* card::is_affected_by_effect(int32_t code) {
 		peffect = eit->second;
 		++eit;
 		if (!peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_target(this)
-			&& peffect->is_available() && is_affect_by_effect(peffect))
+			&& peffect->is_available_for(this) && is_affect_by_effect(peffect))
 			return peffect;
 	}
 	return nullptr;
@@ -2978,7 +2978,7 @@ effect* card::is_affected_by_effect(int32_t code, card* target) {
 	for(auto eit = rg.first; eit != rg.second;) {
 		peffect = eit->second;
 		++eit;
-		if (!peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_available()
+		if (!peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_available_for(this)
 						&& peffect->is_target(this) && is_affect_by_effect(peffect) && applies(peffect))
 			return peffect;
 	}
@@ -3028,7 +3028,7 @@ void card::get_card_effect(uint32_t code, effect_set* eset) {
 		peffect = rg->second;
 		++rg;
 		if ((code == 0 || peffect->code == code) && !peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_target(this)
-			&& peffect->is_available() && is_affect_by_effect(peffect))
+			&& peffect->is_available_for(this) && is_affect_by_effect(peffect))
 			eset->push_back(peffect);
 	}
 }

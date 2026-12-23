@@ -75,6 +75,7 @@ public:
 	int32_t is_self_destroy_related();
 	int32_t is_can_be_forbidden();
 	int32_t is_available(uint8_t opponent = PLAYER_NONE);
+	int32_t is_available_for(const card* pcard);
 	int32_t check_count_limit(uint8_t playerid) const;
 	int32_t has_count_limit() const {
 		return is_flag(EFFECT_FLAG_COUNT_LIMIT);

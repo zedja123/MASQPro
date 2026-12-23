@@ -74,3 +74,53 @@ Master Zone; this file covers what only matters with 3+ players. The PDF itself 
   you, you are locked; it destroys itself when all players control the same number.
 - Bystial Dis Pater: targets any player's banishment; second effect: your Deck = destroy the monster, the
   activating opponent's Deck = negate, any other Deck = nothing.
+
+## Ruling a card: the ordered guide
+
+Made from pages 11 to 20 and PSCT, with Miguel's rulings of 2026-12-22 (marked M). Take the first row that fits.
+
+**1. Split the text.** Before ":" is the condition; between ":" and ";" cost and targets; after that, what happens on
+resolution. No ":" or ";" is a continuous effect or a summoning condition. "Each time ..." and "during the End Phase
+..." left by an effect are ruled as parts of their own. ". Then," and ", then" are the same (M).
+
+**2. The player word.**
+
+| The text says | With 3 or 4 players |
+|---|---|
+| "neither player" | nobody |
+| "your opponent wins the Duel" | you lose the Duel |
+| "each/both players", and cards or choices are exchanged | each acts on the next player in turn order |
+| "each/both players" | all players |
+| a total split over fields, "2 monsters (1 on each field)" | yours and one chosen opponent's |
+| "each field", "both GYs" | every one; without a valid card in one of them the effect can't be used (M: also without targeting) |
+| "all/any ... on the field", "either GY" | all fields, or a card of any player |
+| columns, Link Arrows, Extra Monster Zones | only the player in front, if any |
+| "your opponent" | step 3 |
+
+**3. Who "your opponent" is.**
+
+| | The part is | Who | Chosen |
+|---|---|---|---|
+| A | only a condition | any opponent who meets it, one is enough | never |
+| B | continuous, or a lasting "each time" | all, or each who meets the condition | never |
+| C | done to an opponent, and the activation requires that opponent's action or resource | that opponent | on activation, if several qualify |
+| D | only a decision by an opponent | one | on resolution, when it is made |
+| E | in a later phase or after "then", and nothing earlier involved an opponent (M) | one it can apply to, if there is one | when that part applies |
+| F | everything else | one | on activation |
+
+- "During your opponent's turn/phase" involves the turn player: the rest of the effect is about that player only. In
+  player B's Main Phase, Effect Veiler can only target B's monsters (M; p. 19, Exciton Knight).
+- Row E, exception: for the hand limit of the "Mulcharmy" monsters any opponent can be chosen, also one whose limit
+  isn't exceeded (M).
+- Once an effect has its opponent, every later part is about that one. A new activation is a new choice.
+- "And if you do" and "also" don't split a resolution (Guardian Chimera is row F). "You can", FLIP and who caused the
+  event don't matter, unless the text names an opponent there (M).
+
+**4. Counts and comparisons**, when nobody was chosen:
+
+- cards of "your opponent" in a continuous effect: all opponents added together (M);
+- the LP difference: the differences with each opponent who meets the condition, added together (M);
+- "if you control more than your opponent": one opponent with fewer is enough; "if both players control": every player (M);
+- one card of each player: all compared at once; they match only if all match, the single highest wins and all others
+  lose, a tie for the highest is a tie for all (M);
+- "cannot target monsters for attacks" without "you control": protects such monsters of any player (M).

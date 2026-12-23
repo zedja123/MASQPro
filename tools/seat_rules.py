@@ -28,6 +28,8 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   facing      about a column of the opponent: the player in front
   any         only a condition about "your opponent": one opponent who meets it is enough
   every       a condition about both players: every opponent has to meet it
+  in_their_turn  "during your opponent's turn" on a card whose script only checks that it isn't the player's own:
+              it is about the turn player
   own_part    "each player ... for each of the cards they controlled": each player only does the part of the
               script about themselves
   apart       an effect that isn't activated ("each time your opponent ...") and does something to
@@ -38,6 +40,8 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
 ("masks": as 1 for one player and 2 for the other.) Where such a script looks at both players and keeps 0, 1 or PLAYER_ALL, its condition is
 "condition_alone" and the functions that use the result are "alone": they run for each player.
 "turns" marks "until your next turn" written as a number of phases of anyone's turn.
+"opponent_turns" and "controller_turns" mark the same for "until the end of your opponent's/its controller's next turn".
+"turn_number" marks "your next turn", written as the number of that turn ("this turn + 2").
 "mixed" marks "1 card you control and 1 card your opponent controls" chosen from a single group: the
 cards of the opponents are of the same one.
 "line_N" is a function without a name, written on line N of the script inside the call that uses it.
@@ -97,6 +101,7 @@ CORRECTIONS = {
 	54927180: {"operation": "compare"},		# Fukubiki
 	89693655: {"activate": "compare"},		# Subspace Battle
 	57666212: {"operation": "own_part"},	# Kuraz the Light Monarch: for each of the cards that player controlled
+	98139712: {"operation": "again"},		# Skull Invitation: the owner of each card
 	35772782: {"operation": "all"},			# Number 67: the script rolls the dice of only two players; the opponents share theirs
 	20899496: {"sptg": None, "spop": "then_fields", "mixed": None},	# Ice Dragon's Prison: one monster of the opponent first, then one of each field
 	80230510: {"otcon": "fields", "sumtg": "fields"},	# Tribute Burial: a Tribute Summon, not an effect
@@ -108,6 +113,11 @@ CORRECTIONS = {
 	93655221: {"activate": "field_pairs"},	# Shield Handler: theirs is negated, mine is equipped
 	5141117: {"mixed": "one"},				# "1 card in the Field Zone and 1 monster your opponent controls or in their GY"
 }
+# "during your opponent's turn", written as "it isn't my turn"
+DURING_THEIRS = re.compile(r"\bduring your opponent's (?!next\b)", re.I)
+NOT_MINE = re.compile(r"\bnot Duel\.IsTurnPlayer\((?:tp|e:Get\w+\(\))|Duel\.GetTurnPlayer\(\)~=(?:tp|e:Get)")
+OWN_TURN_NUMBER = re.compile(r"Duel\.GetTurnCount\(\)\+(?:[2-9]|[a-z]+)\b|\+[2-9]==Duel\.GetTurnCount\(\)")
+THEIR_TURN = re.compile(r"\b(?:(?:your|the) opponent's|its controller's) next (?:turn|(?:draw|standby|main|battle|end) phase)", re.I)
 OWN_TURN = re.compile(r"\byour next (?:turn|(?:\d )?(?:draw|standby|main|battle|end) phase)", re.I)
 # "cannot target monsters you control for attacks", not "while you control ..., cannot target monsters for attacks"
 WHILE = re.compile(r"\b(?:while|if|as long as|when) [^,.;]*,", re.I)
@@ -607,8 +617,17 @@ def classify(card):
 	asks = [name for name, rule in rules.items() if rule == "activation" and name != "summon"]
 	if len(asks) == 1 and "one" not in rules.values() and later_part(card.text) == "then":
 		rules[asks[0]] = "one"
+	if DURING_THEIRS.search(card.text):
+		for effect in card.effects:
+			name = re.fullmatch(r"s\.(\w+)", effect.get("Condition", ""))
+			if name and NOT_MINE.search(card.functions.get(name.group(1), "")):
+				rules.setdefault(name.group(1), "in_their_turn")
 	if OWN_TURN.search(card.text) and any_turn_count(card.source):
 		rules["turns"] = "own"
+	elif any_turn_count(card.source) and (m := THEIR_TURN.search(card.text)):
+		rules["controller_turns" if "controller" in m[0] else "opponent_turns"] = "own"
+	if (OWN_TURN.search(card.text) or re.search(r"\byour \d\w\w (?:Draw|Standby|End) Phase", card.text)) and OWN_TURN_NUMBER.search(card.source):
+		rules["turn_number"] = "own"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))
 	if keys and all(k.isdigit() for k in keys):
 		# numbered values of the script, not one value for each player

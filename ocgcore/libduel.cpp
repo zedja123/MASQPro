@@ -86,7 +86,7 @@ LUA_STATIC_FUNCTION(GetTurnCount) {
 			return 0;
 		lua_pushinteger(L, pduel->game_field->infos.turn_id_by_player[playerid]);
 	} else
-		lua_pushinteger(L, pduel->game_field->infos.turn_id);
+		lua_pushinteger(L, pduel->lua->turn_number());
 	return 1;
 }
 LUA_STATIC_FUNCTION(GetDrawCount) {

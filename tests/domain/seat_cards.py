@@ -1994,6 +1994,142 @@ def the_same_number_of_cards_on_each_field():
 	eq(left, [2, 2, 2, 2], "cards destroyed of each player")
 
 
+def lasts(d, first, sign, turns=10):
+	"""Turns at whose start a Lua expression is true. The first turn is played with `first`."""
+	d.start()
+	res, turn = [], [1]
+	p = first
+	while turn[0] < turns:
+		d.run(p, max_prompts=400, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > turn[0])
+		assert not p.actions, f"not used: {p.actions}"
+		turn[0] = sum(x.type == MSG["NEW_TURN"] for x in d.messages)
+		if query(d, sign)[0].endswith("true"):
+			res.append(turn[0])
+		p = Play([])
+	finish(d)
+	return res
+
+
+@ground
+def the_third_standby_phase_of_a_player():
+	"""Ledger of Legerdemain: 3 own Standby Phases are turns 5, 9 and 13 with 4 players, 4, 7 and 10 with 3."""
+	ledger = 56256517
+	for players, back in ((4, 13), (3, 10)):
+		d = scene((ledger, 0, "hand"), players=players)
+		banished = lasts(d, Play([ledger]), "Duel.GetFieldGroupCount(0,LOCATION_REMOVED,0)==3", back + 2)
+		eq(banished, list(range(2, back + 1)), f"turns that started with the cards banished, {players} players")
+
+
+@ground
+def until_the_end_of_the_opponents_next_turn():
+	"""Blizzard Dragon: the turn of the opponent it targeted. Drum Dragon and Soundproofed, about nobody: the next opponent."""
+	blizzard, sound, drum = 61802346, 42314669, 77799846
+	for target, last in ((1, 2), (6, 3), (7, 4)):
+		d = scene((blizzard, 0, "mzone"), *one_each(seats=(1, 6, 7)))
+		held = lasts(d, Play([blizzard], opponent=target, select_card=cards_of(target)), f"Duel.GetFieldGroup({target},LOCATION_MZONE,0):GetFirst():IsHasEffect(EFFECT_CANNOT_ATTACK)~=nil", 6)
+		eq(held, list(range(2, last + 1)), f"turns for seat {target}")
+	d = scene((sound, 0, "hand"))
+	held = lasts(d, Play([sound]), "Duel.IsPlayerAffectedByEffect(6,EFFECT_CANNOT_SPECIAL_SUMMON)~=nil", 5)
+	eq(held, [2], "turns of Soundproofed")
+
+
+@ground
+def until_the_next_turn_of_its_controller():
+	"""Spider Web: a monster of seat 7 attacks in turn 4 and is held until the end of turn 8."""
+	web = 69408987
+	d = scene((web, 0, "szone", 5, 5), (WARWOLF, 7, "mzone"), *one_each(JAR, seats=(1, 6)))
+	d.start()
+	p = Play([], turn=7, battle=True, attack=WARWOLF)
+	d.run(p, max_prompts=400, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > 4)
+	held = []
+	for turn in range(5, 11):
+		if query(d, "Duel.GetFieldGroup(7,LOCATION_MZONE,0):GetFirst():IsHasEffect(EFFECT_CANNOT_CHANGE_POSITION)~=nil")[0].endswith("true"):
+			held.append(turn)
+		d.run(Play([]), max_prompts=400, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > turn)
+	finish(d)
+	eq(held, [5, 6, 7, 8], "turns")
+
+
+@ground
+def an_opponent_did_it_while_none_is_chosen():
+	"""Mandstrong (destroyed by an opponent), Jauzah (a monster owned by an opponent), Dis Pater (a card of an opponent)."""
+	stone, jauzah, hecahands, typhoon = 37021315, 67021206, 18321034, 5318639
+	next_turn = lambda n: lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > n
+	for by in (1, 6, 7):
+		d = scene((WARWOLF, 0, "grave"), (stone, 0, "hand"), (typhoon, by, "hand"))
+		d.start()
+		d.lua(IN_STANDBY % f"Duel.SSet(tp,{mine(stone, 'LOCATION_HAND')})")
+		p = Play([typhoon], turn=by, answers={0: stone}, opponent=0, select_card=cards_of(0))
+		d.run(p, max_prompts=400, until=next_turn(SEATS.index(by) + 1))
+		finish(d)
+		eq([c[1] for c in d.cards(0, "mzone")], [stone], f"Special Summoned, destroyed by {by}")
+	for owner in (1, 6, 7):
+		d = scene((jauzah, 0, "extra"), (hecahands, 0, "mzone"), (WARWOLF, owner, "mzone"))
+		stage(d, *[Play([], turn=s) for s in SEATS], Play([jauzah]), lua=IN_STANDBY % f"Duel.GetControl(Duel.GetFieldGroup({owner},LOCATION_MZONE,0),0)")
+		eq([c[1] for c in d.cards(0, "mzone")], [jauzah], f"Summoned with a monster of {owner}")
+
+
+@ground
+def damage_to_the_owner_of_each_card():
+	"""Skull Invitation, with a card of seat 0, 1 and 7 sent to the GY at once by seat 0."""
+	skull = 98139712
+	d = scene((skull, 0, "szone", 0, 5), *one_each(seats=(0, 1, 7)), (FILLER, 7, "mzone", 1))
+	stage(d, Play([]), lua=IN_STANDBY % "Duel.SendtoGrave(Duel.GetFieldGroup(0,LOCATION_MZONE,0)+Duel.GetFieldGroup(1,LOCATION_MZONE,0)+Duel.GetFieldGroup(7,LOCATION_MZONE,0),REASON_EFFECT)")
+	eq(d.lp(), {0: 7700, 1: 7700, 6: 8000, 7: 7400}, "LP")
+
+
+@ground
+def during_your_opponents_turn_is_about_the_turn_player():
+	"""Ruling 11. Effect Veiler, and Physical Double, whose script only checks that it isn't their player's turn."""
+	veiler, double = 97268402, 63442604
+	effect_monster = 83488497
+	in_turn_of = lambda seat: lambda duel, m: [x.type for x in duel.messages].count(MSG["NEW_TURN"]) > SEATS.index(seat)
+	for turn in (1, 6, 7):
+		d = scene((veiler, 0, "hand"), *[(effect_monster, s, "mzone") for s in (1, 6, 7)])
+		p = Play([], answers={0: veiler}, turn=turn)
+		seen = []
+		p.handlers["select_card"] = lambda duel, m: seen.append({c["con"] for c in m.data["cards"]})
+		d.start()
+		d.run(Play([]), max_prompts=200, until=in_turn_of(turn))
+		d.run(p, max_prompts=200, until=lambda duel, m: bool(seen))
+		finish(d)
+		eq((p.answers, p.asked, seen), ({}, [], [{turn}]), f"Effect Veiler in the turn of {turn}")
+		d = scene((double, 0, "szone", 0, 10), (WARWOLF, turn, "mzone"), *[(FILLER, s, "mzone") for s in (1, 6, 7) if s != turn])
+		p = Play([], answers={0: double}, turn=turn)
+		d.start()
+		d.run(Play([]), max_prompts=200, until=in_turn_of(turn))
+		d.run(p, max_prompts=200, until=lambda duel, m: d.cards(0, "mzone"))
+		finish(d)
+		eq((p.asked, query(d, "Duel.GetFieldGroup(0,LOCATION_MZONE,0):GetFirst():GetAttack()")[0].split()[-1]), ([], "2000"), f"Physical Double in the turn of {turn}")
+	# monsters lose ATK in the turn of their player only: Curse of the Shadow Prison
+	curse = 81788994
+	d = scene((curse, 0, "szone", 5, 5), *one_each(seats=(1, 6, 7)))
+	d.start()
+	d.lua(IN_STANDBY % f"{mine(curse, 'LOCATION_SZONE')}:AddCounter(0x16,3)")
+	weak = {}
+	for turn in range(2, 6):
+		d.run(Play([]), max_prompts=400, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) >= turn)
+		weak[turn] = [s for s in (1, 6, 7) if attack_of(d, s) < 2000]
+	finish(d)
+	eq(weak, {2: [1], 3: [6], 4: [7], 5: []}, "who loses ATK in each turn")
+
+
+@ground
+def mulcharmy_can_choose_an_opponent_whose_limit_is_not_exceeded():
+	"""Ruling 12: 12 cards in the hand, and one opponent who controls 9, one who controls 1, and one who controls none."""
+	code = 84192580
+	for chosen in (6, 7, 1):
+		d = scene((code, 0, "hand"), *[(FILLER, 0, "hand")] * 12, (WARWOLF, 1, "mzone"), *[(WARWOLF, 6, "mzone", i) for i in range(5)], *[(JAR, 6, "szone", i, 10) for i in range(4)])
+		d.start()
+		p = Play([code], opponent=chosen)
+		d.run(p, max_prompts=80, until=lambda duel, m: p.done)
+		deck, hand = len(d.cards(0, "deck")), len(d.cards(0, "hand"))
+		d.run(p, max_prompts=80, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > 1)
+		finish(d)
+		limit = {6: 9, 7: 0, 1: 1}[chosen] + 6
+		eq((p.asked, len(d.cards(0, "deck")) - deck), ([(0, [1, 6, 7])], max(hand - limit, 0)), f"{hand} cards in the hand, chosen {chosen}")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0

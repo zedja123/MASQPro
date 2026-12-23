@@ -308,7 +308,8 @@ local zones={
 	["Duel.SelectFieldZone"]=true,
 }
 
--- The opponents for whom a call finds something: only those are offered
+-- The opponents for whom a call finds something: only those are offered. (A number can be 0: "the number of cards
+-- your opponent controls +6" is about any opponent.)
 local function fitting(name,f,...)
 	local check,args=f,pack(...)
 	if zones[name] then
@@ -322,7 +323,7 @@ local function fitting(name,f,...)
 		args=pack(args[2],args[3],args[4],args[5],math.max(args[6] or 1,1),unpack(args,8,math.max(args.n,8)))
 	elseif name=="Duel.SelectReleaseGroup" and type(args[5])~="boolean" then
 		check,args=Duel.CheckReleaseGroup,pack(args[1],args[2],args[3],unpack(args,5,math.max(args.n,5)))
-	elseif not name:find("^Duel%.Get.*Group") and not name:find("^Duel%.IsExisting") then
+	elseif name:find("Count$") or not name:find("^Duel%.Get.*Group") and not name:find("^Duel%.IsExisting") then
 		return nil
 	end
 	local opponent,res=Seat.Get(),{}
@@ -844,12 +845,22 @@ local function each(f)
 	end
 end
 
+-- "The player who did it is my opponent", while no opponent is chosen: any of them.
+--   rp==1-tp, c:GetOwner()==1-tp and the like: Seat.Translate changes them when the script of a card is loaded.
+function Seat.IsPlayer(value,player)
+	return value==player or player==1 and value~=0 and math.type(value)=="integer" and Seat.Self()~=nil and Seat.Get()>=ALL and value>1
+end
+
 -- Loops over both players visit all of them, each with their own number:
 --   for p=turn_player,1-turn_player,step do     from the turn player on
 --   for p=0,1 do
 -- Seat.Translate changes these lines when the script of a card is loaded.
 function Seat.Translate(source)
 	Seat.FindLists(source)
+	source=source:gsub("%f[%w_]([er]p)==1%-tp%f[^%w_]","Seat.IsPlayer(%1,1-tp)")
+	for _,name in ipairs{"GetOwner","GetReasonPlayer","GetPreviousControler","GetSummonPlayer"} do
+		source=source:gsub("%f[%w_]([%w_]+:"..name.."%(%))==1%-tp%f[^%w_]","Seat.IsPlayer(%1,1-tp)")
+	end
 	source=source:gsub("(for%s+)([%w_]+)%s*=%s*([%w_]+)%s*,%s*1%-%3%s*,%s*[%w_]+(%s+do)",function(a,var,first,b)
 		return first~="tp" and a..var.." in Seat.Round("..first..")"..b or nil
 	end)
@@ -1346,6 +1357,15 @@ function Seat.Every(f)
 	end
 end
 
+-- "During your opponent's turn": about the turn player, if it is about an opponent
+function Seat.InTheirTurn(f)
+	return function(...)
+		local res=pack(f(...))
+		if Seat.Self() and res[1] and not Duel.IsTurnPlayer(1) then return false end
+		return unpack(res,1,res.n)
+	end
+end
+
 -- The function with the rule of its card
 local function with_rule(f,rule,card_rules)
 	if rule=="condition_alone" or rule=="alone" then f=Seat.EachAlone(f,rule=="condition_alone",card_rules.masks) end
@@ -1367,6 +1387,7 @@ local function with_rule(f,rule,card_rules)
 	if rule=="one" then f=Seat.One(f) end
 	if rule=="every" then f=Seat.Every(f) end
 	if rule=="any" then f=Seat.Any(f) end
+	if rule=="in_their_turn" then f=Seat.InTheirTurn(f) end
 	if rule=="chosen" then same_opponent[f]=true end
 	if rules[rule] then Seat.ByFunction[f]=rules[rule] end
 	return f
@@ -1405,12 +1426,14 @@ local function one_opponent(rescon)
 		return true
 	end
 end
-local mixed_groups_limited=false
-local function limit_mixed_groups()
-	if mixed_groups_limited then return end
+local helpers_adjusted=false
+local function adjust_helpers()
+	if helpers_adjusted then return end
 	local select_group=Auxiliary and Auxiliary.SelectUnselectGroup
 	if not select_group then return end
-	mixed_groups_limited=true
+	helpers_adjusted=true
+	function Card.IsOwner(c,player) return Seat.IsPlayer(c:GetOwner(),player) end
+	function Card.IsReasonPlayer(c,player) return Seat.IsPlayer(c:GetReasonPlayer(),player) end
 	function Auxiliary.SelectUnselectGroup(g,e,tp,minc,maxc,rescon,chk,...)
 		if fields[Seat.Running()] and (maxc==2 or minc~=maxc) then
 			return select_of_each(select_group,g,e,tp,minc,maxc,rescon,chk,...)
@@ -1487,7 +1510,7 @@ function Seat.FindLists(source)
 end
 function Seat.Prepare(script)
 	preparing=script
-	limit_mixed_groups()
+	adjust_helpers()
 	compare_cards()
 	local values={}
 	local card_rules=Seat.Rules[self_code]

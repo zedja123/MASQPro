@@ -133,6 +133,7 @@ public:
 	// they are with more players. Only for the cards marked in seat_rules.lua.
 	// whether seat_rules.lua has this mark for the card of the running effect
 	bool has_card_rule(const char* rule);
+	int32_t turn_number();
 	uint16_t own_turn_count(uint32_t reset, uint16_t count);
 	bool call_function(int32_t f, uint32_t param_count, int32_t ret_count);
 	bool call_card_function(card* pcard, const char* f, uint32_t param_count, int32_t ret_count, bool forced = true);

@@ -46,6 +46,17 @@ int32_t effect::is_can_be_forbidden() {
 // check fucntions: condition
 // Multiplayer: `opponent` is the opponent the effect would apply to, if any. Without it, the
 // condition is met if one opponent is enough to meet it.
+// multiplayer: an effect only about cards of "my opponent", with a condition about that opponent as well
+// ("during your opponent's turn", "if your opponent has more LP"), applies to those who meet it
+int32_t effect::is_available_for(const card* pcard) {
+	if(!is_available())
+		return FALSE;
+	const auto* game_field = pduel->game_field;
+	if(!game_field->table.multi || !condition || s_range != 0 || o_range == 0)
+		return TRUE;
+	const auto seat = pcard->current.controler;
+	return !game_field->is_seat(seat) || seat == get_handler_player() || is_available(seat);
+}
 int32_t effect::is_available(uint8_t opponent) {
 	if (type & EFFECT_TYPE_ACTIONS)
 		return FALSE;

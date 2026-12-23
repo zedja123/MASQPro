@@ -47,6 +47,7 @@ R[3064425]={negop="everyone"}
 R[3078576]={skipop="activation"}
 R[3129527]={activate="activation"}
 R[3134857]={tdop="activation"}
+R[3167573]={turn_number="own"}
 R[3211439]={activate="together"}
 R[3259760]={activate="activation"}
 R[3280747]={activate="one"}
@@ -85,10 +86,12 @@ R[5128859]={desop="activation"}
 R[5141117]={mixed="one"}
 R[5208118]={moveop="facing"}
 R[5253985]={players="label"}
+R[5298175]={turn_number="own"}
 R[5352328]={spop="activation"}
 R[5556668]={activate="around"}
 R[5611760]={tdop="together",tdtg="every"}
 R[5772618]={disop="activation"}
+R[5779502]={con2="in_their_turn"}
 R[5821478]={damop="activation"}
 R[5914858]={effop="facing"}
 R[5941982]={activate="activation"}
@@ -118,7 +121,7 @@ R[7403341]={activate="activation"}
 R[7405310]={operation="activation"}
 R[7409792]={operation="activation"}
 R[7436169]={activate="activation",mixed="one"}
-R[7480763]={setop="activation"}
+R[7480763]={setop="activation",spcon="in_their_turn"}
 R[7622360]={desop="activation"}
 R[7623640]={hdop="activation",spop="activation"}
 R[7672244]={activate="activation"}
@@ -131,11 +134,13 @@ R[8243121]={atkop1="activation"}
 R[8252010]={discardop="activation"}
 R[8387138]={spop="activation"}
 R[8414337]={activate="activation"}
+R[8487449]={opponent_turns="own"}
 R[8495780]={rvop="activation"}
 R[8529136]={activate="activation"}
 R[8593259]={spop="one"}
 R[8728498]={mixed="one"}
 R[8841431]={thop="activation"}
+R[8873112]={spcon="in_their_turn"}
 R[9032529]={activate="activation"}
 R[9061682]={drop="activation"}
 R[9074847]={operation="together"}
@@ -148,9 +153,11 @@ R[9567495]={atkop="activation"}
 R[9581215]={activate="activation"}
 R[9627468]={insectsp="each",spop="together"}
 R[9748752]={operation="activation"}
+R[9765723]={atkcon="in_their_turn"}
 R[9839115]={lvop="one"}
 R[9888196]={hdop="activation"}
 R[10000000]={desop="activation"}
+R[10035717]={opponent_turns="own"}
 R[10065487]={mixed="one"}
 R[10086952]={activate="any"}
 R[10125011]={xyzop="all"}
@@ -172,7 +179,7 @@ R[11050415]={activate="one"}
 R[11109820]={operation="one"}
 R[11221418]={activate="all"}
 R[11449436]={desop="activation"}
-R[11475049]={atlimit="own_monsters"}
+R[11475049]={atlimit="own_monsters",spcon="in_their_turn"}
 R[11502550]={atkval="sum"}
 R[11654067]={activate="activation"}
 R[11677278]={effop="activation",selfspop="activation"}
@@ -195,6 +202,7 @@ R[12527118]={desop="chosen"}
 R[12541409]={operation="activation"}
 R[12632096]={ctop="activation"}
 R[12694768]={operation="everyone"}
+R[12697630]={spcon="in_their_turn"}
 R[12800564]={skipop="activation"}
 R[12863633]={players="label"}
 R[12930501]={spop="one"}
@@ -241,6 +249,7 @@ R[15661378]={remop="activation"}
 R[15725501]={activate="one"}
 R[15735108]={opsumop="activation"}
 R[15800838]={operation="activation"}
+R[15862758]={adcon="in_their_turn",wincon="in_their_turn"}
 R[15893860]={operation="activation"}
 R[15939448]={operation="one"}
 R[15943341]={dmgop="activation"}
@@ -307,6 +316,7 @@ R[19951423]={thop="facing"}
 R[19974580]={ddop="activation"}
 R[20032555]={effop="activation"}
 R[20087414]={setop="activation"}
+R[20292186]={spcon="in_their_turn"}
 R[20349913]={activate="activation"}
 R[20415050]={drwop="activation"}
 R[20537097]={thop="facing"}
@@ -424,7 +434,7 @@ R[28273805]={activate="activation"}
 R[28297833]={rmop="everyone"}
 R[28454232]={disop="activation"}
 R[28497830]={eqop="activation"}
-R[28566710]={operation="activation"}
+R[28566710]={condition="in_their_turn",operation="activation"}
 R[28570310]={spop="activation"}
 R[28653611]={effop="any"}
 R[28754338]={spop="one"}
@@ -500,7 +510,7 @@ R[33499794]={operation="activation"}
 R[33508719]={operation="together"}
 R[33655493]={line_11="own_monsters"}
 R[33725002]={eqop="activation"}
-R[33782437]={activate="everyone",target="every"}
+R[33782437]={activate="everyone",opponent_turns="own",target="every"}
 R[33925864]={rmvop="together"}
 R[34004470]={damop="everyone"}
 R[34041788]={activate="any"}
@@ -521,6 +531,7 @@ R[35026117]={placeop="one"}
 R[35035985]={desop="activation"}
 R[35037880]={operation="activation"}
 R[35057188]={spop="one"}
+R[35183853]={opponent_turns="own"}
 R[35199656]={chainsolvedop="noted",damop="apart",notes="flags"}
 R[35259350]={activate="one"}
 R[35262428]={players="label"}
@@ -610,6 +621,7 @@ R[40235813]={activate="activation"}
 R[40240595]={eqop="all"}
 R[40251688]={equipop="all"}
 R[40343749]={operation="activation"}
+R[40350910]={opponent_turns="own"}
 R[40352445]={operation="activation"}
 R[40391316]={disop="activation"}
 R[40516623]={gyop="facing"}
@@ -635,6 +647,7 @@ R[42138622]={changeop="activation"}
 R[42141493]={tdop="one"}
 R[42166000]={tglimit="own_monsters"}
 R[42237854]={atlimit="own_monsters"}
+R[42314669]={opponent_turns="own"}
 R[42396591]={line_76="activation"}
 R[42421606]={efop="activation"}
 R[42502956]={activate="activation"}
@@ -645,6 +658,7 @@ R[42589641]={hdop="activation"}
 R[42717221]={tgtg="own_monsters"}
 R[42781164]={rthop="activation"}
 R[42829885]={activate="activation"}
+R[42874792]={turn_number="own"}
 R[42921475]={chop="activation"}
 R[42956963]={activate="activation"}
 R[43066927]={effop="activation",selfspop="activation"}
@@ -660,6 +674,7 @@ R[43618262]={activate="activation"}
 R[43632709]={spop="one"}
 R[43739056]={operation="activation"}
 R[43863925]={spop="activation"}
+R[43886072]={thcon="in_their_turn"}
 R[43904702]={rmop="activation"}
 R[43906884]={op="activation"}
 R[43932352]={ctrlop="activation"}
@@ -732,11 +747,13 @@ R[47693640]={hdop="activation"}
 R[47710198]={rmop="activation",rmop2="activation"}
 R[47810543]={spop="activation"}
 R[47826112]={thop="activation"}
+R[47863787]={spcon="in_their_turn"}
 R[47873397]={damop="activation"}
 R[47882565]={activate="all"}
 R[47960073]={lookop="activation"}
 R[48009503]={operation="activation"}
 R[48032131]={rmop="activation"}
+R[48086335]={spcon="in_their_turn"}
 R[48135190]={activate="fields",target="fields"}
 R[48150362]={drop="everyone",drtg="every"}
 R[48179391]={atlimit="own_monsters"}
@@ -748,15 +765,17 @@ R[48393693]={atkop="activation"}
 R[48461764]={atkop="all"}
 R[48486809]={desop2="activation"}
 R[48582558]={activate="activation"}
-R[48642904]={regop="activation"}
+R[48642904]={opponent_turns="own",regop="activation"}
 R[48736598]={desop="activation",spop="activation"}
 R[48739627]={activate="activation"}
 R[48770333]={atkop="activation"}
 R[48814566]={retop="chosen",rmop="activation"}
+R[48928529]={opponent_turns="own"}
 R[49027020]={spop="chosen"}
 R[49082032]={operation="all"}
 R[49221191]={atkdefop="all"}
 R[49306994]={disop="activation"}
+R[49374988]={opponent_turns="own"}
 R[49407319]={damop1="activation",damop2="activation"}
 R[49451215]={effop="activation"}
 R[49456901]={negop="activation"}
@@ -798,6 +817,7 @@ R[52286175]={operation="activation"}
 R[52331012]={atkop="activation"}
 R[52350806]={drop="together",drtg="every"}
 R[52352005]={operation="activation"}
+R[52575195]={turn_number="own"}
 R[52645235]={qpovop="one"}
 R[52684508]={activate="activation"}
 R[52702748]={ctlop="activation"}
@@ -851,6 +871,7 @@ R[55965529]={tdop="activation"}
 R[56034579]={tdop="one"}
 R[56051086]={damop="activation"}
 R[56187077]={desop="activation"}
+R[56256517]={turn_number="own"}
 R[56292140]={desop="battled"}
 R[56460688]={operation="fields",target="fields"}
 R[56619778]={activate="activation"}
@@ -926,6 +947,7 @@ R[61529473]={atkop="activation"}
 R[61613388]={activate="one"}
 R[61622107]={activate="together"}
 R[61650133]={rmop="activation"}
+R[61802346]={opponent_turns="own"}
 R[61818176]={spop="all"}
 R[61850482]={activate="activation"}
 R[62054060]={operation="activation"}
@@ -951,8 +973,10 @@ R[63253763]={ctop="activation"}
 R[63323539]={operation="activation"}
 R[63378869]={ctop="activation",desop="everyone"}
 R[63394872]={seqop="all"}
+R[63442604]={condition="in_their_turn"}
 R[63533837]={tgtg="own_monsters"}
 R[63665875]={ddop="activation"}
+R[63730624]={ocon1="in_their_turn"}
 R[63737050]={operation="activation"}
 R[63789924]={disop="activation"}
 R[63875853]={activate="activation"}
@@ -1013,7 +1037,7 @@ R[68304193]={rmop="activation"}
 R[68378605]={gyspop="activation"}
 R[68396121]={negop="activation"}
 R[68507541]={atktg="own_monsters"}
-R[68779682]={activate="activation"}
+R[68779682]={activate="activation",opponent_turns="own"}
 R[68860936]={operation="activation"}
 R[69042950]={activate="together"}
 R[69058960]={operation="activation"}
@@ -1021,8 +1045,10 @@ R[69105797]={cop="activation"}
 R[69170557]={ctop="activation",desop="one"}
 R[69196160]={activate="activation"}
 R[69230391]={operation="activation"}
+R[69304426]={spcon="in_their_turn"}
 R[69394324]={stop="activation"}
 R[69402394]={activate="or_everyone"}
+R[69408987]={controller_turns="own"}
 R[69453825]={gythop="activation"}
 R[69533836]={oppatkop="activation"}
 R[69724380]={activate="activation"}
@@ -1052,6 +1078,7 @@ R[71203602]={operation="one"}
 R[71345905]={activate="activation"}
 R[71386411]={scop="activation"}
 R[71459017]={ctlop="activation"}
+R[71466592]={condition="in_their_turn"}
 R[71521025]={operation1="fields",target1="fields"}
 R[71525232]={desop="activation"}
 R[71545247]={atkop="activation"}
@@ -1154,6 +1181,8 @@ R[77573354]={spop="one"}
 R[77610503]={activate="activation"}
 R[77675029]={chop="activation"}
 R[77679716]={damop="activation"}
+R[77700347]={opponent_turns="own"}
+R[77799846]={opponent_turns="own"}
 R[77832858]={mixed="one",rmop="activation"}
 R[77855162]={desop="activation"}
 R[77972406]={activate="all"}
@@ -1171,6 +1200,7 @@ R[78778375]={desop="fields",destg="fields"}
 R[78783557]={spop="activation"}
 R[79106360]={operation="together"}
 R[79176962]={thop="facing"}
+R[79234734]={opponent_turns="own"}
 R[79400597]={rmop="activation"}
 R[79491903]={atkop="battled"}
 R[79561872]={mixed="one"}
@@ -1192,6 +1222,7 @@ R[80045583]={damop="activation"}
 R[80054655]={spop="one"}
 R[80073414]={rmvop="activation"}
 R[80088625]={atkop="activation"}
+R[80141055]={indcon="in_their_turn"}
 R[80159717]={exop="activation"}
 R[80208158]={atlimit="own_monsters"}
 R[80230510]={otcon="fields",sumtg="fields"}
@@ -1212,6 +1243,7 @@ R[81005500]={effop="activation",spop="activation"}
 R[81167171]={activate="activation"}
 R[81172176]={activate="activation"}
 R[81196066]={atkop="activation"}
+R[81231742]={defcon="in_their_turn"}
 R[81237046]={damop="apart"}
 R[81275309]={shared="shared"}
 R[81278754]={retop="activation"}
@@ -1219,7 +1251,7 @@ R[81332143]={activate="everyone"}
 R[81522098]={effop="activation",selfspop="activation"}
 R[81615450]={operation="activation"}
 R[81696879]={chop="activation"}
-R[81788994]={chk="activation",chop="activation"}
+R[81788994]={atkcon="in_their_turn",chk="activation",chop="activation"}
 R[81794107]={desop="activation"}
 R[81820689]={cfop="activation"}
 R[81843628]={operation="activation"}
@@ -1232,11 +1264,13 @@ R[82162616]={activate="all"}
 R[82184400]={mixed="one"}
 R[82257940]={activate="together",target="every"}
 R[82301904]={sgop="one"}
+R[82308875]={opponent_turns="own"}
 R[82319644]={operation="activation"}
 R[82321037]={spop="activation"}
 R[82323997]={rmop="activation"}
 R[82324312]={turns="own"}
 R[82359538]={chainsolvedop="noted",damop="apart",notes="flags"}
+R[82419869]={discon="in_their_turn"}
 R[82496097]={matop="activation"}
 R[82642348]={desop="activation"}
 R[82670878]={adop="activation"}
@@ -1250,7 +1284,7 @@ R[82994509]={operation="activation"}
 R[83008724]={lpop="activation"}
 R[83116692]={ssop="activation"}
 R[83258273]={operation="activation"}
-R[83295594]={scop="activation"}
+R[83295594]={sccon="in_their_turn",scop="activation"}
 R[83319610]={spop="all"}
 R[83461421]={activate="one"}
 R[83528184]={mixed="one",tdop="activation"}
@@ -1267,6 +1301,7 @@ R[84173492]={turns="own"}
 R[84192580]={tdop="one"}
 R[84211599]={operation="activation"}
 R[84262395]={operation="activation"}
+R[84268896]={spcon="in_their_turn"}
 R[84305651]={spop="activation"}
 R[84332527]={mixed="one"}
 R[84339249]={mixed="one"}
@@ -1278,12 +1313,15 @@ R[84677654]={operation="all"}
 R[84824728]={posop="one"}
 R[84905691]={desop="activation"}
 R[84988419]={operation="activation"}
+R[85080444]={spcon="in_their_turn"}
 R[85101097]={ctlop="activation"}
+R[85103922]={spcon="in_their_turn"}
 R[85215458]={operation="all"}
 R[85216896]={rmop="fields",rmtg="fields"}
 R[85257384]={activate="one"}
 R[85306040]={turns="own"}
 R[85431040]={operation="activation"}
+R[85463083]={opponent_turns="own"}
 R[85519211]={activate="activation"}
 R[85555787]={activate="activation"}
 R[85586937]={tgop="activation"}
@@ -1304,7 +1342,7 @@ R[86209650]={operation="everyone"}
 R[86221741]={atkop="activation",operation="activation"}
 R[86516889]={activate="activation"}
 R[86682165]={immop="activation"}
-R[86742443]={damop="chosen",operation="activation",turns="own"}
+R[86742443]={condition="in_their_turn",damop="chosen",operation="activation",turns="own"}
 R[86762958]={lpop="activation"}
 R[86821010]={activate="activation"}
 R[86848580]={disop="activation",turns="own"}
@@ -1317,6 +1355,7 @@ R[87557188]={activate="all"}
 R[87571563]={mvop="all"}
 R[87602890]={operation="everyone"}
 R[87742943]={desop="activation"}
+R[87835759]={lvcon="in_their_turn"}
 R[87844926]={tgop="apart"}
 R[87990236]={activate="activation"}
 R[88001391]={activate="activation"}
@@ -1422,6 +1461,7 @@ R[94016752]={activate="activation"}
 R[94096018]={drop="activation",mixed="one"}
 R[94145021]={players="label",regcon="condition_alone",regop="alone"}
 R[94160895]={spop="activation"}
+R[94183877]={atkcon="in_their_turn"}
 R[94220427]={activate="all"}
 R[94344242]={defop="activation"}
 R[94388754]={drop="one"}
@@ -1448,6 +1488,7 @@ R[95382988]={activate="facing"}
 R[95442074]={operation="activation"}
 R[95474755]={exop="activation"}
 R[95500396]={atlimit="own_monsters",eqop="activation"}
+R[95568112]={defcon="in_their_turn"}
 R[95589901]={activate="activation"}
 R[95602345]={spop="any"}
 R[95626382]={disop="activation"}
@@ -1478,6 +1519,7 @@ R[97818130]={line_51="activation"}
 R[98020526]={operation="activation"}
 R[98049934]={qpovop="one"}
 R[98127546]={disop="activation"}
+R[98139712]={operation="again"}
 R[98248208]={atkop="one"}
 R[98338152]={activate="all"}
 R[98477480]={line_18="own_monsters"}
