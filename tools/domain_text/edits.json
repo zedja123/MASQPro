@@ -2232,22 +2232,6 @@
 		"note": "Row 3E: after \"then\"; any monster can have attacked.",
 		"on": "rules"
 	},
-	"97642679": {
-		"name": "Dark Master - Zorc",
-		"official": "67801cec9ac42962",
-		"edits": [
-			[
-				"You can roll a six-sided die, then choose an opponent and destroy",
-				"You can target an opponent: Roll a six-sided die, then destroy"
-			],
-			[
-				"Once per turn: You",
-				"Once per turn, you"
-			]
-		],
-		"note": "Row 3F, like Dangerous Machine Type-6: before the roll.",
-		"on": "rules"
-	},
 	"90669991": {
 		"name": "Pineapple Blast",
 		"official": "51ec8839c8b7516e",
@@ -2765,11 +2749,11 @@
 		"official": "8863581726c3b265",
 		"edits": [
 			[
-				"then choose an opponent and Special Summon",
-				"then Special Summon"
+				", target an opponent: Apply",
+				": Apply"
 			]
 		],
-		"note": "The effects in sequence use the opponent targeted on activation.",
+		"note": "Ruling 10: chosen after \"then\"; the second effect stays with that opponent.",
 		"on": "rules"
 	},
 	"61681816": {
@@ -3170,6 +3154,286 @@
 			]
 		],
 		"note": "Any player's monsters can be in this battle, so it names no opponent of yours (guide 3F).",
+		"on": "rules"
+	},
+	"38057522": {
+		"name": "Grand Spiritual Art - Ichirin",
+		"official": "5b771eb360024c91",
+		"edits": [
+			[
+				"Negate your opponents' first",
+				"Negate each opponent's first"
+			]
+		],
+		"note": "Ruling 18: the first of each opponent.",
+		"on": "rules"
+	},
+	"40678060": {
+		"name": "Angelica's Angelic Ring",
+		"official": "1c2f8d08377eed31",
+		"edits": [
+			[
+				"effect of your opponents' first",
+				"effect of each opponent's first"
+			]
+		],
+		"note": "Ruling 18: the first of each opponent.",
+		"on": "rules"
+	},
+	"74725513": {
+		"name": "Qebehsenuef, Protection of Horus",
+		"official": "390772460634e153",
+		"edits": [
+			[
+				"that opponent's monsters cannot target",
+				"your opponents' monsters cannot target"
+			],
+			[
+				"also that opponent cannot target",
+				"also your opponents cannot target"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"17269895": {
+		"name": "King's Resonance",
+		"official": "c5e69a4473796743",
+		"edits": [
+			[
+				"unaffected by that opponent's activated",
+				"unaffected by your opponents' activated"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"17691568": {
+		"name": "Gagaku-P.U.N.K. Crash Beat",
+		"official": "037d67ef58537b32",
+		"edits": [
+			[
+				"that opponent cannot target",
+				"your opponents cannot target"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"37552929": {
+		"name": "Maiden of the Millennium Moon",
+		"official": "5b93fedab5c18e5a",
+		"edits": [
+			[
+				"that opponent cannot target",
+				"your opponents cannot target"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"43886072": {
+		"name": "Prank-Kids Bow-Wow-Bark",
+		"official": "7a59b7b3e887551e",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"44001993": {
+		"name": "Magician of Dark Chaos - Black Chaos",
+		"official": "8cfc861916348a71",
+		"edits": [
+			[
+				"Unaffected by an opponent's activated",
+				"Unaffected by your opponents' activated"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"44001994": {
+		"name": "Magician of Dark Chaos - Black Chaos",
+		"official": "8cfc861916348a71",
+		"edits": [
+			[
+				"Unaffected by an opponent's activated",
+				"Unaffected by your opponents' activated"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"54408264": {
+		"name": "Magikey Battle",
+		"official": "bb742fe511d95d28",
+		"edits": [
+			[
+				"unaffected by that opponent's card effect",
+				"unaffected by your opponents' card effect"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"67809530": {
+		"name": "The Crimson King",
+		"official": "1fc749ec43a6f5d2",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"70333910": {
+		"name": "Noctovision Dragon",
+		"official": "634afc2313483b20",
+		"edits": [
+			[
+				"that opponent cannot target",
+				"your opponents cannot target"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"71555408": {
+		"name": "Gouki Iron Claw",
+		"official": "815bd8f31909aafe",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"72318602": {
+		"name": "Red Gardna",
+		"official": "6dbf36a37b757bb9",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"85080444": {
+		"name": "Artifact Aegis",
+		"official": "44da1c9b6c5ea875",
+		"edits": [
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"59277750": {
+		"name": "Intruder Alarm - Yellow Alert",
+		"official": "742fbfde439cd7f4",
+		"edits": [
+			[
+				"that opponent cannot target",
+				"your opponents cannot target"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"89086647": {
+		"name": "Okiku's Dish Count",
+		"official": "47e24e51b060d89a",
+		"edits": [
+			[
+				"That opponent cannot target",
+				"Your opponents cannot target"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"86682165": {
+		"name": "Icejade Gymir Aegirine",
+		"official": "9466666aec080058",
+		"edits": [
+			[
+				"(Quick Effect), target an opponent: You",
+				"(Quick Effect): You"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			],
+			[
+				"in response to that opponent's card",
+				"in response to an opponent's card"
+			]
+		],
+		"note": "Ruling 16: a protection holds against every opponent.",
+		"on": "rules"
+	},
+	"48576971": {
+		"name": "Necklace of Command",
+		"official": "edef290dd1bc24f7",
+		"edits": [
+			[
+				"Target an opponent: Discard",
+				"Discard"
+			]
+		],
+		"note": "The opponent battled (ruling 15).",
+		"on": "rules"
+	},
+	"15967552": {
+		"name": "Small Scuffle",
+		"official": "c1e0faab38ad4a68",
+		"edits": [
+			[
+				"then choose an opponent and that opponent can",
+				"then the opponent in front of you can"
+			]
+		],
+		"note": "Column: only the opponent in front counts (manual p. 11).",
+		"on": "rules"
+	},
+	"71652522": {
+		"name": "Battle Teleportation",
+		"official": "725d8748261a0534",
+		"edits": [
+			[
+				"give control of that monster to that opponent",
+				"give control of that monster to an opponent"
+			]
+		],
+		"note": "Chosen at the end of the Battle Phase (guide 3E); it may not have attacked.",
 		"on": "rules"
 	}
 }
