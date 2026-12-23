@@ -18,6 +18,10 @@ on:
       run:
         description: Only start the files that an earlier run built (number of that run)
         required: false
+      installer:
+        description: With "release" and "run", update only what the installer brings, as a new player does
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -132,16 +136,22 @@ jobs:
       run: Copy-Item new/* C:\MASQPro -Recurse -Force
     - name: Update the published version
       if: ${{ inputs.release }}
+      env:
+        INSTALLER: ${{ inputs.installer }}
       run: |
         . ./tools.ps1
-        # The version that players have now, not the one that this branch may announce.
-        $old = Invoke-RestMethod https://zedja123.github.io/MASQPro/updates/update.json
-        Invoke-WebRequest $old.files[0].url -OutFile old.zip
-        Expand-Archive old.zip C:\MASQPro -Force
-        @{ version = '999.0.0'; files = @(@{ name = 'MASQPro.zip'; url = 'http://127.0.0.1:8000/MASQPro.zip'; md5 = (Get-FileHash new/MASQPro.zip -Algorithm MD5).Hash.ToLower() }) } |
-          ConvertTo-Json -Depth 5 | Set-Content new/update.json
-        $web = Start-Process python -ArgumentList '-m','http.server','8000','--bind','127.0.0.1','--directory','new' -PassThru
-        Start-Process C:\MASQPro\MASQPro.exe -ArgumentList '-i-want-to-be-admin','-u','http://127.0.0.1:8000/update.json' -WorkingDirectory C:\MASQPro
+        $game = '-i-want-to-be-admin'
+        if ($env:INSTALLER -ne 'true') {
+          # The version that players have now, not the one that this branch may announce.
+          $old = Invoke-RestMethod https://zedja123.github.io/MASQPro/updates/update.json
+          Invoke-WebRequest $old.files[0].url -OutFile old.zip
+          Expand-Archive old.zip C:\MASQPro -Force
+          @{ version = '999.0.0'; files = @(@{ name = 'MASQPro.zip'; url = 'http://127.0.0.1:8000/MASQPro.zip'; md5 = (Get-FileHash new/MASQPro.zip -Algorithm MD5).Hash.ToLower() }) } |
+            ConvertTo-Json -Depth 5 | Set-Content new/update.json
+          $web = Start-Process python -ArgumentList '-m','http.server','8000','--bind','127.0.0.1','--directory','new' -PassThru
+          $game += ' -u http://127.0.0.1:8000/update.json'
+        }
+        Start-Process C:\MASQPro\MASQPro.exe -ArgumentList $game -WorkingDirectory C:\MASQPro
         Start-Sleep 40
         Shot 'update-1'
         # "Yes" in the question about the update, in the middle of the window.
@@ -151,7 +161,7 @@ jobs:
         Start-Sleep 30
         Shot 'update-3'
         Get-Process MASQPro -ErrorAction SilentlyContinue | Stop-Process
-        Stop-Process $web
+        if ($web) { Stop-Process $web }
         Expand-Archive new/MASQPro.zip expected
         foreach ($file in Get-ChildItem expected -Recurse -File) {
           $path = $file.FullName.Substring((Resolve-Path expected).Path.Length)
