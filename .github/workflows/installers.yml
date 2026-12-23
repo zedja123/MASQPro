@@ -1,0 +1,22 @@
+name: Installers
+on:
+  push:
+    paths: ['.github/workflows/installers.yml', 'installer/**']
+jobs:
+  Game:
+    runs-on: windows-2022
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        sparse-checkout: installer
+    - shell: pwsh
+      run: |
+        Start-Process installer/Output/MASQProSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR=C:\MASQPro' -Wait
+        Get-ChildItem C:\MASQPro
+        Get-Command iscc -ErrorAction SilentlyContinue
+        Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+    - uses: actions/upload-artifact@v6
+      with:
+        name: game
+        path: C:\MASQPro
+        include-hidden-files: true
