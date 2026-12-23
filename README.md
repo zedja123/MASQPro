@@ -1,4 +1,22 @@
-# [Project Ignis](https://github.com/ProjectIgnis): EDOPro
+# MASQPro
+
+Duel simulator with custom cards, the Domain format (2 to 4 players), Genesys and ranked matches. A fork of [Project Ignis: EDOPro](https://github.com/ProjectIgnis).
+
+## Download
+
+| System | Installer | Notes |
+| --- | --- | --- |
+| Windows | [MASQProSetup.exe](https://github.com/zedja123/MASQPro/releases/latest/download/MASQProSetup.exe) | 64-bit Windows. Updates itself. |
+| Android | [MASQPro.apk](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro.apk) | Allow the installation from your browser when Android asks. |
+| Linux | [MASQPro-linux.deb](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.deb) | Debian, Ubuntu, Mint and others based on them. |
+| Linux, other distributions | [MASQPro-linux.AppImage](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.AppImage) | Make the file executable and open it. The computer opponent needs Mono. |
+| macOS | [MASQPro-macos.dmg](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-macos.dmg) | Intel and Apple chips. Drag MASQPro to Applications. At the first start, open System Settings > Privacy & Security and choose "Open Anyway". The computer opponent needs [Mono](https://www.mono-project.com/download/stable/). |
+| iPhone and iPad | [MASQPro-ios.ipa](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-ios.ipa) | Experimental. Not signed: install it with AltStore or Sideloadly and your own Apple account. |
+
+`MASQPro.zip` on the [release page](https://github.com/zedja123/MASQPro/releases/latest) only updates a MASQPro for Windows that is already installed.
+On the other systems, install the new version over the old one. Decks and settings stay.
+
+## About [Project Ignis](https://github.com/ProjectIgnis): EDOPro
 
 The bleeding-edge automatic duel simulator, a fork of the [YGOPro client](https://github.com/Fluorohydride/ygopro).
 
