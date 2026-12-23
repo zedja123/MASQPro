@@ -499,6 +499,12 @@ local function together(name)
 end
 together("SwapControl")
 together("BreakEffect")
+-- what is done once for all of them, with the same result for each
+local shared={}
+for _,name in ipairs{"NegateActivation","NegateEffect","NegateAttack","NegateSummon","ChangeChainOperation","ChangeTargetCard"} do
+	shared["Duel."..name],moves["Duel."..name]=true,true
+	together(name)
+end
 
 local function is_group(value)
 	return type(value)=="userdata" and getmetatable(value)==Group
@@ -604,6 +610,15 @@ function Seat.Round(first)
 	end
 end
 
+-- whether all the runs move one and the same card
+local function same_card(runs)
+	local card=runs[1].args[1]
+	if type(card)~="userdata" or getmetatable(card)~=Card then return false end
+	for i=2,#runs do
+		if runs[i].args[1]~=card then return false end
+	end
+	return true
+end
 function Seat.Together(f,around)
 	return function(e,...)
 		if ring or not Seat.Self() then return f(e,...) end
@@ -673,7 +688,11 @@ function Seat.Together(f,around)
 			elseif first.name=="Duel.BreakEffect" then
 				advance(first)
 				for i=2,#runs do advance(runs[i],{n=0}) end
-			elseif is_group(first.args[1]) and first.name~="Duel.ConfirmCards" then
+			elseif shared[first.name] then
+				Seat.Set(first.next.seat,first.seat)
+				local res=pack(Duel[first.name:sub(6)](unpack(first.args,1,first.args.n)))
+				for _,run in ipairs(runs) do advance(run,res) end
+			elseif (is_group(first.args[1]) or same_card(runs)) and first.name~="Duel.ConfirmCards" then
 				-- moved together when they go to the same place
 				local named=false
 				for _,index in ipairs(Seat.Functions.Duel[first.name:sub(6)]) do
@@ -684,8 +703,8 @@ function Seat.Together(f,around)
 					return true
 				end
 				-- (the group can belong to the engine, like the cards of an event)
-				first.args[1]=first.args[1]:Clone()
-				for i=2,#runs do first.args[1]:Merge(runs[i].args[1]) end
+				if is_group(first.args[1]) then first.args[1]=first.args[1]:Clone() end
+				for i=2,is_group(first.args[1]) and #runs or 0 do first.args[1]:Merge(runs[i].args[1]) end
 				Seat.Set(first.next.seat,first.seat)
 				local res=pack(Duel[first.name:sub(6)](unpack(first.args,1,first.args.n)))
 				for _,run in ipairs(runs) do advance(run,res) end

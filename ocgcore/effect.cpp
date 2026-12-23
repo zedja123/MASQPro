@@ -381,8 +381,13 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 	const uint8_t op = pduel->game_field->core.reason_player;
 	pduel->game_field->core.reason_effect = this;
 	pduel->game_field->core.reason_player = playerid;
+	// what every player does has to be possible for all the opponents that the condition is about, not for
+	// the others ("when an opponent's monster effect is activated" is about one of them)
+	const auto about = known || neglect_cond || rule != seat_rule::EVERYONE ? 0 : condition_opponents(this, playerid, e);
 	for(auto seat : game_field->seats()) {
 		if(!(all >> seat & 1))
+			continue;
+		if(about && !(about >> seat & 1))
 			continue;
 		if(game_field->is_seat(bound_opponent) && bound_opponent != playerid && seat != bound_opponent)
 			continue;
@@ -448,7 +453,8 @@ int32_t effect::is_activate_ready(effect* reason_effect, uint8_t playerid, const
 	const bool everyone = pduel->lua->seat_rule(operation) == seat_rule::EVERYONE;
 	// the condition of a trigger is not checked again, but it still tells which opponents it is about
 	const bool known = e.met_effect == this && e.met_player == playerid;
-	const auto about = !neglect_cond ? 0 : known ? e.met_opponents : condition_opponents(reason_effect, playerid, e);
+	// (for what every player does, the opponents that the condition is not about don't have to meet it)
+	const auto about = !neglect_cond && !everyone ? 0 : neglect_cond && known ? e.met_opponents : condition_opponents(reason_effect, playerid, e);
 	for(auto seat : game_field->seats()) {
 		if(seat == playerid)
 			continue;

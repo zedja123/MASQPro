@@ -229,6 +229,12 @@ def is_identical(op):
 	return bool(mine) and mine == theirs
 
 
+def only_life_points(op):
+	"""Whether what the players do alike is only damage, LP or draws: nothing to choose, nothing that depends on the player."""
+	rest = re.sub(r"Duel\.(?:Damage|Recover|Draw)\((?:1-)?tp,|IsControler\(1-tp\)|Duel\.Hint\([^)]*\)", "", op)
+	return not re.search(r"1-tp|\btp,0,LOCATION|PLAYER_ALL|Toss|GetLP|GetFieldGroup|GetOperatedGroup|Select|Filter|Previous", rest)
+
+
 def goes_around(op):
 	"""Whether each player chooses, and cards or choices go from one player to the other."""
 	theirs = set(re.findall(r"(\w+)\s*=\s*Duel\.Get\w*Group\((?:[\w.]+,)?tp,0,LOCATION_\w+", op))
@@ -333,7 +339,7 @@ def classify(card):
 		if symmetric and goes_around(op) and each_text:
 			rule = "around"
 		elif symmetric and (each_text or not card.text or ("PLAYER_ALL" in target and not YOURS.search(card.text) and "to both players' fields" not in card.text)):
-			rule = "together" if is_identical(op) else "everyone"
+			rule = "together" if is_identical(op) and not only_life_points(op) else "everyone"
 			if not each_text:
 				notes.append(f"{name}: both players in the script, but the text doesn't say \"each player\"")
 		elif re.search(r"GetBattledGroup", condition + target + op) and (uses or declared):
@@ -355,6 +361,11 @@ def classify(card):
 				rule = "or_everyone"
 		if rule and rules.setdefault(name, rule) != rule:
 			notes.append(f"{name}: {rules[name]} or {rule}, depending on the effect")
+	# "that effect becomes 'each player draws 1 card'"
+	for name in re.findall(r"ChangeChainOperation\([^()]*,s\.(\w+)\)", card.source):
+		op = turn_player_first(card.body(name))
+		if each_text and is_symmetric(op):
+			rules[name] = "everyone" if only_life_points(op) else "together"
 	if re.search(r"\bev[=~]=(1-)?tp\b|\{0,1,PLAYER_ALL\}|SetLabel\((1-tp|tp|ep|rp|[^()]*Controler\(\))\)", card.source) and not wins:
 		rules["players"] = "label"
 	for effect in card.effects:

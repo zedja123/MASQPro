@@ -72,6 +72,9 @@ void field::change_chain_effect(uint8_t chaincount, int32_t rep_op) {
 		chaincount = static_cast<uint8_t>(core.current_chain.size());
 	chain& pchain = core.current_chain[chaincount - 1];
 	pchain.replace_op = rep_op;
+	// "that effect becomes 'each player draws 1 card'"
+	if(table.multi && pduel->lua->seat_rule(rep_op) == seat_rule::EVERYONE)
+		pchain.opponent = seat_view::ALL;
 	if((pchain.triggering_effect->type & EFFECT_TYPE_ACTIVATE) && (pchain.triggering_effect->handler->current.location == LOCATION_SZONE)) {
 		pchain.triggering_effect->handler->set_status(STATUS_LEAVE_CONFIRMED, TRUE);
 	}

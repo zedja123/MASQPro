@@ -1242,6 +1242,20 @@ def dark_scheme_one_opponent_can_negate_it():
 
 
 @ground
+def destruction_ring_burns_everyone():
+	d = scene((21219755, 0, "szone", 0, 8), (WARRIOR, 0, "mzone"))
+	stage(d, Play([21219755]))
+	eq((monsters(d)[0], d.lp()), (0, {s: 7000 for s in SEATS}), "one monster destroyed, 1000 damage to each player")
+
+
+@ground
+def gossip_shadow_makes_every_player_draw():
+	d = scene((71166481, 0, "extra"), *[(FILLER, 0, "grave")] * 2, (73879377, 1, "mzone"), (WARWOLF, 1, "hand"), (WARRIOR, 6, "mzone"), *[(FILLER, s, "deck") for s in SEATS * 3])
+	stage(d, Play([]), Play([73879377], answers={0: 71166481}, opponent=6, turn=1), lua=SUMMON_XYZ)
+	eq(({s: len(d.cards(s, "hand")) for s in (0, 6, 7)}, monsters(d)[6]), ({0: 2, 6: 1, 7: 1}, 1), "everyone draws and nothing is destroyed")
+
+
+@ground
 def girsu_tokens_for_you_and_a_chosen_opponent():
 	d = scene((69811710, 0, "mzone"))
 	p = stage(d, Play([69811710], opponent=6))
