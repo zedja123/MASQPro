@@ -13,7 +13,8 @@ env:
   DEPLOY_DIR: deploy
   DEPLOY_REPO: ${{ secrets.DEPLOY_REPO }}
   DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
-  DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID }}
+  # The Application ID is public, it is not the client secret or the bot token.
+  DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID || vars.DISCORD_APP_ID || '1523725249252687953' }}
   FIELDS_URL: ${{ secrets.FIELDS_URL }}
   PICS_URL: ${{ secrets.PICS_URL }}
   UPDATE_URL: ${{ secrets.UPDATE_URL }}
