@@ -153,8 +153,9 @@ def client_data(changed, cards):
 	data[5:13] = struct.pack("<Q", len(raw))
 	rows = "\n".join("\t" + "".join(f"{b}," for b in data[i:i + 32]) for i in range(0, len(data), 32))
 	return ("// Written by tools/domain_text/domain_text.py build. Don't edit.\n"
+	        # not constexpr: MSVC stops evaluating an array of this size
 	        f"static constexpr size_t domain_texts_size = {len(raw)};\n"
-	        f"static constexpr unsigned char domain_texts_data[] = {{\n{rows}\n}};\n")
+	        f"static const unsigned char domain_texts_data[] = {{\n{rows}\n}};\n")
 
 
 def read_list(path):
