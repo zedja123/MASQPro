@@ -292,9 +292,24 @@ NOT_ONLY_BATTLE = re.compile(
 )
 
 
+NO_BATTLE = re.compile(
+	r"\b(?:Battle Phase|Battle Step|Battle Damage|battle positions?|(?:Attack|Defense) Position)\b"
+	r"|\(except during the Damage Step\)|\bexcept by battle",
+	I,
+)
+# a battle that may be between two other players involves no opponent of yours
+ANY_BATTLE = re.compile(
+	r"\b(?:when|if) (?:a|any player's|\d) (?!(?:.*?\b(?:you control|your|this card|involving|equipped)\b))[^,:]*"
+	r"(?:declares? an attack|destroyed by battle)",
+	I,
+)
+
+
 def battle(h):
-	"""The condition is a battle, and nothing else."""
-	h = re.sub(r"\b(?:Battle Phase|Battle Step|Battle Damage)\b", "", h or "", flags=I)
+	"""The condition is a battle that involves you, and nothing else."""
+	h = NO_BATTLE.sub("", h or "")
+	if ANY_BATTLE.search(h):
+		return False
 	return bool(BATTLES.search(h)) and not NOT_ONLY_BATTLE.search(h)
 
 

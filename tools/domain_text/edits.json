@@ -1570,18 +1570,6 @@
 		"note": "Any opponent of the turn player.",
 		"on": "rules"
 	},
-	"58268433": {
-		"name": "Blade Rabbit",
-		"official": "ec69f608b5112aa1",
-		"edits": [
-			[
-				", destroy 1 monster",
-				", target an opponent: Destroy 1 monster"
-			]
-		],
-		"note": "Row 3F.",
-		"on": "rules"
-	},
 	"57844634": {
 		"name": "Nimble Musasabi",
 		"official": "63dae436ae6c76fb",
@@ -2252,7 +2240,7 @@
 		"official": "da97b46d4ab80a15",
 		"edits": [
 			[
-				"choose 1 and destroy as many",
+				"choose an opponent and choose 1 and destroy as many",
 				"choose 1, choose an opponent and destroy as many"
 			]
 		],
@@ -3173,6 +3161,30 @@
 			]
 		],
 		"note": "Any opponent's effect counts.",
+		"on": "rules"
+	},
+	"9715126": {
+		"name": "Boot-Up Order - Gear Force",
+		"official": "8e6e9d81874e0698",
+		"edits": [
+			[
+				": Destroy Attack Position monsters",
+				", target an opponent: Destroy Attack Position monsters"
+			]
+		],
+		"note": "Any player's monsters can be in this battle, so it names no opponent of yours (guide 3F).",
+		"on": "rules"
+	},
+	"30488793": {
+		"name": "Counterforce",
+		"official": "a0dbd5fb13249453",
+		"edits": [
+			[
+				": Inflict damage",
+				", target an opponent: Inflict damage"
+			]
+		],
+		"note": "Any player's monsters can be in this battle, so it names no opponent of yours (guide 3F).",
 		"on": "rules"
 	}
 }
