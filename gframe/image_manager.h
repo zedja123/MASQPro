@@ -95,6 +95,8 @@ public:
 	static bool imageScaleNNAA(irr::video::IImage* src, irr::video::IImage* dest, chrono_time timestamp_id, const std::atomic<chrono_time>& source_timestamp_id);
 	irr::video::IImage* GetScaledImage(irr::video::IImage* srcimg, int width, int height, chrono_time timestamp_id, const std::atomic<chrono_time>& source_timestamp_id);
 	irr::video::IImage* GetScaledImageFromFile(const irr::io::path& file, int width, int height);
+	// A square photo with the shape of a circle, or nothing if the data is not an image.
+	irr::video::ITexture* CreatePhoto(const std::string& data, const irr::io::path& name, int size);
 	irr::video::ITexture* GetTextureFromFile(const irr::io::path& file, int width, int height);
 	irr::video::ITexture* GetTextureCard(uint32_t code, imgType type, bool wait = false, bool fit = false, int* chk = nullptr);
 	irr::video::ITexture* GetTextureField(uint32_t code);

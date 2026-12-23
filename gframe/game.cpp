@@ -250,11 +250,16 @@ void Game::Initialize() {
 	int mainMenuWidth = std::max(280, static_cast<int>(titleWidth / dpi_scale + 15));
 	mainMenuLeftX = 510 - mainMenuWidth / 2;
 	mainMenuRightX = 510 + mainMenuWidth / 2;
-	wMainMenu = env->addWindow(Scale(mainMenuLeftX, 200, mainMenuRightX, Ranked::IsAvailable() ? 485 : 450), false, EDOPRO_VERSION_STRING);
+	wMainMenu = env->addWindow(Scale(mainMenuLeftX, 200, mainMenuRightX, Ranked::IsAvailable() ? 520 : 450), false, EDOPRO_VERSION_STRING);
 	wMainMenu->getCloseButton()->setVisible(false);
 	//wMainMenu->setVisible(!is_from_discord);
 #define OFFSET(x1, y1, x2, y2) Scale(10, 30 + offset, mainMenuWidth - 10, 60 + offset)
 	int offset = 0;
+	btnAccount = nullptr;
+	if(Ranked::IsAvailable()) {
+		btnAccount = env->addButton(OFFSET(10, 30, 270, 60), wMainMenu, BUTTON_ACCOUNT, L"");
+		offset += 35;
+	}
 	btnOnlineMode = env->addButton(OFFSET(10, 30, 270, 60), wMainMenu, BUTTON_ONLINE_MULTIPLAYER, gDataManager->GetSysString(2042).data());
 	defaultStrings.emplace_back(btnOnlineMode, 2042);
 	offset += 35;
@@ -937,6 +942,13 @@ void Game::Initialize() {
 	defaultStrings.emplace_back(statictext, 1220);
 	statictext->setOverrideColor(roomlistcolor);
 	ebNickNameOnline = env->addEditBox(gGameConfig->nickname.data(), Scale(90, 55, 275, 80), true, wRoomListPlaceholder, EDITBOX_NICKNAME);
+	stAccountOnline = env->addStaticText(L"", Scale(120, 55, 275, 80), false, false, wRoomListPlaceholder, -1, false);
+	stAccountOnline->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
+	stAccountOnline->setOverrideColor(roomlistcolor);
+	stAccountOnline->setVisible(false);
+	imgAccountOnline = env->addImage(Scale(90, 55, 115, 80), wRoomListPlaceholder);
+	imgAccountOnline->setUseAlphaChannel(true);
+	imgAccountOnline->setVisible(false);
 
 	//top right host online game button
 	btnCreateHost2 = env->addButton(Scale(904, 25, 1014, 50), wRoomListPlaceholder, BUTTON_CREATE_HOST2, gDataManager->GetSysString(1224).data());
@@ -1413,6 +1425,8 @@ void Game::PopulateGameHostWindows() {
 	for(int i = 0; i < 6; ++i) {
 		btnHostPrepKick[i] = env->addButton(Scale(10, 65 + i * 25, 30, 85 + i * 25), wHostPrepare, BUTTON_HP_KICK, L"X");
 		stHostPrepDuelist[i] = env->addStaticText(L"", Scale(40, 65 + i * 25, 240, 85 + i * 25), true, false, wHostPrepare);
+		imgHostPrepPhoto[i] = env->addImage(Scale(181, 1, 199, 19), stHostPrepDuelist[i]);
+		imgHostPrepPhoto[i]->setUseAlphaChannel(true);
 		chkHostPrepReady[i] = env->addCheckBox(false, Scale(250, 65 + i * 25, 270, 85 + i * 25), wHostPrepare, CHECKBOX_HP_READY, L"");
 		chkHostPrepReady[i]->setEnabled(false);
 	}
@@ -3899,7 +3913,7 @@ void Game::OnResize() {
 		stAbout->setRelativePosition(irr::core::recti(10, 10, minwidth, minheight));
 	}
 	wRoomListPlaceholder->setRelativePosition(irr::core::recti(0, 0, window_size.Width, window_size.Height));
-	wMainMenu->setRelativePosition(ResizeWin(mainMenuLeftX, 200, mainMenuRightX, btnRanked ? 485 : 450));
+	wMainMenu->setRelativePosition(ResizeWin(mainMenuLeftX, 200, mainMenuRightX, btnRanked ? 520 : 450));
 	wBtnSettings->setRelativePosition(ResizeWin(0, 610, 30, 640));
 	SetCentered(wCommitsLog);
 	SetCentered(updateWindow, false);

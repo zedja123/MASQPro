@@ -8,8 +8,10 @@
 #include <IGUIComboBox.h>
 #include <IGUIEditBox.h>
 #include <IGUIEnvironment.h>
+#include <IGUIImage.h>
 #include <IGUIStaticText.h>
 #include <IGUIWindow.h>
+#include <ITexture.h>
 #include "ranked.h"
 #include "CGUICustomComboBox/CGUICustomComboBox.h"
 #include "bufferio.h"
@@ -22,8 +24,10 @@
 #include "game.h"
 #include "game_config.h"
 #include "logging.h"
+#include "image_manager.h"
 #include "menu_handler.h"
 #include "repo_manager.h"
+#include "server_lobby.h"
 #include "sound_manager.h"
 #include "utils.h"
 
@@ -104,6 +108,14 @@ void Ranked::Run() {
 				state.busy = false;
 			continue;
 		}
+		if(!wanted_photos.empty()) {
+			const auto key = std::move(wanted_photos.front());
+			wanted_photos.pop_front();
+			lock.unlock();
+			ReadPhoto(key);
+			lock.lock();
+			continue;
+		}
 		if(state.phase == State::SIGNED_IN) {
 			const bool urgent = !quiet && state.known && (state.searching || state.playing);
 			if(cv.wait_for(lock, urgent ? 2s : 10s) == std::cv_status::timeout && !stop && tasks.empty()) {
@@ -134,16 +146,14 @@ static size_t WriteAnswer(char* contents, size_t size, size_t nmemb, void* userp
 	return size * nmemb;
 }
 
-Ranked::Answer Ranked::Request(const char* method, const char* path, const nlohmann::json* body) {
-	Answer answer;
-	std::string text;
-	const std::string sent = body ? body->dump() : std::string{};
+// The status of the answer, or 0 without one.
+long Ranked::Send(const char* method, const std::string& path, const std::string& sent, std::string& text) {
 	const std::string address = url + path;
 	const std::string authorization = "Authorization: Bearer " + token;
 	char error_buffer[CURL_ERROR_SIZE]{};
 	auto curl_handle = curl_easy_init();
 	if(!curl_handle)
-		return answer;
+		return 0;
 	curl_slist* headers = curl_slist_append(nullptr, "Content-Type: application/json");
 	if(!token.empty())
 		headers = curl_slist_append(headers, authorization.data());
@@ -180,6 +190,13 @@ Ranked::Answer Ranked::Request(const char* method, const char* path, const nlohm
 		ErrorLog("Ranked service: ({}) {} ({})", res, curl_easy_strerror(res), error_buffer);
 	curl_slist_free_all(headers);
 	curl_easy_cleanup(curl_handle);
+	return status;
+}
+
+Ranked::Answer Ranked::Request(const char* method, const char* path, const nlohmann::json* body) {
+	Answer answer;
+	std::string text;
+	const auto status = Send(method, path, body ? body->dump() : std::string{}, text);
 	// Something else, like a proxy whose service is off, does not answer with JSON.
 	answer.body = nlohmann::json::parse(text, nullptr, false);
 	if(answer.body.is_object())
@@ -187,6 +204,48 @@ Ranked::Answer Ranked::Request(const char* method, const char* path, const nlohm
 	else
 		answer.body = nlohmann::json::object();
 	return answer;
+}
+
+bool Ranked::IsPhotoKey(const std::string& key) {
+	return key.size() == 32 && key.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_") == std::string::npos;
+}
+
+void Ranked::ReadPhoto(const std::string& key) {
+	std::string data;
+	const bool ok = Send("GET", "/v1/photos/" + key, {}, data) == 200;
+	std::lock_guard<epro::mutex> lock(mutex);
+	auto& photo = photos[key];
+	photo.wanted = false;
+	photo.next_try = Clock::now() + 60s;
+	if(ok)
+		photo.data = std::move(data);
+}
+
+irr::video::ITexture* Ranked::GetPhoto(const std::string& key, int size) {
+	if(url.empty() || size <= 0 || !IsPhotoKey(key))
+		return nullptr;
+	std::lock_guard<epro::mutex> lock(mutex);
+	auto& photo = photos[key];
+	if(photo.data.empty()) {
+		if(!photo.wanted && Clock::now() >= photo.next_try) {
+			photo.wanted = true;
+			wanted_photos.push_back(key);
+			cv.notify_all();
+		}
+		return nullptr;
+	}
+	const auto it = photo.textures.find(size);
+	if(it != photo.textures.end())
+		return it->second;
+	const auto name = epro::format("photo/{}/{}", key, size);
+	return photo.textures[size] = mainGame->imageManager.CreatePhoto(photo.data, { name.data(), static_cast<irr::u32>(name.size()) }, size);
+}
+
+std::string Ranked::GetPass(const epro::Host& host) {
+	std::lock_guard<epro::mutex> lock(mutex);
+	if(state.pass.empty() || !(state.server == host) || Clock::now() >= state.pass_ends)
+		return {};
+	return state.pass;
 }
 
 void Ranked::SetToken(std::string new_token) {
@@ -270,6 +329,29 @@ void Ranked::ReadStatus(const nlohmann::json& status) {
 		match.expires = now + std::chrono::seconds(NumberOf(*it, "expires"));
 	} else
 		match = Match{};
+	std::string pass, server_name;
+	epro::Host server;
+	{
+		std::lock_guard<epro::mutex> lock(mutex);
+		server_name = state.server_name;
+		server = state.server;
+	}
+	auto pass_ends = now;
+	if(const auto obj = status.find("pass"); obj != status.end() && obj->is_object()) {
+		pass = TextOf(*obj, "text");
+		pass_ends += std::chrono::seconds(NumberOf(*obj, "seconds"));
+		const std::string name = TextOf(*obj, "host");
+		const auto port = static_cast<uint16_t>(NumberOf(*obj, "port"));
+		if(name != server_name || port != server.port) {
+			try {
+				server = epro::Host::resolve(name, port);
+				server_name = name;
+			} catch(const std::exception& e) {
+				ErrorLog("The address of the game server is not valid: {}", e.what());
+				pass.clear();
+			}
+		}
+	}
 	const auto queue = status.find("queue");
 	const bool searching = queue != status.end() && queue->is_object();
 	std::lock_guard<epro::mutex> lock(mutex);
@@ -282,6 +364,10 @@ void Ranked::ReadStatus(const nlohmann::json& status) {
 	state.playing = FlagOf(status, "playing");
 	state.banned = FlagOf(status, "banned");
 	state.wait_until = now + std::chrono::seconds(NumberOf(status, "wait"));
+	state.pass = std::move(pass);
+	state.pass_ends = pass_ends;
+	state.server_name = std::move(server_name);
+	state.server = server;
 	state.searching = searching;
 	if(searching) {
 		state.searching_since = now - std::chrono::seconds(NumberOf(*queue, "seconds"));
@@ -296,6 +382,7 @@ void Ranked::ReadStatus(const nlohmann::json& status) {
 	const auto profile = status.find("profile");
 	if(profile != status.end() && profile->is_object()) {
 		state.name = BufferIO::DecodeUTF8(TextOf(*profile, "name"));
+		state.photo = TextOf(*profile, "photo");
 		const auto rankings = profile->find("rankings");
 		if(rankings != profile->end() && rankings->is_array()) {
 			state.rankings.clear();
@@ -389,7 +476,8 @@ void Ranked::CreateWindows() {
 	const epro::wstringview headers[]{ L"", Str(7197, L"Deck"), Str(7198, L"Rating"), Str(7199, L"Won-lost-drawn"), Str(7200, L"Place") };
 	static constexpr irr::s32 columns[]{ 15, 175, 340, 390, 490, 530 };
 	for(int i = 0; i < 5; ++i) {
-		stHeaders[i] = addText(Scale(columns[i], 33, columns[i + 1] - 5, 53), window);
+		// The photo goes before the name.
+		stHeaders[i] = addText(Scale(columns[i] + (i == 0 ? 25 : 0), 33, columns[i + 1] - 5, 53), window);
 		stHeaders[i]->setText(headers[i].data());
 		stHeaders[i]->setVisible(false);
 	}
@@ -411,6 +499,12 @@ void Ranked::CreateWindows() {
 			row.stNumbers[j]->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
 			row.stNumbers[j]->setVisible(false);
 		}
+	}
+	imgPhoto = env->addImage(Scale(15, 31, 37, 53), window);
+	imgPhoto->setUseAlphaChannel(true);
+	if(mainGame->btnAccount) {
+		imgMenuPhoto = env->addImage(Scale(3, 3, 27, 27), mainGame->btnAccount);
+		imgMenuPhoto->setUseAlphaChannel(true);
 	}
 	stStatus = addText(Scale(15, 190, 525, 235), window);
 	ebCode = env->addEditBox(L"", Scale(15, 145, 165, 170), true, window, EDITBOX_RANKED_CODE);
@@ -440,11 +534,24 @@ void Ranked::ResizeWindows() {
 }
 
 void Ranked::Open() {
-	mainGame->HideElement(mainGame->wMainMenu);
+	if(mainGame->wMainMenu->isVisible())
+		mainGame->HideElement(mainGame->wMainMenu);
 	RefreshDecks();
 	Refresh();
 	mainGame->SetCentered(window, false);
 	mainGame->ShowElement(window);
+}
+
+void Ranked::AskSignIn() {
+	{
+		std::lock_guard<epro::mutex> lock(mutex);
+		if(state.phase != State::SIGNED_IN)
+			state.error = Str(7204, L"This server is only for players who are signed in with Discord.");
+		else
+			state.error = Str(7205, L"The server could not check who you are. Wait a few seconds and try again.");
+	}
+	return_to_rooms = true;
+	Open();
 }
 
 void Ranked::DeleteAccount() {
@@ -467,14 +574,16 @@ bool Ranked::OnButton(int id) {
 	if(mainGame->wQuery->isVisible() || mainGame->wMessage->isVisible())
 		return false;
 	switch(id) {
+	case BUTTON_ACCOUNT:
 	case BUTTON_RANKED: {
+		return_to_rooms = false;
 		Open();
 		return true;
 	}
 	case BUTTON_RANKED_BACK: {
 		SaveChoice();
 		mainGame->HideElement(window);
-		mainGame->ShowElement(mainGame->wMainMenu);
+		mainGame->ShowElement(std::exchange(return_to_rooms, false) ? static_cast<irr::gui::IGUIElement*>(mainGame->wRoomListPlaceholder) : mainGame->wMainMenu);
 		return true;
 	}
 	case BUTTON_RANKED_MAIN: {
@@ -715,6 +824,45 @@ void Ranked::RefreshRankings(const State& now) {
 		RefreshDecks();
 }
 
+static void SetPhoto(irr::gui::IGUIImage* image, irr::video::ITexture* photo) {
+	if(image->getImage() != photo)
+		image->setImage(photo);
+	if(image->isVisible() != (photo != nullptr))
+		image->setVisible(photo != nullptr);
+}
+
+// The name and the photo out of the ranked window: in the main menu, the list of rooms and the room.
+void Ranked::RefreshAccount(const State& now) {
+	const bool signed_in = now.phase == State::SIGNED_IN;
+	const auto PhotoFor = [&](irr::gui::IGUIImage* image, const std::string& key) {
+		SetPhoto(image, GetPhoto(key, image->getRelativePosition().getWidth()));
+	};
+	const auto set = [](auto* element, epro::wstringview text) {
+		if(text != element->getText())
+			element->setText(std::wstring{ text }.data());
+	};
+	if(mainGame->btnAccount) {
+		set(mainGame->btnAccount, !signed_in ? Str(7179, L"Sign in with Discord") : now.name.empty() ? Str(7193, L"Connecting...") : epro::wstringview{ now.name });
+		PhotoFor(imgMenuPhoto, now.photo);
+	}
+	PhotoFor(imgPhoto, stHeaders[0]->isVisible() ? now.photo : std::string{});
+	// The server of the accounts takes the name from the account.
+	const auto selected = mainGame->serverChoice->getSelected();
+	const auto& servers = ServerLobby::serversVector;
+	const bool own = signed_in && !now.pass.empty() && selected >= 0 && static_cast<size_t>(selected) < servers.size()
+		&& servers[selected].duelport == now.server.port && servers[selected].address == now.server_name;
+	if(mainGame->stAccountOnline->isVisible() != own) {
+		mainGame->stAccountOnline->setVisible(own);
+		mainGame->ebNickNameOnline->setVisible(!own);
+	}
+	set(mainGame->stAccountOnline, now.name);
+	PhotoFor(mainGame->imgAccountOnline, own ? now.photo : std::string{});
+	if(mainGame->wHostPrepare->isVisible()) {
+		for(int i = 0; i < 6; ++i)
+			PhotoFor(mainGame->imgHostPrepPhoto[i], mainGame->dInfo.photos[i]);
+	}
+}
+
 void Ranked::Refresh() {
 	State now;
 	{
@@ -727,11 +875,13 @@ void Ranked::Refresh() {
 	};
 	const bool signed_in = now.phase == State::SIGNED_IN;
 	RefreshRankings(now);
+	RefreshAccount(now);
 	const bool can_enter = !now.match.id.empty();
 	std::wstring status = now.error;
+	set(window, signed_in ? Str(7170, L"Ranked") : Str(7179, L"Sign in with Discord"));
 	if(!signed_in) {
 		set(stText, now.phase == State::SIGNED_OUT
-			? Str(7177, L"Ranked matches and Discord challenges need an account. Sign in opens your browser, where Discord says who you are.\n\nCasual rooms need no account.")
+			? Str(7177, L"Play on the MASQPro server with your Discord name and photo. Sign in opens your browser, where Discord says who you are.\n\nLAN, duels against the computer, replays and the deck editor need no account.")
 			: Str(7178, L"Sign in with Discord in the browser that opened. The page then shows a code. Type it here:"));
 		set(btnMain, now.phase == State::SIGNED_OUT ? Str(7179, L"Sign in with Discord") : Str(7180, L"Confirm code"));
 		set(btnAccount, Str(7181, L"Cancel"));
@@ -762,6 +912,10 @@ void Ranked::Refresh() {
 	if(!signed_in)
 		btnMain->setEnabled(!now.busy);
 	set(stStatus, status);
+	if(now.phase == State::WAITING_CODE && !ebCode->isVisible()) {
+		ebCode->setVisible(true);
+		mainGame->env->setFocus(ebCode);
+	}
 	ebCode->setVisible(now.phase == State::WAITING_CODE);
 	btnAccount->setVisible(now.phase != State::SIGNED_OUT);
 	btnDelete->setVisible(signed_in);

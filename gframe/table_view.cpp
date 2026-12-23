@@ -243,6 +243,10 @@ void Game::DrawSideBoard(int view) {
 	count_line.UpperLeftCorner.X = count_line.LowerRightCorner.X - count_width;
 	textFont->drawustring(hand_count, count_line, 0xffffffff, false, true);
 	name_line.LowerRightCorner.X -= count_width + Scale(4);
+	auto photo = name_line;
+	photo.LowerRightCorner.X = photo.UpperLeftCorner.X + photo.getHeight();
+	if(DrawPhoto(view, photo))
+		name_line.UpperLeftCorner.X = photo.LowerRightCorner.X + Scale(3);
 	textFont->drawustring(dInfo.GetName(view), name_line, 0xffffffff, false, true, &name_line);
 
 	const auto lp_line = Line(LP_Y, LP_HEIGHT);

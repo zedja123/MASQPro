@@ -220,7 +220,16 @@ void DuelClient::ClientEvent([[maybe_unused]] bufferevent *bev, short events, vo
 		bool create_game = (size_t)ctx != 0;
 		CTOS_PlayerInfo cspi;
 		BufferIO::EncodeUTF16(mainGame->ebNickName->getText(), cspi.name, 20);
-		SendPacketToServer(CTOS_PLAYER_INFO, cspi);
+		if(const auto pass = gRanked->GetPass({ temp_ip, temp_port }); !pass.empty()) {
+			// Only for the server of the accounts, which takes the name from it: another one would refuse or keep it.
+			static constexpr char magic[]{ 'P', 'A', 'S', 'S' };
+			std::vector<uint8_t> buffer(sizeof(cspi) + sizeof(magic) + pass.size());
+			memcpy(buffer.data(), &cspi, sizeof(cspi));
+			memcpy(buffer.data() + sizeof(cspi), magic, sizeof(magic));
+			memcpy(buffer.data() + sizeof(cspi) + sizeof(magic), pass.data(), pass.size());
+			SendBufferToServer(CTOS_PLAYER_INFO, buffer.data(), buffer.size());
+		} else
+			SendPacketToServer(CTOS_PLAYER_INFO, cspi);
 		if(create_game) {
 #define TOI(what, from, def) try { what = std::stoi(from);  }\
 catch(...) { what = def; }
@@ -559,8 +568,12 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 #define HIDE_AND_CHECK(obj) if(obj->isVisible()) mainGame->HideElement(obj);
 				HIDE_AND_CHECK(mainGame->wCreateHost);
 				HIDE_AND_CHECK(mainGame->wRules);
+				if(pkt.error == JoinError::JERR_SIGN_IN) {
+					HIDE_AND_CHECK(mainGame->wRoomListPlaceholder);
+					gRanked->AskSignIn();
+				} else
 #undef HIDE_AND_CHECK
-				mainGame->ShowElement(mainGame->wRoomListPlaceholder);
+					mainGame->ShowElement(mainGame->wRoomListPlaceholder);
 			} else {
 				mainGame->btnCreateHost->setEnabled(mainGame->coreloaded);
 				mainGame->btnJoinHost->setEnabled(true);
@@ -573,6 +586,8 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 				case JoinError::JERR_PASSWORD:	stringid--;
 					[[fallthrough]];
 				case JoinError::JERR_REFUSED:	stringid--;
+					break;
+				case JoinError::JERR_SIGN_IN:	break;
 			}
 			if(stringid < 1406)
 				mainGame->PopupMessage(gDataManager->GetSysString(stringid));
@@ -925,6 +940,8 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		}
 		mainGame->dInfo.selfnames.resize(pkt.info.team1);
 		mainGame->dInfo.opponames.resize(pkt.info.team2);
+		for(auto& photo : mainGame->dInfo.photos)
+			photo.clear();
 		mainGame->btnHostPrepReady->setVisible(true);
 		mainGame->btnHostPrepNotReady->setVisible(false);
 		mainGame->dInfo.time_limit = pkt.info.time_limit;
@@ -1187,8 +1204,18 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		else
 			mainGame->dInfo.opponames[pkt.pos - mainGame->dInfo.team1] = name;
 		mainGame->stHostPrepDuelist[pkt.pos]->setText(name);
+		mainGame->dInfo.photos[pkt.pos].clear();
 		mainGame->btnHostPrepStart->setVisible(is_host);
 		mainGame->btnHostPrepStart->setEnabled(is_host && CheckReady());
+		break;
+	}
+	case STOC_PLAYER_PHOTO: {
+		const auto pos = len > 1 ? BufferIO::Read<uint8_t>(pdata) : uint8_t{ 6 };
+		std::string key(reinterpret_cast<const char*>(pdata), len - 2);
+		if(pos > 5 || !Ranked::IsPhotoKey(key))
+			break;
+		std::lock_guard<epro::mutex> lock(mainGame->gMutex);
+		mainGame->dInfo.photos[pos] = std::move(key);
 		break;
 	}
 	case STOC_HS_PLAYER_CHANGE: {
@@ -1203,6 +1230,7 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 			std::wstring prename = mainGame->stHostPrepDuelist[pos]->getText();
 			mainGame->stHostPrepDuelist[state]->setText(prename.data());
 			mainGame->stHostPrepDuelist[pos]->setText(L"");
+			mainGame->dInfo.photos[state % 6] = std::exchange(mainGame->dInfo.photos[pos], {});
 			mainGame->chkHostPrepReady[pos]->setChecked(false);
 			if(pos < mainGame->dInfo.team1)
 				mainGame->dInfo.selfnames[pos] = L"";
@@ -1225,9 +1253,11 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 				mainGame->btnHostPrepNotReady->setVisible(false);
 			}
 		} else if(state == PLAYERCHANGE_LEAVE) {
+			mainGame->dInfo.photos[pos].clear();
 			mainGame->stHostPrepDuelist[pos]->setText(L"");
 			mainGame->chkHostPrepReady[pos]->setChecked(false);
 		} else if(state == PLAYERCHANGE_OBSERVE) {
+			mainGame->dInfo.photos[pos].clear();
 			watching++;
 			mainGame->stHostPrepDuelist[pos]->setText(L"");
 			mainGame->chkHostPrepReady[pos]->setChecked(false);

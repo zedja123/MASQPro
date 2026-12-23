@@ -156,7 +156,7 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				break;
 			}
 			case BUTTON_JOIN_HOST2: {
-				if(wcslen(mainGame->ebNickNameOnline->getText()) <= 0) {
+				if(!mainGame->stAccountOnline->isVisible() && wcslen(mainGame->ebNickNameOnline->getText()) <= 0) {
 					mainGame->PopupMessage(gDataManager->GetSysString(1257), gDataManager->GetSysString(1256));
 					break;
 				}
@@ -1107,7 +1107,7 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 		case irr::gui::EGET_TABLE_SELECTED_AGAIN: {
 			switch(id) {
 			case TABLE_ROOMLIST: {
-				if(wcslen(mainGame->ebNickNameOnline->getText()) <= 0) {
+				if(!mainGame->stAccountOnline->isVisible() && wcslen(mainGame->ebNickNameOnline->getText()) <= 0) {
 					mainGame->PopupMessage(gDataManager->GetSysString(1257), gDataManager->GetSysString(1256));
 					break;
 				}

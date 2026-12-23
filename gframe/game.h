@@ -92,6 +92,7 @@ struct DuelInfo {
 	int best_of;
 	std::vector<std::wstring> selfnames;
 	std::vector<std::wstring> opponames;
+	std::string photos[6]; // key of each player's photo, by position in the room
 	std::wstring strLP[MAX_VIEWS];
 	std::wstring vic_string;
 	uint8_t player_type;
@@ -152,6 +153,15 @@ struct DuelInfo {
 		const auto& names = ((view == 0) == isTeam1) ? selfnames : opponames;
 		const auto pos = static_cast<size_t>(current_player[view]);
 		return pos < names.size() ? names[pos] : empty;
+	}
+	const std::string& GetPhoto(int view) const {
+		static const std::string empty{};
+		if(isReplay || isSingleMode || isHandTest)
+			return empty;
+		size_t pos = positions[view];
+		if(!isMultiplayer)
+			pos = static_cast<size_t>(current_player[view]) + (((view == 0) == isTeam1) ? 0 : team1);
+		return pos < 6 ? photos[pos] : empty;
 	}
 	bool HasFieldFlag(uint64_t flag) const {
 		return (flag & duel_params) == flag;
@@ -233,6 +243,7 @@ struct main_menu_panel_elements {
 	irr::gui::IGUIButton* btnTestMode;
 	irr::gui::IGUIButton* btnDeckEdit;
 	irr::gui::IGUIButton* btnRanked;
+	irr::gui::IGUIButton* btnAccount; // both are only there with an address for the service
 	irr::gui::IGUIButton* btnModeExit;
 	irr::gui::IGUIButton* btnCommitLogExit;
 	irr::gui::IGUIStaticText* stCommitLog;
@@ -318,6 +329,7 @@ struct host_panel_elements {
 	irr::gui::IGUIButton* btnHostPrepWindBot;
 	irr::gui::IGUIButton* btnHostPrepOB;
 	irr::gui::IGUIStaticText* stHostPrepDuelist[6];
+	irr::gui::IGUIImage* imgHostPrepPhoto[6];
 	irr::gui::IGUICheckBox* chkHostPrepReady[6];
 	irr::gui::IGUIButton* btnHostPrepKick[6];
 	irr::gui::IGUIComboBox* cbDeckSelect;
@@ -437,6 +449,8 @@ struct server_lobby_page_elements {
 	irr::gui::IGUIStaticText* wRoomListPlaceholder;
 	irr::gui::IGUIComboBox* serverChoice;
 	irr::gui::IGUIEditBox* ebNickNameOnline;
+	irr::gui::IGUIStaticText* stAccountOnline; // instead of the nickname
+	irr::gui::IGUIImage* imgAccountOnline;
 	irr::gui::IGUIButton* btnCreateHost2;
 	irr::gui::IGUIComboBox* cbFilterRule;
 	irr::gui::IGUIComboBox* cbFilterBanlist;
@@ -588,6 +602,7 @@ public:
 	void DrawCard(ClientCard* pcard);
 	void StepCard(ClientCard* pcard);
 	void DrawMisc();
+	bool DrawPhoto(int view, irr::core::recti rect);
 	void DrawStatus(ClientCard* pcard);
 	void DrawPendScale(ClientCard* pcard);
 	void DrawStackIndicator(epro::wstringview text, const Materials::QuadVertex v, bool opponent);
