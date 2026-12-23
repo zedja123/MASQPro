@@ -55,3 +55,8 @@ MASQPro.zip
 *.lib
 *.exp
 __pycache__/
+# The signing key of the Android app (never commit it)
+*.jks
+*.keystore
+*.p12
+/android/signing/
