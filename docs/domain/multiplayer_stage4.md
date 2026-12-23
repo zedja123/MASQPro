@@ -32,7 +32,7 @@ Multirole. Online tests with real players are stage 5.
 | Two-player Deck Master test of the client | passes |
 | On screen, on Linux with a Multirole server and automatic opponents | hosting, lobby, spectating 4 players, a whole 3-player duel, replay, a two-player duel |
 | Two-player random duels, engine before and after | 410, 0 different (60 of them on the final version) |
-| Card tests with 3 and 4 players | 185 of 185 (`seat_cards.py`) |
+| Card tests with 3 and 4 players | 188 of 188 (`seat_cards.py`) |
 | Server test | 36 runs, 0 problems |
 
 `table_test.py` needs replays of `test/multiplayer/server_test.py` (Multirole).
@@ -69,8 +69,9 @@ Multirole. Online tests with real players are stage 5.
   - Hero Spirit is about the opponent who destroyed the "Elemental HERO" monster in battle this turn.
   - Small Scuffle is with the player in front (one column). House Duston Summons to every field, the same number to each.
   - Icejade Gymir Aegirine banishes cards of the player whose activation it answers, and asks nobody.
-  - Summon Reactor ・SK counts the first Summon on the side of each opponent. By analogy with ruling 18: no ruling names
-    this card.
+  - Summon Reactor ・SK counts the first Summon on the side of each opponent (ruling 23).
+- "Each player ... their opponent's GY" is the GY of the next player (manual p. 14): Soul Demolition
+  (`around_targets`) and Exchange of Despair and Hope (`around`). Dice Jar compares all rolls (`highest_roll`).
 
 ## Not tested
 

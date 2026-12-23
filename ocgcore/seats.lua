@@ -1565,6 +1565,41 @@ function Seat.Every(f)
 	end
 end
 
+-- Dice Jar: every player rolls until one has the highest roll alone, and all the others take the damage
+function Seat.HighestRoll(f)
+	return function(e,tp,...)
+		if not Seat.Self() then return f(e,tp,...) end
+		local opponent,me,seats=Seat.Get(),Seat.Self(),Seat.Players()
+		local highest,winner
+		repeat
+			highest,winner=0,nil
+			for i,seat in ipairs(seats) do
+				Seat.Set(seats[i%#seats+1],seat)
+				local roll=Duel.TossDice(0,1)
+				if roll==highest then winner=nil end
+				if roll>highest then highest,winner=roll,seat end
+			end
+		until winner
+		for i,seat in ipairs(seats) do
+			if seat~=winner then
+				Seat.Set(winner,seat)
+				Duel.Damage(0,highest==6 and 6000 or highest*500,REASON_EFFECT)
+			end
+		end
+		Seat.Set(opponent,me)
+	end
+end
+
+-- "Each player targets 1 monster in their opponent's GY": usable if every player has one, and then each
+-- player targets in the GY of the next player
+function Seat.AroundTargets(f)
+	local possible,choose=Seat.Every(f),Seat.Together(f,true)
+	return function(...)
+		if select(9,...)==0 then return possible(...) end
+		return choose(...)
+	end
+end
+
 -- "During your opponent's turn": about the turn player, if it is about an opponent
 function Seat.InTheirTurn(f)
 	return function(...)
@@ -1578,6 +1613,8 @@ end
 local function with_rule(f,rule,card_rules)
 	if rule=="condition_alone" or rule=="alone" then f=Seat.EachAlone(f,rule=="condition_alone",card_rules.masks) end
 	if rule=="around" or rule=="together" then f=Seat.Together(f,rule=="around",false,false,false,true) end
+	if rule=="highest_roll" then f=Seat.HighestRoll(f) end
+	if rule=="around_targets" then f=Seat.AroundTargets(f) end
 	if rule=="compare" or rule=="compare_numbers" then f=Seat.Together(f,false,false,false,rule=="compare" and "all" or "numbers") end
 	if rule=="own_part" then f=Seat.Together(f,false,false,true) end
 	if rule=="or_around" then f=Seat.Together(f,true,true) end

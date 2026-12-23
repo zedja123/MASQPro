@@ -55,7 +55,7 @@ R[3287359]={spsetop="activation"}
 R[3298689]={activate="all"}
 R[3376703]={coinop="activation"}
 R[3434362]={mixed="one"}
-R[3549275]={operation="together"}
+R[3549275]={operation="highest_roll"}
 R[3635138]={spop="activation"}
 R[3642509]={atkop="activation"}
 R[3657444]={drawop1="all"}
@@ -233,6 +233,7 @@ R[14057297]={activate="everyone",condition="every",target="every"}
 R[14146794]={damop="activation"}
 R[14166715]={summon="activation"}
 R[14220547]={gyop="activation"}
+R[14425515]={effop="activation"}
 R[14470845]={activate="activation"}
 R[14509651]={spop2="activation"}
 R[14529511]={mixed="one"}
@@ -402,7 +403,7 @@ R[25096909]={activate="activation"}
 R[25123713]={atlimit="own_monsters",rmop="activation"}
 R[25131968]={spop="activation"}
 R[25158975]={line_95="one"}
-R[25209168]={tgop="everyone"}
+R[25209168]={tgop="around"}
 R[25221249]={spop="all"}
 R[25415052]={tdop="activation"}
 R[25415161]={atkop="activation"}
@@ -1183,7 +1184,7 @@ R[76133574]={syncsumop="activation"}
 R[76136345]={spop="activation"}
 R[76145142]={tdop="one"}
 R[76213610]={spop="one"}
-R[76297408]={rmop="together",rmtg="every"}
+R[76297408]={rmop="everyone",rmtg="around_targets"}
 R[76375976]={descon="every"}
 R[76384284]={activate="activation"}
 R[76471944]={desop="activation"}
@@ -1462,6 +1463,7 @@ R[92346415]={atkval="sum",max="2000"}
 R[92359409]={disop="activation"}
 R[92362073]={atkop="activation"}
 R[92365601]={activate="all"}
+R[92394653]={operation="activation"}
 R[92435533]={tdop="battled"}
 R[92661479]={operation="activation"}
 R[92767273]={oppatkop="activation"}

@@ -137,6 +137,12 @@ CORRECTIONS = {
 	40343749: {"target": "each_side", "operation": "each_side"},	# House Duston: "an equal number of monsters on each side"
 	81167171: {"condition": "after_loss", "checkop1": "notes_losses", "lost": "0x3008"},	# Hero Spirit
 	86682165: {"immop": "in_response"},		# Icejade Gymir Aegirine: "in response to your opponent's activation"
+	14425515: {"effop": "activation"},		# Infernity Doom Slinger: that opponent may take the damage
+	92394653: {"operation": "activation"},	# Spirit's Invitation: a monster of that opponent
+	# "each player ... their opponent's GY": the next player (manual p. 14)
+	76297408: {"rmtg": "around_targets", "rmop": "everyone"},	# Soul Demolition
+	25209168: {"tgop": "around"},			# Exchange of Despair and Hope
+	3549275: {"operation": "highest_roll"},	# Dice Jar: the highest roll wins, all others lose
 	89493368: {"summons": "first_of_each"},	# Summon Reactor ・SK: the first time on the side of each opponent
 }
 # a target function that chooses among the opponent's cards or players
