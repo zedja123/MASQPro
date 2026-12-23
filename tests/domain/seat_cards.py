@@ -2130,6 +2130,23 @@ def mulcharmy_can_choose_an_opponent_whose_limit_is_not_exceeded():
 		eq((p.asked, len(d.cards(0, "deck")) - deck), ([(0, [1, 6, 7])], max(hand - limit, 0)), f"{hand} cards in the hand, chosen {chosen}")
 
 
+@ground
+def the_next_standby_phase_of_a_player_from_any_turn():
+	"""The Deep Grave, activated in the turn of each player, always Summons in turn 5."""
+	grave = 17688543
+	for turn in SEATS:
+		d = scene((grave, 0, "szone", 0, 10), (WARWOLF, 0, "grave"))
+		d.start()
+		reached = lambda n: lambda duel, m: [x.type for x in duel.messages].count(MSG["NEW_TURN"]) >= n
+		d.run(Play([]), max_prompts=400, until=reached(SEATS.index(turn) + 1))
+		p = Play([grave], turn=0) if turn == 0 else Play([], answers={0: grave}, turn=turn)
+		d.run(p, max_prompts=400, until=reached(5))
+		eq(monsters(d)[0], 0, f"monsters before turn 5, activated by {turn}")
+		d.run(Play([]), max_prompts=400, until=lambda duel, m: m.name == "SELECT_IDLECMD")
+		finish(d)
+		eq((p.actions, p.answers, monsters(d)[0]), ([], {}, 1), f"monsters in turn 5, activated by {turn}")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0

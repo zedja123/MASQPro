@@ -127,6 +127,7 @@ R[7623640]={hdop="activation",spop="activation"}
 R[7672244]={activate="activation"}
 R[7733560]={lpop="battled"}
 R[7811875]={activate="activation"}
+R[7817703]={turn_number="own"}
 R[7852509]={desop="everyone"}
 R[7889323]={rthop="activation"}
 R[7969770]={mvop="all"}
@@ -281,6 +282,7 @@ R[17484499]={line_11="every",line_13="together"}
 R[17509503]={activate="activation"}
 R[17550376]={atkop="activation"}
 R[17601919]={repop="activation"}
+R[17688543]={turn_number="own"}
 R[17732278]={activate="activation"}
 R[17749468]={mixed="one"}
 R[17760003]={operation1="activation"}
@@ -1208,7 +1210,7 @@ R[79569173]={activate="activation"}
 R[79613121]={actop="activation"}
 R[79703905]={hdop="activation"}
 R[79724755]={rmop="activation"}
-R[79747096]={spop="one"}
+R[79747096]={spop="one",turn_number="own"}
 R[79757784]={damop="activation"}
 R[79759367]={activate="one"}
 R[79791695]={line_43="activation"}

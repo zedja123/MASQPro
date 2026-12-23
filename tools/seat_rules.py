@@ -116,7 +116,8 @@ CORRECTIONS = {
 # "during your opponent's turn", written as "it isn't my turn"
 DURING_THEIRS = re.compile(r"\bduring your opponent's (?!next\b)", re.I)
 NOT_MINE = re.compile(r"\bnot Duel\.IsTurnPlayer\((?:tp|e:Get\w+\(\))|Duel\.GetTurnPlayer\(\)~=(?:tp|e:Get)")
-OWN_TURN_NUMBER = re.compile(r"Duel\.GetTurnCount\(\)\+(?:[2-9]|[a-z]+)\b|\+[2-9]==Duel\.GetTurnCount\(\)")
+OWN_TURN_NUMBER = re.compile(r"Duel\.GetTurnCount\(\)\+(?:[2-9]|[a-z]+)\b|\+[2-9]==Duel\.GetTurnCount\(\)"
+                             r"|\w\+Duel\.GetTurnCount\(\)|Duel\.GetTurnCount\(\)-[\w:()]+==[2-9]")
 THEIR_TURN = re.compile(r"\b(?:(?:your|the) opponent's|its controller's) next (?:turn|(?:draw|standby|main|battle|end) phase)", re.I)
 OWN_TURN = re.compile(r"\byour next (?:turn|(?:\d )?(?:draw|standby|main|battle|end) phase)", re.I)
 # "cannot target monsters you control for attacks", not "while you control ..., cannot target monsters for attacks"
@@ -626,7 +627,7 @@ def classify(card):
 		rules["turns"] = "own"
 	elif any_turn_count(card.source) and (m := THEIR_TURN.search(card.text)):
 		rules["controller_turns" if "controller" in m[0] else "opponent_turns"] = "own"
-	if (OWN_TURN.search(card.text) or re.search(r"\byour \d\w\w (?:Draw|Standby|End) Phase", card.text)) and OWN_TURN_NUMBER.search(card.source):
+	if (OWN_TURN.search(card.text) or re.search(r"\byour (?:\d\w\w|second|third) (?:Draw|Standby|End) Phase", card.text)) and OWN_TURN_NUMBER.search(card.source):
 		rules["turn_number"] = "own"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))
 	if keys and all(k.isdigit() for k in keys):
