@@ -172,7 +172,8 @@ jobs:
         Shot 'version'
         Click 305 56
         Start-Sleep 1
-        Click 518 238
+        # "Servers", the second button of the main menu.
+        Click 518 292
         Start-Sleep 5
         Click 190 108
         Start-Sleep 1
