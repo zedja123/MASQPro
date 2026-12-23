@@ -1,6 +1,7 @@
 #ifndef RANKED_H
 #define RANKED_H
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <deque>
@@ -14,14 +15,15 @@
 #include "epro_mutex.h"
 #include "epro_thread.h"
 
-// Address of the accounts service (Multirole/service), without a slash at the end. While it is empty, only a client
-// with "rankedService" in configs.json or user_configs.json shows the ranked matches.
-#define RANKED_SERVICE_URL ""
+// Address of the accounts service (Multirole/service), without a slash at the end. "rankedService" in
+// configs.json or user_configs.json replaces it; without an address the ranked matches are not shown.
+#define RANKED_SERVICE_URL "https://masqpro.zedja.me"
 
 namespace irr {
 struct SEvent;
 namespace gui {
 class IGUIButton;
+class IGUICheckBox;
 class IGUIComboBox;
 class IGUIEditBox;
 class IGUIStaticText;
@@ -55,6 +57,7 @@ private:
 	struct Match {
 		std::string id;
 		bool challenge{ false };
+		std::string ranking; // empty in a challenge
 		std::wstring opponent;
 		int opponent_rating{ 0 };
 		std::wstring format;
@@ -68,6 +71,8 @@ private:
 		std::string id;
 		std::wstring name;
 		int rating{ 0 }, wins{ 0 }, losses{ 0 }, draws{ 0 }, position{ 0 };
+		std::wstring banlist; // words of its title
+		int allowed{ -1 }; // DuelAllowedCards, -1: not known
 	};
 	struct State {
 		enum Phase { SIGNED_OUT, WAITING_CODE, SIGNED_IN } phase{ SIGNED_OUT };
@@ -78,7 +83,7 @@ private:
 		std::wstring name;
 		std::vector<Ranking> rankings;
 		bool searching{ false };
-		std::string searching_ranking;
+		std::vector<std::string> searching_rankings;
 		Clock::time_point searching_since;
 		bool playing{ false };
 		bool banned{ false };
@@ -95,13 +100,16 @@ private:
 	void ReadStatus(const nlohmann::json& status);
 	void SignIn();
 	void Finish(std::string code);
-	void Find(std::string version, std::string cards, std::string ranking);
+	void Find(std::string version, std::string cards, std::vector<std::string> rankings);
 	void SetToken(std::string new_token);
 	void Fail(const Answer& answer);
 
 	void Join();
 	void Refresh();
 	void RefreshRankings(const State& now);
+	void RefreshDecks();
+	void SaveChoice();
+	std::wstring CheckDeck(const Ranking& ranking, const std::wstring& deck) const;
 	bool CanJoin() const;
 
 	epro::mutex mutex;
@@ -121,9 +129,17 @@ private:
 	std::string dismissed; // match whose prompt was closed
 	std::string shown; // match in the prompt
 	bool return_here{ false };
-	std::vector<std::string> listed; // ids of the rankings in cbRanking
+	// A line for each ranking: the service has three.
+	struct Row {
+		std::string id;
+		std::wstring deck; // chosen the last time
+		irr::gui::IGUICheckBox* chkSearch{ nullptr };
+		irr::gui::IGUIComboBox* cbDeck{ nullptr };
+		std::array<irr::gui::IGUIStaticText*, 3> stNumbers{}; // rating, matches, place
+	};
+	std::array<Row, 3> rows;
+	std::array<irr::gui::IGUIStaticText*, 5> stHeaders{};
 	irr::core::recti text_alone, text_below;
-	irr::gui::IGUIComboBox* cbRanking{ nullptr };
 	irr::gui::IGUIStaticText* stText{ nullptr };
 	irr::gui::IGUIStaticText* stStatus{ nullptr };
 	irr::gui::IGUIEditBox* ebCode{ nullptr };

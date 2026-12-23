@@ -141,7 +141,7 @@ struct DeckError {
 		uint32_t current;
 		uint32_t minimum;
 		uint32_t maximum;
-	} count;
+	} count{};
 	uint32_t code;
 	DeckError(DERR_TYPE _type) :type(_type) {};
 	DeckError() {};

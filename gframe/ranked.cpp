@@ -1,6 +1,10 @@
 #include <algorithm>
+#include <iterator>
+#include <set>
+#include <sstream>
 #include <nlohmann/json.hpp>
 #include <IGUIButton.h>
+#include <IGUICheckBox.h>
 #include <IGUIComboBox.h>
 #include <IGUIEditBox.h>
 #include <IGUIEnvironment.h>
@@ -12,6 +16,7 @@
 #include "config.h"
 #include "curl.h"
 #include "data_manager.h"
+#include "deck_manager.h"
 #include "duelclient.h"
 #include "fmt.h"
 #include "game.h"
@@ -255,6 +260,7 @@ void Ranked::ReadStatus(const nlohmann::json& status) {
 				ErrorLog("The address of the game server is not valid: {}", e.what());
 			}
 			match.challenge = TextOf(*it, "kind") == std::string{ "challenge" };
+			match.ranking = TextOf(*it, "ranking");
 			match.opponent = BufferIO::DecodeUTF8(TextOf(*it, "opponent"));
 			match.opponent_rating = NumberOf(*it, "opponentRating");
 			match.format = BufferIO::DecodeUTF8(TextOf(*it, "format"));
@@ -279,7 +285,13 @@ void Ranked::ReadStatus(const nlohmann::json& status) {
 	state.searching = searching;
 	if(searching) {
 		state.searching_since = now - std::chrono::seconds(NumberOf(*queue, "seconds"));
-		state.searching_ranking = TextOf(*queue, "ranking");
+		state.searching_rankings.clear();
+		if(const auto ids = queue->find("rankings"); ids != queue->end() && ids->is_array()) {
+			for(const auto& id : *ids) {
+				if(id.is_string())
+					state.searching_rankings.push_back(id.get<std::string>());
+			}
+		}
 	}
 	const auto profile = status.find("profile");
 	if(profile != status.end() && profile->is_object()) {
@@ -299,6 +311,17 @@ void Ranked::ReadStatus(const nlohmann::json& status) {
 				ranking.draws = NumberOf(obj, "draws");
 				ranking.position = NumberOf(obj, "ladderPosition");
 				state.rankings.push_back(std::move(ranking));
+			}
+		}
+	}
+	const auto rules = status.find("rules");
+	if(rules != status.end() && rules->is_array()) {
+		for(const auto& obj : *rules) {
+			for(auto& ranking : state.rankings) {
+				if(!obj.is_object() || ranking.id != TextOf(obj, "id") || obj.find("allowed") == obj.end())
+					continue;
+				ranking.banlist = BufferIO::DecodeUTF8(TextOf(obj, "banlist"));
+				ranking.allowed = NumberOf(obj, "allowed");
 			}
 		}
 	}
@@ -329,8 +352,8 @@ void Ranked::Finish(std::string code) {
 	Poll();
 }
 
-void Ranked::Find(std::string version, std::string cards, std::string ranking) {
-	const nlohmann::json body{ { "version", version }, { "cards", cards }, { "ranking", ranking } };
+void Ranked::Find(std::string version, std::string cards, std::vector<std::string> rankings) {
+	const nlohmann::json body{ { "version", version }, { "cards", cards }, { "rankings", rankings } };
 	const auto answer = Request("POST", "/v1/queue", &body);
 	if(answer.ok())
 		return ReadStatus(answer.body);
@@ -359,24 +382,44 @@ void Ranked::CreateWindows() {
 	const auto addText = [&](const irr::core::recti& rect, irr::gui::IGUIWindow* parent) {
 		return env->addStaticText(L"", rect, false, true, parent);
 	};
-	window = addWindow(Scale(300, 150, 720, 480), Str(7170, L"Ranked"));
-	text_alone = Scale(15, 35, 405, 185);
-	text_below = Scale(15, 70, 405, 185);
+	window = addWindow(Scale(240, 150, 780, 480), Str(7170, L"Ranked"));
+	text_alone = Scale(15, 35, 525, 185);
+	text_below = Scale(15, 157, 525, 185);
 	stText = addText(text_alone, window);
+	const epro::wstringview headers[]{ L"", Str(7197, L"Deck"), Str(7198, L"Rating"), Str(7199, L"Won-lost-drawn"), Str(7200, L"Place") };
+	static constexpr irr::s32 columns[]{ 15, 175, 340, 390, 490, 530 };
+	for(int i = 0; i < 5; ++i) {
+		stHeaders[i] = addText(Scale(columns[i], 33, columns[i + 1] - 5, 53), window);
+		stHeaders[i]->setText(headers[i].data());
+		stHeaders[i]->setVisible(false);
+	}
+	for(int i = 0; i < static_cast<int>(rows.size()); ++i) {
+		auto& row = rows[i];
+		const irr::s32 y = 57 + i * 32;
+		row.chkSearch = env->addCheckBox(false, Scale(columns[0], y, columns[1] - 5, y + 27), window);
+		const auto deck_rect = Scale(columns[1], y, columns[2] - 10, y + 27);
 #if EDOPRO_ANDROID || EDOPRO_IOS
-	cbRanking = irr::gui::CGUICustomComboBox::addCustomComboBox(env, Scale(15, 35, 265, 60), window);
+		row.cbDeck = irr::gui::CGUICustomComboBox::addCustomComboBox(env, deck_rect, window);
 #else
-	cbRanking = env->addComboBox(Scale(15, 35, 265, 60), window);
+		row.cbDeck = env->addComboBox(deck_rect, window);
 #endif
-	cbRanking->setVisible(false);
-	stStatus = addText(Scale(15, 190, 405, 235), window);
+		row.cbDeck->setMaxSelectionRows(10);
+		row.chkSearch->setVisible(false);
+		row.cbDeck->setVisible(false);
+		for(int j = 0; j < 3; ++j) {
+			row.stNumbers[j] = addText(Scale(columns[2 + j], y, columns[3 + j] - 5, y + 27), window);
+			row.stNumbers[j]->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
+			row.stNumbers[j]->setVisible(false);
+		}
+	}
+	stStatus = addText(Scale(15, 190, 525, 235), window);
 	ebCode = env->addEditBox(L"", Scale(15, 145, 165, 170), true, window, EDITBOX_RANKED_CODE);
 	ebCode->setMax(12);
 	ebCode->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
-	btnMain = env->addButton(Scale(15, 245, 205, 280), window, BUTTON_RANKED_MAIN, L"");
-	btnAccount = env->addButton(Scale(215, 245, 405, 280), window, BUTTON_RANKED_SIGN_OUT, L"");
-	btnDelete = env->addButton(Scale(15, 287, 205, 317), window, BUTTON_RANKED_DELETE, Str(7171, L"Delete account").data());
-	btnBack = env->addButton(Scale(215, 287, 405, 317), window, BUTTON_RANKED_BACK, Str(7172, L"Back").data());
+	btnMain = env->addButton(Scale(15, 245, 265, 280), window, BUTTON_RANKED_MAIN, L"");
+	btnAccount = env->addButton(Scale(275, 245, 525, 280), window, BUTTON_RANKED_SIGN_OUT, L"");
+	btnDelete = env->addButton(Scale(15, 287, 265, 317), window, BUTTON_RANKED_DELETE, Str(7171, L"Delete account").data());
+	btnBack = env->addButton(Scale(275, 287, 525, 317), window, BUTTON_RANKED_BACK, Str(7172, L"Back").data());
 	prompt = addWindow(Scale(330, 220, 690, 390), Str(7173, L"Your match is ready"));
 	stPrompt = addText(Scale(15, 35, 345, 120), prompt);
 	btnJoin = env->addButton(Scale(15, 125, 175, 157), prompt, BUTTON_RANKED_JOIN, Str(7174, L"Join").data());
@@ -398,6 +441,7 @@ void Ranked::ResizeWindows() {
 
 void Ranked::Open() {
 	mainGame->HideElement(mainGame->wMainMenu);
+	RefreshDecks();
 	Refresh();
 	mainGame->SetCentered(window, false);
 	mainGame->ShowElement(window);
@@ -428,6 +472,7 @@ bool Ranked::OnButton(int id) {
 		return true;
 	}
 	case BUTTON_RANKED_BACK: {
+		SaveChoice();
 		mainGame->HideElement(window);
 		mainGame->ShowElement(mainGame->wMainMenu);
 		return true;
@@ -437,6 +482,7 @@ bool Ranked::OnButton(int id) {
 		const auto phase = state.phase;
 		const bool searching = state.searching;
 		const bool can_enter = !state.match.id.empty();
+		const auto rankings = state.rankings;
 		lock.unlock();
 		if(phase == State::SIGNED_OUT) {
 			ebCode->setText(L"");
@@ -459,10 +505,23 @@ bool Ranked::OnButton(int id) {
 				if(RepoManager::IsCustomCards(repo->url) && repo->ready)
 					cards = repo->history.head;
 			}
-			const int selected = cbRanking->getSelected();
-			if(selected < 0 || selected >= static_cast<int>(listed.size()))
+			SaveChoice();
+			std::vector<std::string> wanted;
+			for(const auto& ranking : rankings) {
+				const auto row = std::find_if(rows.begin(), rows.end(), [&](const Row& r) { return r.id == ranking.id; });
+				if(row == rows.end() || !row->chkSearch->isChecked())
+					continue;
+				if(const auto error = CheckDeck(ranking, row->deck); !error.empty()) {
+					mainGame->PopupMessage(epro::format(L"{}: {}", ranking.name, error));
+					return true;
+				}
+				wanted.push_back(ranking.id);
+			}
+			if(wanted.empty()) {
+				mainGame->PopupMessage(Str(7201, L"Tick at least one ranking, and choose a deck for it."));
 				return true;
-			Do([this, cards, ranking = listed[selected]] { Find(MASQPRO_VERSION_STRING, cards, ranking); });
+			}
+			Do([this, cards, wanted] { Find(MASQPRO_VERSION_STRING, cards, wanted); });
 		}
 		Refresh();
 		return true;
@@ -512,6 +571,11 @@ void Ranked::Join() {
 	if(match.id.empty() || !CanJoin())
 		return;
 	dismissed = match.id;
+	// The room selects the last deck.
+	for(const auto& row : rows) {
+		if(!match.ranking.empty() && row.id == match.ranking && !row.deck.empty())
+			gGameConfig->lastdeck = row.deck;
+	}
 	auto& secret = mainGame->dInfo.secret;
 	secret.game_id = match.room;
 	secret.host = match.host;
@@ -521,36 +585,134 @@ void Ranked::Join() {
 	DuelClient::JoinFromDiscord();
 }
 
+// The list that the server takes for these words: the title with the fewest other words, not counting dates, and the
+// newest of them. See BanlistProvider::GetBanlistByName of Multirole.
+static const LFList* FindBanlist(const std::wstring& name) {
+	const auto Words = [](const std::wstring& text) {
+		std::wistringstream stream(text);
+		return std::set<std::wstring>(std::istream_iterator<std::wstring, wchar_t>(stream), {});
+	};
+	const auto wanted = Words(name);
+	const LFList* best = nullptr;
+	std::ptrdiff_t best_others = 0;
+	for(const auto& list : gdeckManager->_lfList) {
+		if(list.listName == name)
+			return &list;
+		const auto words = Words(list.listName);
+		if(wanted.empty() || !std::includes(words.begin(), words.end(), wanted.begin(), wanted.end()))
+			continue;
+		const auto others = std::count_if(words.begin(), words.end(), [&](const std::wstring& word) {
+			return !wanted.count(word) && (word.front() < L'0' || word.front() > L'9');
+		});
+		if(!best || others < best_others || (others == best_others && list.listName > best->listName)) {
+			best = &list;
+			best_others = others;
+		}
+	}
+	return best;
+}
+
+// Why the server would refuse the deck, or nothing. The lists of the server can be newer: the room checks again.
+std::wstring Ranked::CheckDeck(const Ranking& ranking, const std::wstring& name) const {
+	if(name.empty())
+		return std::wstring{ Str(7202, L"choose a deck.") };
+	Deck deck;
+	if(!DeckManager::LoadDeckFromFile(Utils::ToPathString(name), deck))
+		return epro::format(Str(7203, L"the deck \"{}\" can't be read."), name);
+	static constexpr DeckSizes sizes{ { 40, 60 }, { 0, 15 }, { 0, 15 } };
+	auto error = DeckManager::CheckDeckSize(deck, sizes);
+	if(error.type == DeckError::NONE && ranking.allowed >= 0) {
+		error = DeckManager::CheckDeckContent(deck, FindBanlist(ranking.banlist), static_cast<DuelAllowedCards>(ranking.allowed), 0, false);
+		for(const auto* pile : { &deck.main, &deck.extra, &deck.side }) {
+			for(const auto* card : *pile) {
+				if(error.type == DeckError::NONE && (card->ot & SCOPE_PRERELEASE)) {
+					error.type = DeckError::UNOFFICIALCARD;
+					error.code = card->code;
+				}
+			}
+		}
+	}
+	if(error.type == DeckError::NONE)
+		return {};
+	const auto max = static_cast<int>(error.count.maximum);
+	return epro::format(L"{}\n{}", name, DuelClient::GetDeckErrorText(error.type, error.code, error.count.current,
+																	  static_cast<int>(error.count.minimum), max, max, max));
+}
+
+void Ranked::RefreshDecks() {
+	std::vector<std::wstring> decks;
+	for(auto& file : Utils::FindFiles(DeckManager::GetDeckFolder(), { EPRO_TEXT("ydk") })) {
+		file.erase(file.size() - 4);
+		decks.emplace_back(Utils::ToUnicodeIfNeeded(file));
+	}
+	for(auto& row : rows) {
+		row.cbDeck->clear();
+		for(const auto& deck : decks)
+			row.cbDeck->addItem(deck.data());
+		// A deck that is gone is not replaced by another one.
+		const auto it = std::find(decks.begin(), decks.end(), row.deck);
+		row.cbDeck->setSelected(it == decks.end() ? -1 : static_cast<irr::s32>(it - decks.begin()));
+	}
+}
+
+void Ranked::SaveChoice() {
+	auto choice = nlohmann::json::object();
+	for(const auto& row : rows) {
+		if(!row.id.empty())
+			choice[row.id] = { { "deck", BufferIO::EncodeUTF8(row.deck) }, { "search", row.chkSearch->isChecked() } };
+	}
+	if(!choice.empty())
+		gGameConfig->rankedChoice = choice.dump();
+}
+
 void Ranked::RefreshRankings(const State& now) {
 	const bool visible = now.phase == State::SIGNED_IN && !now.rankings.empty();
-	cbRanking->setVisible(visible);
 	const auto& rect = visible ? text_below : text_alone;
 	if(stText->getRelativePosition() != rect)
 		stText->setRelativePosition(rect);
-	if(!visible)
-		return;
-	const bool same = std::equal(listed.begin(), listed.end(), now.rankings.begin(), now.rankings.end(),
-								 [](const std::string& id, const Ranking& ranking) { return id == ranking.id; });
-	if(!same) {
-		listed.clear();
-		cbRanking->clear();
-		for(const auto& ranking : now.rankings) {
-			cbRanking->addItem(ranking.name.data());
-			if(ranking.id == gGameConfig->rankedRanking)
-				cbRanking->setSelected(static_cast<irr::s32>(listed.size()));
-			listed.push_back(ranking.id);
-		}
-	}
+	for(auto* header : stHeaders)
+		header->setVisible(visible);
+	const auto set = [](auto* element, const std::wstring& text) {
+		if(text != element->getText())
+			element->setText(text.data());
+	};
+	set(stHeaders[0], now.name);
 	const bool free = !now.busy && !now.searching && !now.playing;
-	if(now.searching) {
-		const auto it = std::find(listed.begin(), listed.end(), now.searching_ranking);
-		if(it != listed.end() && cbRanking->getSelected() != it - listed.begin())
-			cbRanking->setSelected(static_cast<irr::s32>(it - listed.begin()));
+	bool loaded = false;
+	for(size_t i = 0; i < rows.size(); ++i) {
+		auto& row = rows[i];
+		const bool shown_row = visible && i < now.rankings.size();
+		row.chkSearch->setVisible(shown_row);
+		row.cbDeck->setVisible(shown_row);
+		for(auto* number : row.stNumbers)
+			number->setVisible(shown_row);
+		if(!shown_row)
+			continue;
+		const auto& ranking = now.rankings[i];
+		if(row.id != ranking.id) {
+			row.id = ranking.id;
+			row.deck = gGameConfig->lastdeck;
+			row.chkSearch->setText(ranking.name.data());
+			const auto choice = nlohmann::json::parse(gGameConfig->rankedChoice, nullptr, false);
+			if(const auto it = choice.is_object() ? choice.find(row.id) : choice.end(); it != choice.end() && it->is_object()) {
+				row.deck = BufferIO::DecodeUTF8(TextOf(*it, "deck"));
+				row.chkSearch->setChecked(FlagOf(*it, "search"));
+			}
+			loaded = true;
+		} else if(const auto selected = row.cbDeck->getSelected(); selected >= 0)
+			row.deck = row.cbDeck->getItem(selected);
+		if(now.searching)
+			row.chkSearch->setChecked(std::find(now.searching_rankings.begin(), now.searching_rankings.end(), row.id) != now.searching_rankings.end());
+		if(row.chkSearch->isEnabled() != free)
+			row.chkSearch->setEnabled(free);
+		if(row.cbDeck->isEnabled() != free)
+			row.cbDeck->setEnabled(free);
+		set(row.stNumbers[0], epro::to_wstring(ranking.rating));
+		set(row.stNumbers[1], epro::format(L"{}-{}-{}", ranking.wins, ranking.losses, ranking.draws));
+		set(row.stNumbers[2], ranking.position ? epro::to_wstring(ranking.position) : std::wstring{ L"-" });
 	}
-	if(cbRanking->isEnabled() != free)
-		cbRanking->setEnabled(free);
-	if(cbRanking->getSelected() >= 0)
-		gGameConfig->rankedRanking = listed[cbRanking->getSelected()];
+	if(loaded)
+		RefreshDecks();
 }
 
 void Ranked::Refresh() {
@@ -574,17 +736,7 @@ void Ranked::Refresh() {
 		set(btnMain, now.phase == State::SIGNED_OUT ? Str(7179, L"Sign in with Discord") : Str(7180, L"Confirm code"));
 		set(btnAccount, Str(7181, L"Cancel"));
 	} else {
-		const auto selected = static_cast<size_t>(cbRanking->getSelected());
-		std::wstring text;
-		if(now.known && selected < now.rankings.size()) {
-			const auto& ranking = now.rankings[selected];
-			text = epro::format(Str(7182, L"{}\nRating: {}\nWon {}, lost {}, drawn {}\n"), now.name, ranking.rating, ranking.wins, ranking.losses, ranking.draws);
-			text += ranking.position ? epro::format(Str(7183, L"Place on the ladder: {}"), ranking.position)
-				: epro::format(Str(7184, L"On the ladder after 10 matches ({} so far)"), ranking.wins + ranking.losses + ranking.draws);
-			text += L"\n\n";
-			text += Str(7185, L"Best of 3. Leaving a match loses it.");
-		}
-		set(stText, text);
+		set(stText, now.known ? Str(7185, L"Best of 3. Leaving a match loses it. The ladder shows players with 10 matches.") : epro::wstringview{});
 		set(btnMain, can_enter ? Str(7174, L"Join") : now.searching ? Str(7186, L"Stop looking") : Str(7187, L"Find match"));
 		set(btnAccount, Str(7188, L"Sign out"));
 		const auto wait = SecondsUntil(now.wait_until);
@@ -663,6 +815,7 @@ void Ranked::Update() {
 	if(return_here && free && mainGame->wRoomListPlaceholder->isVisible() && !mainGame->IsFading(mainGame->wRoomListPlaceholder)) {
 		return_here = false;
 		mainGame->HideElement(mainGame->wRoomListPlaceholder);
+		RefreshDecks();
 		mainGame->ShowElement(window);
 		Do([this] { Poll(); });
 	}

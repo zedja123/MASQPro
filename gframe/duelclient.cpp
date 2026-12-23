@@ -344,6 +344,100 @@ void DuelClient::ParserThread() {
 	}
 }
 
+std::wstring DuelClient::GetDeckErrorText(DeckError::DERR_TYPE flag, uint32_t code, uint32_t curcount, int mainmin, int mainmax, int extramax, int sidemax) {
+	std::wstring text;
+	switch(flag) {
+	case DeckError::LFLIST: {
+		text = epro::sprintf(gDataManager->GetSysString(1407), gDataManager->GetName(code));
+		break;
+	}
+	case DeckError::OCGONLY: {
+		text = epro::sprintf(gDataManager->GetSysString(1413), gDataManager->GetName(code));
+		break;
+	}
+	case DeckError::TCGONLY: {
+		text = epro::sprintf(gDataManager->GetSysString(1414), gDataManager->GetName(code));
+		break;
+	}
+	case DeckError::UNKNOWNCARD: {
+		text = epro::sprintf(gDataManager->GetSysString(1415), gDataManager->GetName(code), code);
+		break;
+	}
+	case DeckError::CARDCOUNT: {
+		text = epro::sprintf(gDataManager->GetSysString(1416), gDataManager->GetName(code));
+		break;
+	}
+	case DeckError::MAINCOUNT: {
+		text = epro::sprintf(gDataManager->GetSysString(1417), mainmin, mainmax, curcount);
+		break;
+	}
+	case DeckError::EXTRACOUNT: {
+		if(curcount > 0)
+			text = epro::sprintf(gDataManager->GetSysString(1418), extramax, curcount);
+		else
+			text = gDataManager->GetSysString(1420).data();
+		break;
+	}
+	case DeckError::SIDECOUNT: {
+		text = epro::sprintf(gDataManager->GetSysString(1419), sidemax, curcount);
+		break;
+	}
+	case DeckError::FORBTYPE: {
+		text = gDataManager->GetSysString(1421).data();
+		break;
+	}
+	case DeckError::UNOFFICIALCARD: {
+		text = epro::sprintf(gDataManager->GetSysString(1422), gDataManager->GetName(code));
+		break;
+	}
+	case DeckError::INVALIDSIZE: {
+		text = gDataManager->GetSysString(1425).data();
+		break;
+	}
+	case DeckError::TOOMANYLEGENDS: {
+		text = gDataManager->GetSysString(1426).data();
+		break;
+	}
+	case DeckError::TOOMANYSKILLS: {
+		text = gDataManager->GetSysString(1427).data();
+		break;
+	}
+	case DeckError::GENESYSPOINTS: {
+		const auto fmt = gDataManager->HasSysString(7100) ? gDataManager->GetSysString(7100)
+			: L"Genesys: your deck uses %d points, but the limit is %d."sv;
+		text = epro::sprintf(fmt, curcount, mainmax);
+		break;
+	}
+	case DeckError::DOMAIN_DECK_MASTER: {
+		text = gDataManager->HasSysString(7115) ? gDataManager->GetSysString(7115).data()
+			: L"Domain: your deck needs exactly 1 Deck Master, a Main or Extra Deck monster.";
+		break;
+	}
+	case DeckError::DOMAIN_OUT_OF_DOMAIN: {
+		const auto fmt = gDataManager->HasSysString(7116) ? gDataManager->GetSysString(7116)
+			: L"Domain: \"%ls\" is outside your Deck Master's domain."sv;
+		text = epro::sprintf(fmt, gDataManager->GetName(code));
+		break;
+	}
+	case DeckError::DOMAIN_SINGLETON: {
+		const auto fmt = gDataManager->HasSysString(7117) ? gDataManager->GetSysString(7117)
+			: L"Domain: only 1 copy of \"%ls\" is allowed."sv;
+		text = epro::sprintf(fmt, gDataManager->GetName(code));
+		break;
+	}
+	case DeckError::DOMAIN_FORBIDDEN_DM: {
+		const auto fmt = gDataManager->HasSysString(7118) ? gDataManager->GetSysString(7118)
+			: L"Domain: \"%ls\" cannot be your Deck Master."sv;
+		text = epro::sprintf(fmt, gDataManager->GetName(code));
+		break;
+	}
+	default: {
+		text = gDataManager->GetSysString(1406).data();
+		break;
+	}
+	}
+	return text;
+}
 void DuelClient::HandleSTOCPacketLanSync(std::vector<uint8_t>&& data) {
 	uint8_t pktType = data[0];
 	if(pktType != STOC_CHAT_2) {
@@ -503,98 +597,7 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 				mainmax = extramax = sidemax = pkt.count.maximum;
 				curcount = pkt.count.current;
 			}
-			std::wstring text;
-			switch(flag) {
-			case DeckError::LFLIST: {
-				text = epro::sprintf(gDataManager->GetSysString(1407), gDataManager->GetName(code));
-				break;
-			}
-			case DeckError::OCGONLY: {
-				text = epro::sprintf(gDataManager->GetSysString(1413), gDataManager->GetName(code));
-				break;
-			}
-			case DeckError::TCGONLY: {
-				text = epro::sprintf(gDataManager->GetSysString(1414), gDataManager->GetName(code));
-				break;
-			}
-			case DeckError::UNKNOWNCARD: {
-				text = epro::sprintf(gDataManager->GetSysString(1415), gDataManager->GetName(code), code);
-				break;
-			}
-			case DeckError::CARDCOUNT: {
-				text = epro::sprintf(gDataManager->GetSysString(1416), gDataManager->GetName(code));
-				break;
-			}
-			case DeckError::MAINCOUNT: {
-				text = epro::sprintf(gDataManager->GetSysString(1417), mainmin, mainmax, curcount);
-				break;
-			}
-			case DeckError::EXTRACOUNT: {
-				if(curcount > 0)
-					text = epro::sprintf(gDataManager->GetSysString(1418), extramax, curcount);
-				else
-					text = gDataManager->GetSysString(1420).data();
-				break;
-			}
-			case DeckError::SIDECOUNT: {
-				text = epro::sprintf(gDataManager->GetSysString(1419), sidemax, curcount);
-				break;
-			}
-			case DeckError::FORBTYPE: {
-				text = gDataManager->GetSysString(1421).data();
-				break;
-			}
-			case DeckError::UNOFFICIALCARD: {
-				text = epro::sprintf(gDataManager->GetSysString(1422), gDataManager->GetName(code));
-				break;
-			}
-			case DeckError::INVALIDSIZE: {
-				text = gDataManager->GetSysString(1425).data();
-				break;
-			}
-			case DeckError::TOOMANYLEGENDS: {
-				text = gDataManager->GetSysString(1426).data();
-				break;
-			}
-			case DeckError::TOOMANYSKILLS: {
-				text = gDataManager->GetSysString(1427).data();
-				break;
-			}
-			case DeckError::GENESYSPOINTS: {
-				const auto fmt = gDataManager->HasSysString(7100) ? gDataManager->GetSysString(7100)
-					: L"Genesys: your deck uses %d points, but the limit is %d."sv;
-				text = epro::sprintf(fmt, curcount, mainmax);
-				break;
-			}
-			case DeckError::DOMAIN_DECK_MASTER: {
-				text = gDataManager->HasSysString(7115) ? gDataManager->GetSysString(7115).data()
-					: L"Domain: your deck needs exactly 1 Deck Master, a Main or Extra Deck monster.";
-				break;
-			}
-			case DeckError::DOMAIN_OUT_OF_DOMAIN: {
-				const auto fmt = gDataManager->HasSysString(7116) ? gDataManager->GetSysString(7116)
-					: L"Domain: \"%ls\" is outside your Deck Master's domain."sv;
-				text = epro::sprintf(fmt, gDataManager->GetName(code));
-				break;
-			}
-			case DeckError::DOMAIN_SINGLETON: {
-				const auto fmt = gDataManager->HasSysString(7117) ? gDataManager->GetSysString(7117)
-					: L"Domain: only 1 copy of \"%ls\" is allowed."sv;
-				text = epro::sprintf(fmt, gDataManager->GetName(code));
-				break;
-			}
-			case DeckError::DOMAIN_FORBIDDEN_DM: {
-				const auto fmt = gDataManager->HasSysString(7118) ? gDataManager->GetSysString(7118)
-					: L"Domain: \"%ls\" cannot be your Deck Master."sv;
-				text = epro::sprintf(fmt, gDataManager->GetName(code));
-				break;
-			}
-			default: {
-				text = gDataManager->GetSysString(1406).data();
-				break;
-			}
-			}
-			mainGame->PopupMessage(text);
+			mainGame->PopupMessage(GetDeckErrorText(flag, code, curcount, mainmin, mainmax, extramax, sidemax));
 			mainGame->cbDeckSelect->setEnabled(true);
 			if(mainGame->dInfo.team1 + mainGame->dInfo.team2 > 2)
 				mainGame->btnHostPrepDuelist->setEnabled(true);

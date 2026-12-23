@@ -53,6 +53,7 @@ public:
 	static std::atomic<bool> answered;
 
 	static void JoinFromDiscord();
+	static std::wstring GetDeckErrorText(DeckError::DERR_TYPE flag, uint32_t code, uint32_t curcount, int mainmin, int mainmax, int extramax, int sidemax);
 	static bool StartClient(const epro::Address& ip, uint16_t port, uint32_t gameid = 0, bool create_game = true);
 	static void ConnectTimeout(evutil_socket_t fd, short events, void* arg);
 	static void StopClient(bool is_exiting = false);
