@@ -10,6 +10,8 @@ every opponent has the same cards and notes whom it reached. The two must agree:
   MANY   one opponent expected, several reached           FEW    all expected, only some reached
   WRONG  only the player's own cards expected             ACTOR  not the opponent who acted
   CHOICE the cards offered for a choice came from the wrong fields
+  LATE   an opponent was only declared while the effect resolved, not when it was activated
+  ASKED  an opponent had to be declared although the text mentions none
 Actions the text reader does not understand are counted as not checked.
 """
 import argparse
@@ -83,7 +85,7 @@ class Watch:
 			if fields:
 				self.now["choices"].append(sorted({c for c, _ in fields if c != 0}) + [any(c == 0 for c, _ in fields), sorted({l for _, l in fields})])
 		if m.name == "SELECT_OPPONENT" and self.now is not None:
-			self.now["asked"] += 1
+			self.now["asked"].append("late" if self.solving else "activation")
 
 	def touch(self, action, seat, place=None):
 		if self.now is not None:
@@ -103,7 +105,7 @@ class Watch:
 				link = None
 				if con == 0 and code == self.code:
 					link = dict(actor=self.stack.get(n - 1) if n > 1 else None, attacker=self.attacker, summoner=self.summoner,
-					            did={}, cost={}, choices=[], asked=0, same=dict(self.same), living=list(self.living), solved=False)
+					            did={}, cost={}, choices=[], asked=[], same=dict(self.same), living=list(self.living), solved=False)
 					self.links.append(link)
 				self.stack[n, "link"] = link
 				self.now, self.solving = link, False
@@ -243,6 +245,16 @@ def judge(text, link):
 				out.append(("ACTOR", action, detail + f", {text.when} {link[text.when]}"))
 			else:
 				out.append(("ok", action, ""))
+	# whom "your opponent" is, is declared on activation
+	if link["asked"]:
+		if not text.opponent:
+			out.append(("ASKED", "opponent", f"{link['asked']}, the text mentions no opponent"))
+		elif link["asked"][0] == "late":
+			# (somebody who only makes a decision, as in Painful Choice, is chosen while resolving)
+			reached = any(s != 0 for seats in link["did"].values() for s in seats)
+			out.append(("LATE" if reached else "-", "opponent", "declared while resolving" if reached else ""))
+		else:
+			out.append(("ok", "opponent", ""))
 	# (cards of several opponents may be offered for "1 card your opponent controls": the choice says who it is)
 	for *seats, mine, places in link["choices"]:
 		if not text.targets and not any(text.reach.values()):

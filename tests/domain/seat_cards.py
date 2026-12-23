@@ -1305,6 +1305,20 @@ def mecha_dog_marron_hurts_everyone_or_one_opponent():
 
 
 @ground
+def opponent_declared_when_the_text_only_announces_the_damage():
+	"""The target functions of these scripts only announce "damage to 1-tp" or look whether a card exists."""
+	for code, others in ((80045583, []), (22634473, [(89631139, 0, "mzone"), *[(70095154, s, "mzone") for s in (1, 6, 7)]])):
+		d = scene((code, 0, "hand") if others else (code, 0, "mzone"), *others)
+		d.start()
+		p = Play([code], opponent=6)
+		d.run(p, max_prompts=60, until=lambda duel, m: p.done)
+		names = [m.type for m in d.messages if m.type in (MSG_CHAIN_SOLVING, MSG["SELECT_OPPONENT"])]
+		eq(names[:2], [MSG["SELECT_OPPONENT"], MSG_CHAIN_SOLVING], f"{code}: chosen on activation")
+		if not others:
+			eq(d.lp(), {0: 8000, 1: 8000, 6: 7500, 7: 8000}, "LP")
+
+
+@ground
 def seventh_emperors_damage_for_the_own_hand():
 	d = scene((83888009, 0, "hand"), *[(FILLER, s, "hand") for s in (1, 6, 6, 7, 7, 7)])
 	d.start()

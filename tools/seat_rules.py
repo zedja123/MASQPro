@@ -66,7 +66,7 @@ ACTIONS = ("Draw", "DiscardHand", "DiscardDeck", "Damage", "Recover", "SendtoGra
 EACH = re.compile(r"\b(each player|both players|each of you|all players|each duelist|both duelists|any player|a player|"
                   r"the player\(s\)|either player controls)(?!\w)", re.I)
 THEIRS = re.compile(r"\btheir opponent\b|\bturn player's opponent\b", re.I)
-EITHER = re.compile(r"\beither (field|side)|\bother player\b|\bcontroller\b", re.I)
+EITHER = re.compile(r"\beither (field|side)|\b(?:both|each) players?'s? (?:field|side)|\bother player\b|\bcontroller\b", re.I)
 EACH_PART = re.compile(r"Duel\.\w+\((?:1-\w+|opp),")
 # "your opponent draws 1 card, ..., then each player ...", "your opponent can ... to negate this effect, otherwise both players"
 THEN_EACH = re.compile(r"\bopponent\b[^.;:●]*(?:;[^.:●]*)?\b(?:then|and if (?:they|he/she) do(?:es)?)\b,? (?:each|both) players?\b(?! that)", re.I)
@@ -179,15 +179,16 @@ class Card:
 		return "".join(self.body(n) for n in re.findall(r"\bs\.(\w+)", value))
 
 
-def opponent_uses(body):
-	"""How a function uses "my opponent": 'answers' or 'affects', one per use."""
+def opponent_uses(body, conditions=False):
+	"""How a function uses "my opponent": 'answers' or 'affects', one per use ("conditions": also what it only checks)."""
 	uses = []
 	for name, args, _ in calls(body):
+		if not conditions and name in ("IsExistingMatchingCard", "IsExistingTarget"):
+			continue  # only a condition: any opponent who meets it is enough, and nobody is declared
 		for i, a in enumerate(args):
 			if re.fullmatch(r"1-(tp|p)|1-e:GetHandlerPlayer\(\)", a):
 				uses.append("answers" if name in ANSWERS and i <= 1 else "affects")
-		joined = ",".join(args)
-		if re.search(r"\btp,0,(LOCATION_|LOCATIONS_|loc)", joined) and not re.search(r"[({]", joined.split("tp,0,")[0]):
+		if any(x == "tp" and y == "0" and re.match(r"LOCATIONS?_|loc", z) for x, y, z in zip(args, args[1:], args[2:])):
 			uses.append("affects")
 		if name == "SetTargetRange" and len(args) == 2 and args[0] == "0" and args[1] != "0":
 			uses.append("affects")
@@ -310,7 +311,7 @@ def continuous_rule(card, effect, name):
 	if is_symmetric(op):
 		return {}
 	acts = bool(sides(op)[1])
-	about_opponent = opponent_uses(condition) or ("Condition" not in effect and re.search(r"\beg\b", op) and "affects" in opponent_uses(op))
+	about_opponent = opponent_uses(condition, True) or ("Condition" not in effect and re.search(r"\beg\b", op) and "affects" in opponent_uses(op))
 	# what it leaves for the end of the chain
 	later = "".join(card.body(n) for n in re.findall(r":SetOperation\(s\.(\w+)", card.functions[name] if name in card.functions else ""))
 	if about_opponent and (acts or sides(opponent_by_name(later))[1]):
@@ -319,7 +320,7 @@ def continuous_rule(card, effect, name):
 	if acts and used and not re.search(r"\b[er]p\b", re.sub(r"\bfunction\b.*", "", condition + op)):
 		for other in card.effects:
 			m = re.fullmatch(r"s\.(\w+)", other.get("Operation", ""))
-			if m and m.group(1) != name and "CONTINUOUS" in other.get("Type", "") and opponent_uses(card.of(other, "Condition")):
+			if m and m.group(1) != name and "CONTINUOUS" in other.get("Type", "") and opponent_uses(card.of(other, "Condition"), True):
 				if used & {n for kind, n in FLAG.findall(card.body(m.group(1))) if kind == "Register"}:
 					return {name: "noted", "notes": "flags"}
 	return {}
@@ -348,7 +349,9 @@ def classify(card):
 		target, condition = card.of(effect, "Target"), card.of(effect, "Condition")
 		rule = None
 		uses = opponent_uses(op)
-		declared = opponent_uses(target) or opponent_uses(condition)
+		# (the announced operation asks nothing: many effects announce "damage to 1-tp" without declaring anyone)
+		choosing = re.sub(r"Duel\.Set(?:Possible)?OperationInfo\([^\n]*", "", re.sub(r"\bif chk==0 then.*?\bend\b", "", target, flags=re.S))
+		declared = opponent_uses(choosing) or opponent_uses(condition)
 		if "affects" in opponent_uses(card.of(effect, "Cost")) and not opponent_uses(condition):
 			# the cost depends on the opponent, so the opponent is declared before paying
 			check = re.search(r"\bif chk==0 then(.*?)\bend\b", target, re.S)
@@ -372,7 +375,7 @@ def classify(card):
 			rule = "battled"
 		elif "affects" in uses and not declared:
 			rule = "activation"
-			if card.text and THEIRS.search(card.text):
+			if card.text and (THEIRS.search(card.text) or "either player's Deck" in card.text and not YOURS.search(card.text)):
 				rule = None
 			elif card.text and not YOURS.search(card.text) and not EITHER.search(card.text):
 				rule = "all"
