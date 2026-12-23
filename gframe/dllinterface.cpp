@@ -105,6 +105,9 @@ static inline void* OpenLibrary(epro::path_stringview path) {
 
 #endif
 
+// Only the core of MASQPro has this function. See Core::HasMultiplayer.
+[[maybe_unused]] static void(*OCG_CreateMultiplayerDuel)() = nullptr;
+
 class Core {
 #define X(type,name,...) type(*int_##name)(__VA_ARGS__);
 #include "ocgcore_functions.inl"
@@ -152,6 +155,10 @@ public:
 	bool IsValid() const {
 		return valid;
 	}
+	// Whether it is a core of MASQPro, which knows Domain and duels with 3 or 4 players.
+	bool HasMultiplayer() const {
+		return GetFunction(library, OCG_CreateMultiplayerDuel) != nullptr;
+	}
 };
 
 void* LoadOCGcore(epro::path_stringview path) {
@@ -172,8 +179,11 @@ void UnloadCore(void* handle) {
 
 void* ChangeOCGcore(epro::path_stringview path, void* handle) {
 	Core* newcore = new Core(path);
-	if(!newcore->IsValid())
+	// The repositories of Project Ignis bring their own core. It must not replace the one of MASQPro.
+	if(!newcore->IsValid() || (handle && static_cast<Core*>(handle)->HasMultiplayer() && !newcore->HasMultiplayer())) {
+		delete newcore;
 		return nullptr;
+	}
 	UnloadCore(handle);
 	newcore->Enable();
 	return newcore;
