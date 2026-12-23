@@ -2214,5 +2214,705 @@
 			]
 		],
 		"note": "Trial wording, approved by Miguel; the group \"battle condition without the word opponent\" is open."
+	},
+	"73148972": {
+		"name": "Ruthless Denial",
+		"official": "cefe2e2b33ee2f47",
+		"edits": [
+			[
+				"Select 1 monster",
+				"Target an opponent: Select 1 monster"
+			],
+			[
+				"in an opponent's hand",
+				"in that opponent's hand"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"99274184": {
+		"name": "Crystron Impact",
+		"official": "de6136ebb5c26746",
+		"edits": [
+			[
+				"Target 1 of your banished",
+				"Target an opponent: Target 1 of your banished"
+			],
+			[
+				"if an opponent controls any",
+				"if that opponent controls any"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"47128571": {
+		"name": "Hidden Fangs of Revenge",
+		"official": "da97b46d4ab80a15",
+		"edits": [
+			[
+				"choose 1 and destroy as many",
+				"choose 1, choose an opponent and destroy as many"
+			]
+		],
+		"note": "Row 3E: after \"then\"; any monster can have attacked.",
+		"on": "rules"
+	},
+	"97642679": {
+		"name": "Dark Master - Zorc",
+		"official": "67801cec9ac42962",
+		"edits": [
+			[
+				"You can roll a six-sided die, then choose an opponent and destroy",
+				"You can target an opponent: Roll a six-sided die, then destroy"
+			],
+			[
+				"Once per turn: You",
+				"Once per turn, you"
+			]
+		],
+		"note": "Row 3F, like Dangerous Machine Type-6: before the roll.",
+		"on": "rules"
+	},
+	"90669991": {
+		"name": "Pineapple Blast",
+		"official": "51ec8839c8b7516e",
+		"edits": [
+			[
+				"if an opponent controls more",
+				"if an opponent (your choice, if more than 1) controls more"
+			]
+		],
+		"note": "Row 3C.",
+		"on": "rules"
+	},
+	"91345518": {
+		"name": "The Agent of Judgment - Saturn",
+		"official": "5b0544b270fe9374",
+		"edits": [
+			[
+				"You can Tribute this card; inflict damage to an opponent equal",
+				"You can target an opponent: Tribute this card; inflict damage to that opponent equal"
+			],
+			[
+				"higher than an opponent's",
+				"higher than that opponent's"
+			]
+		],
+		"note": "Row 3F.",
+		"on": "rules"
+	},
+	"10691144": {
+		"name": "Mirror of the Ice Barrier",
+		"official": "1b42e80a15bd0752",
+		"edits": [
+			[
+				"During this turn, target an opponent: Each time",
+				"During this turn, each time"
+			],
+			[
+				"by each opponent's activated",
+				"by an opponent's activated"
+			]
+		],
+		"note": "The opponent whose effect banished them.",
+		"on": "rules"
+	},
+	"2992467": {
+		"name": "Click & Echo",
+		"official": "5b35770d57f9d9d7",
+		"edits": [
+			[
+				", target an opponent: Special Summon",
+				": Special Summon"
+			],
+			[
+				"to that opponent's field of the player that Link Summoned",
+				"to the field of an opponent of the player that Link Summoned"
+			]
+		],
+		"note": "Only 'the opponent' of the Link Summoning player.",
+		"on": "rules"
+	},
+	"32360466": {
+		"name": "Beginning of Heaven and Earth",
+		"official": "4e8115f52bac6803",
+		"edits": [
+			[
+				"Target an opponent: Reveal",
+				"Reveal"
+			],
+			[
+				"have that opponent randomly",
+				"have an opponent randomly"
+			]
+		],
+		"note": "Only a decision of the opponent: chosen while resolving (guide 3D).",
+		"on": "rules"
+	},
+	"38723936": {
+		"name": "Question",
+		"official": "9f44c87fc30ad48c",
+		"edits": [
+			[
+				"target an opponent: That opponent cannot",
+				"your opponents cannot"
+			],
+			[
+				"That opponent calls",
+				"An opponent calls"
+			]
+		],
+		"note": "Only a decision of the opponent: chosen while resolving (guide 3D). The ban on checking the Graveyard holds for every opponent.",
+		"on": "rules"
+	},
+	"58577036": {
+		"name": "Reasoning",
+		"official": "bbf7edbf366c3bea",
+		"edits": [
+			[
+				"Target an opponent: That opponent declares",
+				"An opponent declares"
+			]
+		],
+		"note": "Only a decision of the opponent: chosen while resolving (guide 3D).",
+		"on": "rules"
+	},
+	"60866277": {
+		"name": "Earthshaker",
+		"official": "dc18c4f11c4c0dc7",
+		"edits": [
+			[
+				"Target an opponent: Select",
+				"Select"
+			],
+			[
+				"That opponent then selects",
+				"An opponent then selects"
+			]
+		],
+		"note": "Only a decision of the opponent: chosen while resolving (guide 3D).",
+		"on": "rules"
+	},
+	"4059313": {
+		"name": "Blaze Cannon",
+		"official": "f36717aa597302b0",
+		"edits": [
+			[
+				", you can target an opponent: Tribute any",
+				": You can Tribute any"
+			],
+			[
+				"if this card attacked: You can send all monsters",
+				"if this card attacked, you can target an opponent: Send all monsters"
+			]
+		],
+		"note": "Each gained effect chooses its own opponent.",
+		"on": "rules"
+	},
+	"63545861": {
+		"name": "Constellar Meteor",
+		"official": "a08192b3ada16e5b",
+		"edits": [
+			[
+				"target an opponent: If an opponent's",
+				"if an opponent's"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"60434189": {
+		"name": "Pendulum Impenetrable",
+		"official": "015d2e81e59e9e34",
+		"edits": [
+			[
+				"Target an opponent: This",
+				"This"
+			],
+			[
+				"activated by that opponent that",
+				"activated by an opponent that"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"79698395": {
+		"name": "Realm of Danger!",
+		"official": "168d12f1fa2b2825",
+		"edits": [
+			[
+				", you can target an opponent: Target",
+				": You can target"
+			],
+			[
+				"prevent that opponent from",
+				"prevent your opponents from"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"80143954": {
+		"name": "Altergeist Camouflage",
+		"official": "566d6f4635952cae",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			],
+			[
+				"prevent that opponent from",
+				"prevent your opponents from"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"94151981": {
+		"name": "Xyz Armor Torpedo",
+		"official": "a2aa72787d0dd3f6",
+		"edits": [
+			[
+				"You can target an opponent: Detach",
+				"You can detach"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"327051": {
+		"name": "Magistus Vritra",
+		"official": "fed3745c5bc72b71",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			],
+			[
+				"by that opponent's card effect",
+				"by an opponent's card effect"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"26647858": {
+		"name": "Hero Ring",
+		"official": "86e693cb1ea81ddb",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			],
+			[
+				"Monsters that opponent controls",
+				"Monsters your opponents control"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"91663373": {
+		"name": "Cyber Esper",
+		"official": "6a1af2826ff575c7",
+		"edits": [
+			[
+				"you can target an opponent: Look at every card that opponent draws",
+				"you can look at every card your opponents draw"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"15935204": {
+		"name": "Storm Caller",
+		"official": "2850d8bc2f16a14d",
+		"edits": [
+			[
+				"You can target an opponent: Put that opponent's monsters",
+				"You can put your opponents' monsters"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"55521751": {
+		"name": "Floowandereeze and the Unexplored Winds",
+		"official": "9bfe2c6ddafb4fc6",
+		"edits": [
+			[
+				"You can target an opponent: Conduct",
+				"You can conduct"
+			],
+			[
+				"1 card that opponent controls",
+				"1 card an opponent controls"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"59160188": {
+		"name": "Lair of Darkness",
+		"official": "cfcfdc8552e80c19",
+		"edits": [
+			[
+				"you can target an opponent: Tribute",
+				"you can Tribute"
+			],
+			[
+				"monster that opponent controls",
+				"monster an opponent controls"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"76869711": {
+		"name": "Rikka Konkon",
+		"official": "469fc1d717993afd",
+		"edits": [
+			[
+				"you can target an opponent: Tribute",
+				"you can Tribute"
+			],
+			[
+				"monster that opponent controls",
+				"monster an opponent controls"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"64753988": {
+		"name": "Cyberdark Realm",
+		"official": "aace2a0682fc3ef8",
+		"edits": [
+			[
+				"you can target an opponent: Equip from that opponent's",
+				"you can equip from an opponent's"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"32164201": {
+		"name": "ZW - Pegasus Twin Saber",
+		"official": "48dd634b4c743865",
+		"edits": [
+			[
+				"you can target an opponent: Negate",
+				"you can negate"
+			],
+			[
+				"activated on that opponent's",
+				"activated on an opponent's"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"54828837": {
+		"name": "Cerulean Skyfire",
+		"official": "057f11a69b35442a",
+		"edits": [
+			[
+				"you can target an opponent: Negate",
+				"you can negate"
+			],
+			[
+				"activated by that opponent",
+				"activated by an opponent"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"56322832": {
+		"name": "Tensei Ryu-Ge Anva",
+		"official": "894bdd3ab86eb77e",
+		"edits": [
+			[
+				"You can target an opponent: Negate that opponent's",
+				"You can negate an opponent's"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"17473466": {
+		"name": "Nervedo the Shadebeast Power Patron",
+		"official": "1774ac65edcb7c9d",
+		"edits": [
+			[
+				"You can target an opponent: Negate",
+				"You can negate"
+			],
+			[
+				"activated by that opponent",
+				"activated by an opponent"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"62892347": {
+		"name": "Arcana Force 0 - The Fool",
+		"official": "a7cc677f4154e626",
+		"edits": [
+			[
+				", target an opponent: Toss",
+				": Toss"
+			],
+			[
+				"Negate that opponent's card effects",
+				"Negate your opponents' card effects"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"45420955": {
+		"name": "Groza, Tyrant of Thunder",
+		"official": "bf5ce8ab6a07fb6d",
+		"edits": [
+			[
+				", you can target an opponent: Apply",
+				": You can apply"
+			],
+			[
+				"by that opponent's card effects",
+				"by your opponents' card effects"
+			]
+		],
+		"note": "Protection from every opponent.",
+		"on": "rules"
+	},
+	"34545235": {
+		"name": "Iron Core Luster",
+		"official": "090bc064abc5ddd1",
+		"edits": [
+			[
+				"Target an opponent: Reveal",
+				"Reveal"
+			],
+			[
+				"of that opponent's Spell",
+				"of an opponent's Spell"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"58607704": {
+		"name": "Fiend's Hand Mirror",
+		"official": "5d25465e58544efc",
+		"edits": [
+			[
+				"Target an opponent: Switch that opponent's",
+				"Switch an opponent's"
+			]
+		],
+		"note": "It answers one opponent's card: that player is the opponent, nobody is chosen.",
+		"on": "rules"
+	},
+	"72083436": {
+		"name": "Pegasus Wing",
+		"official": "0546f324e618f655",
+		"edits": [
+			[
+				", target an opponent: Target",
+				": Target"
+			],
+			[
+				"inflicted to that opponent is",
+				"inflicted to your opponents is"
+			]
+		],
+		"note": "The damage is halved for whichever opponent is attacked.",
+		"on": "rules"
+	},
+	"13235258": {
+		"name": "Corrosive Scales",
+		"official": "fa6f7aef0b9c6bbc",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			],
+			[
+				"that opponent's monsters cannot",
+				"your opponents' monsters cannot"
+			],
+			[
+				"each time that opponent Normal",
+				"each time an opponent Normal"
+			],
+			[
+				"Each monster that opponent controls",
+				"Each monster your opponents control"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"2542230": {
+		"name": "Red Cocoon",
+		"official": "da4dbc5c095a436c",
+		"edits": [
+			[
+				"Target an opponent: Target",
+				"Target"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"22200403": {
+		"name": "Hypnosister",
+		"official": "427834d98cf7af45",
+		"edits": [
+			[
+				", target an opponent: Destroy that",
+				": Destroy that"
+			],
+			[
+				"Monsters that opponent controls must",
+				"Monsters your opponents control must"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"23920796": {
+		"name": "Mimighoul Cerberus",
+		"official": "8863581726c3b265",
+		"edits": [
+			[
+				"then choose an opponent and Special Summon",
+				"then Special Summon"
+			]
+		],
+		"note": "The effects in sequence use the opponent targeted on activation.",
+		"on": "rules"
+	},
+	"61681816": {
+		"name": "Propa Gandake",
+		"official": "78420fae633cdd5d",
+		"edits": [
+			[
+				", you can target an opponent: Declare",
+				": You can declare"
+			],
+			[
+				"monsters that opponent controls",
+				"monsters your opponents control"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"43575579": {
+		"name": "Afterglow",
+		"official": "6d3dcf71d72a7a92",
+		"edits": [
+			[
+				"Target an opponent: Banish",
+				"Banish"
+			],
+			[
+				"inflict 4000 damage to that opponent if it is",
+				"inflict 4000 damage to an opponent if it is"
+			]
+		],
+		"note": "The damage comes in a later phase: chosen then (guide 3E).",
+		"on": "rules"
+	},
+	"61496006": {
+		"name": "Abyss Shark",
+		"official": "24f4d9560d08bbb3",
+		"edits": [
+			[
+				", you can target an opponent: Special",
+				": You can Special"
+			],
+			[
+				"inflicted to that opponent this turn",
+				"inflicted to an opponent this turn"
+			]
+		],
+		"note": "The opponent is the one battled.",
+		"on": "rules"
+	},
+	"88341502": {
+		"name": "Ebon Arrow",
+		"official": "7379556ac8d870f6",
+		"edits": [
+			[
+				"Target an opponent: Select",
+				"Select"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"95096437": {
+		"name": "Secrets of the Gallant",
+		"official": "79557a7b4f4105f7",
+		"edits": [
+			[
+				"Target an opponent: Select",
+				"Select"
+			],
+			[
+				"Damage to that opponent this",
+				"Damage to an opponent this"
+			]
+		],
+		"note": "The opponent is the one battled (manual p. 16).",
+		"on": "rules"
+	},
+	"37129797": {
+		"name": "Vampire Sucker",
+		"official": "6316783ff5748ccf",
+		"edits": [
+			[
+				"you can target an opponent: Tribute a Zombie",
+				"you can Tribute a Zombie"
+			],
+			[
+				"monster(s) that opponent controls",
+				"monster(s) an opponent controls"
+			]
+		],
+		"note": "Replaces your own Tribute or material: one opponent per use, no target.",
+		"on": "rules"
+	},
+	"71159974": {
+		"name": "Magikey Dragon - Andrabime",
+		"official": "3b15df2d31913f17",
+		"edits": [
+			[
+				", target an opponent: That opponent cannot",
+				", your opponents cannot"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
+	},
+	"8632967": {
+		"name": "Evo-Karma",
+		"official": "0272091216e752e8",
+		"edits": [
+			[
+				", target an opponent: That opponent cannot",
+				", your opponents cannot"
+			]
+		],
+		"note": "Continuous: it touches every opponent, nobody is chosen (guide 3B).",
+		"on": "rules"
 	}
 }

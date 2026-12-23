@@ -906,6 +906,12 @@ def plain_sentence(s, c, idx, bullet):
 	return every(s)
 
 
+# the damage goes to the opponent of that battle, like every other result of a battle
+REFLECTED = re.compile(
+	OPP + r" takes? any battle damage you would have taken from [^.;]*|"
+	r"\bbattle damage you take from [^.;]*(?:inflicted|damage) to " + OPP, re.I)
+
+
 def by_group(text, kind):
 	masked, names = mask(text)
 	c = Card(kind)
@@ -915,6 +921,9 @@ def by_group(text, kind):
 			c.newline = c.newline or "\n" in p
 			continue
 		q = norm(p)
+		if REFLECTED.search(q):
+			q = REFLECTED.sub(lambda m: YOURS.sub(lambda o: like(o, "that opponent"), m[0]), q)
+			c.groups.append("reflected battle damage (the opponent battled)")
 		r = sentence(q, c, len(c.out))
 		c.out.append(r)
 		c.first = c.first and bool(re.match(r"\(|Activate only|You can only activate|\x01? ?\d", p))

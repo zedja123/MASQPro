@@ -121,6 +121,7 @@ def problems(old, new):
 
 def engine_differences(new, rule):
 	"""Compares when the opponent is chosen with the rule of the engine, where it has one."""
+	rule = re.sub(r'mixed="one",?', "", rule)  # one target on each side: the target fixes the opponent
 	target, choose = "target an opponent" in new.lower(), "choose an opponent" in new.lower()
 	fixed = "that opponent" in new.lower() or re.search(r"\b(?:when|if|each time) an opponent (?!controls|has)\w", new, re.I)
 	out = []
