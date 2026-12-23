@@ -1,0 +1,537 @@
+{
+	"58570206": {
+		"name": "Heavy Polymerization",
+		"official": "50ed05ee930dc524",
+		"edits": [
+			[
+				"Fusion Summon 1 Fusion",
+				"Target an opponent: Fusion Summon 1 Fusion"
+			],
+			[
+				"monsters your opponent controls",
+				"monsters that opponent controls"
+			]
+		],
+		"note": "Row 3F. The number of materials depends on one opponent, chosen on activation."
+	},
+	"36224040": {
+		"name": "Rank-Up-Magic Zexal Force",
+		"official": "0a6afcb4c8d49765",
+		"edits": [
+			[
+				"If your opponent's LP are",
+				"If an opponent's LP are"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"64697231": {
+		"name": "Trap Dustshoot",
+		"official": "c15862df98c78026",
+		"edits": [
+			[
+				"if your opponent has 4 or more",
+				"if an opponent (your choice, if more than 1) has 4 or more"
+			],
+			[
+				"Look at your opponent's",
+				"Look at that opponent's"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"43455065": {
+		"name": "Magical Spring",
+		"official": "edae073b34ac75fe",
+		"edits": [
+			[
+				"Draw a number",
+				"Target an opponent: Draw a number"
+			],
+			[
+				"Cards your opponent controls, then",
+				"Cards that opponent controls, then"
+			],
+			[
+				"Until the end of your opponent's",
+				"Until the end of that opponent's"
+			],
+			[
+				"Cards your opponent controls cannot",
+				"Cards that opponent controls cannot"
+			]
+		],
+		"note": "Row 3F; the duration is about the same opponent."
+	},
+	"83546647": {
+		"name": "Wolf in Sheep's Clothing",
+		"official": "91b9d68856a9b226",
+		"edits": [
+			[
+				"from your opponent's monster's",
+				"from an opponent's monster's"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"61944066": {
+		"name": "Nouvelles Recipe Book \"Recettes de Nouvellez\"",
+		"official": "f09adfd0cc57cf18",
+		"edits": [
+			[
+				"monsters your opponent controls",
+				"monsters your opponents control"
+			],
+			[
+				"effect, your opponent pays",
+				"effect, each opponent pays"
+			]
+		],
+		"note": "Row 3B."
+	},
+	"26357901": {
+		"name": "Imprudent Intrusion",
+		"official": "f5684b870de33b5b",
+		"edits": [
+			[
+				"lower than your opponent's to",
+				"lower than an opponent's (your choice, if more than 1) to"
+			],
+			[
+				"monster your opponent controls",
+				"monster that opponent controls"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"10069180": {
+		"name": "Spell-Stopping Statute",
+		"official": "f97d9793ab6c0a92",
+		"edits": [
+			[
+				"when your opponent",
+				"when an opponent"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"1781310": {
+		"name": "Fuh-Rin-Ka-Zan",
+		"official": "668234275120ae30",
+		"edits": [
+			[
+				"on the field: Apply",
+				"on the field, target an opponent: Apply"
+			],
+			[
+				"all monsters your opponent",
+				"all monsters that opponent"
+			],
+			[
+				"Trap Cards your opponent",
+				"Trap Cards that opponent"
+			],
+			[
+				"from your opponent's",
+				"from that opponent's"
+			]
+		],
+		"note": "Row 3F."
+	},
+	"93108433": {
+		"name": "Monster Recovery",
+		"official": "a87151a9a1d82281",
+		"edits": [
+			[
+				"by your opponent",
+				"by an opponent"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"75952542": {
+		"name": "Vaylantz World - Konig Wissen",
+		"official": "4a6801eb60b6a322",
+		"edits": [
+			[
+				"activated: Place",
+				"activated, target an opponent: Place"
+			],
+			[
+				"in your opponent's Field Zone",
+				"in that opponent's Field Zone"
+			],
+			[
+				"there are 2 cards",
+				"there are 2 or more cards"
+			],
+			[
+				"in the opponent's Main Monster Zone",
+				"in the Main Monster Zone of the opponent in front of them"
+			]
+		],
+		"note": "Row 3F; columns count only the player in front. Open question: 2 cards in the Field Zones."
+	},
+	"30653113": {
+		"name": "Blessings of the Nile",
+		"official": "b376ebe5521e5cd6",
+		"edits": [
+			[
+				"by your opponent",
+				"by an opponent"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"8279188": {
+		"name": "Depth Amulet",
+		"official": "d4c70c8721996691",
+		"edits": [
+			[
+				"When your opponent's",
+				"When an opponent's"
+			],
+			[
+				"during your opponent's 3rd End Phase after activation",
+				"during the 3rd End Phase of the next opponent to take a turn after activation"
+			]
+		],
+		"note": "Duration: the first opponent to have a turn."
+	},
+	"91668078": {
+		"name": "In Papa's Footsteps",
+		"official": "be80966fe49f700c",
+		"edits": [
+			[
+				"face-down, your opponent banishes",
+				"face-down, choose an opponent and that opponent banishes"
+			]
+		],
+		"note": "Row 3E."
+	},
+	"94626871": {
+		"name": "Trickstar Black Catbat",
+		"official": "67ce0d873fd89d4b",
+		"edits": [
+			[
+				"damage to your opponent",
+				"damage to each opponent"
+			],
+			[
+				"Each time your opponent",
+				"Each time an opponent"
+			]
+		],
+		"note": "Rows 3B and 3C."
+	},
+	"72926163": {
+		"name": "Elemental HERO Neos Knight",
+		"official": "5306762677908bb0",
+		"edits": [
+			[
+				"Your opponent takes",
+				"Your opponents take"
+			]
+		],
+		"note": "Row 3B."
+	},
+	"15175429": {
+		"name": "Spell Reactor ・RE",
+		"official": "e6798edf0c9f34df",
+		"edits": [
+			[
+				"when your opponent",
+				"when an opponent"
+			],
+			[
+				"to your opponent",
+				"to that opponent"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"72896720": {
+		"name": "Infernity Doom Dragon",
+		"official": "c994e641a86ff536",
+		"edits": [
+			[
+				"monster your opponent controls",
+				"monster an opponent controls"
+			],
+			[
+				"to your opponent",
+				"to that opponent"
+			]
+		],
+		"note": "The selected monster fixes the opponent."
+	},
+	"15862758": {
+		"name": "Number iC1000: Numerounius Numerounia",
+		"official": "03cca7c588366619",
+		"edits": [
+			[
+				"during your opponent's turn only",
+				"during an opponent's turn only"
+			],
+			[
+				"Monsters your opponent controls must",
+				"Monsters your opponents control must"
+			],
+			[
+				"the end of your opponent's turn",
+				"the end of an opponent's turn"
+			]
+		],
+		"note": "Rows 3A and 3B: any opponent's turn."
+	},
+	"85431040": {
+		"name": "Evil Thorn",
+		"official": "6d93763d1fd92abd",
+		"edits": [
+			[
+				"You can Tribute this card; inflict 300 damage to your opponent",
+				"You can target an opponent: Tribute this card; inflict 300 damage to that opponent"
+			]
+		],
+		"note": "Row 3F."
+	},
+	"55063751": {
+		"name": "Gameciel, the Sea Turtle Kaiju",
+		"official": "f09f1d565b309d4e",
+		"edits": [
+			[
+				"to your opponent's field",
+				"to an opponent's field"
+			],
+			[
+				"If your opponent controls",
+				"If an opponent controls"
+			],
+			[
+				"When your opponent",
+				"When an opponent"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"59965151": {
+		"name": "Ghost Gardna",
+		"official": "dc328090d1335b0b",
+		"edits": [
+			[
+				"monster your opponent controls",
+				"monster an opponent controls"
+			]
+		],
+		"note": "The script targets the monster, which fixes the opponent."
+	},
+	"99745551": {
+		"name": "Danger!? Tsuchinoko?",
+		"official": "7c5f233e525ff81f",
+		"edits": [
+			[
+				"your opponent randomly",
+				"an opponent randomly"
+			]
+		],
+		"note": "Row 3D."
+	},
+	"70711847": {
+		"name": "Danger! Nessie!",
+		"official": "9d12884f763bd4c1",
+		"edits": [
+			[
+				"your opponent randomly",
+				"an opponent randomly"
+			]
+		],
+		"note": "Row 3D."
+	},
+	"29570824": {
+		"name": "Ekto Enneacraft - \"tromarIA\"",
+		"official": "b19fe3509c5228c6",
+		"edits": [
+			[
+				"your opponent randomly",
+				"an opponent randomly"
+			],
+			[
+				"FLIP: Negate",
+				"FLIP: Target an opponent: Negate"
+			],
+			[
+				"Monster your opponent controls",
+				"Monster that opponent controls"
+			],
+			[
+				"When your opponent",
+				"When an opponent"
+			]
+		],
+		"note": "Rows 3D and 3F."
+	},
+	"96305350": {
+		"name": "Gold Pride - Captain Carrie",
+		"official": "c5582268603152d6",
+		"edits": [
+			[
+				"lower than your opponent's",
+				"lower than an opponent's"
+			]
+		],
+		"note": "Row 3A."
+	},
+	"47829960": {
+		"name": "Chaosrider Gustaph",
+		"official": "2a9479fe22f2d907",
+		"edits": [
+			[
+				"until the end of your opponent's turn",
+				"until the end of the next opponent's turn"
+			]
+		],
+		"note": "Duration: the first opponent to have a turn."
+	},
+	"50593156": {
+		"name": "Sand Gambler",
+		"official": "942d45b5fe96bb36",
+		"edits": [
+			[
+				"Toss a coin",
+				"Target an opponent: Toss a coin"
+			],
+			[
+				"on your opponent's side",
+				"on that opponent's side"
+			]
+		],
+		"note": "Row 3F, like Dangerous Machine Type-6."
+	},
+	"35429292": {
+		"name": "Pixie Knight",
+		"official": "c0700cfa60ccffa6",
+		"edits": [
+			[
+				"battle, your opponent selects",
+				"battle, an opponent selects"
+			]
+		],
+		"note": "Row 3D."
+	},
+	"77379481": {
+		"name": "Sasuke Samurai #3",
+		"official": "eea7aeab25e85c8a",
+		"edits": [
+			[
+				"to your opponent's Life Points, your opponent draws",
+				"to an opponent's Life Points, that opponent draws"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"98745000": {
+		"name": "Mystical Knight of Jackal",
+		"official": "5554fedd399fbfac",
+		"edits": [
+			[
+				"on your opponent's side",
+				"on an opponent's side"
+			],
+			[
+				"to your opponent's Graveyard",
+				"to that opponent's Graveyard"
+			],
+			[
+				"of your opponent's Deck",
+				"of that opponent's Deck"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"61283655": {
+		"name": "Trickstar Candina",
+		"official": "76a355c37e4e4d57",
+		"edits": [
+			[
+				"Each time your opponent",
+				"Each time an opponent"
+			]
+		],
+		"note": "Rows 3B and 3C: \"them\" is the opponent who activated the card."
+	},
+	"19974580": {
+		"name": "Iron Chain Dragon",
+		"official": "9bda20d03d785d0e",
+		"edits": [
+			[
+				"to your opponent, send",
+				"to an opponent, send"
+			],
+			[
+				"of your opponent's Deck",
+				"of that opponent's Deck"
+			]
+		],
+		"note": "Row 3C."
+	},
+	"53828396": {
+		"name": "Adhesive Explosive",
+		"official": "badf1eb7e77a9a56",
+		"edits": [
+			[
+				"during your opponent's next",
+				"during that opponent's next"
+			]
+		],
+		"note": "The attacking opponent's next Standby Phase."
+	},
+	"40384720": {
+		"name": "Sonic Shooter",
+		"official": "69c3d5298871d1d5",
+		"edits": [
+			[
+				"in your opponent's Spell",
+				"in an opponent's Spell"
+			],
+			[
+				"attack your opponent directly",
+				"attack that opponent directly"
+			],
+			[
+				"to your opponent is",
+				"to that opponent is"
+			]
+		],
+		"note": "Row 3B: checked for each opponent."
+	},
+	"1769875": {
+		"name": "Chimera the King of Phantom Beasts",
+		"official": "a9f87eb83c57263f",
+		"edits": [
+			[
+				"send 1 random card from your opponent's hand to the GY during the End Phase of this turn",
+				"during the End Phase of this turn, choose an opponent and send 1 random card from that opponent's hand to the GY"
+			],
+			[
+				"During your opponent's",
+				"During an opponent's"
+			]
+		],
+		"note": "Row 3E. The End Phase moves to the front, as in Prediction Princess Astromorrigan."
+	},
+	"83866861": {
+		"name": "Frightfur Chimera",
+		"official": "e305669f05ac709f",
+		"edits": [
+			[
+				"battles, your opponent cannot",
+				"battles, your opponents cannot"
+			],
+			[
+				"owned by your opponent",
+				"owned by an opponent"
+			]
+		],
+		"note": "Rows 3A and 3B."
+	}
+}
