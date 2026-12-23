@@ -1702,7 +1702,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 				if(mplayer != NO_HOVERED_PLAYER) {
 					std::wstring player_name = mainGame->dInfo.GetName(mplayer);
 					if(hovered_side_board)
-						player_name.append(epro::format(L"\n{}", gDataManager->HasSysString(7114) ? gDataManager->GetSysString(7114) : L"Click to show this board at full size"sv));
+						player_name.append(epro::format(L"\n{}", gDataManager->HasSysString(7121) ? gDataManager->GetSysString(7121) : L"Click to show this board at full size"sv));
 					for(const auto& hint : player_desc_hints[mplayer]) {
 						player_name.append(epro::format(L"\n*{}", gDataManager->GetDesc(hint.first, mainGame->dInfo.compat_mode)));
 					}

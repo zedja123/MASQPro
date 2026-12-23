@@ -342,6 +342,38 @@ void ClientField::ForgetCard(ClientCard* pcard) {
 	if(attack_target == pcard)
 		attack_target = nullptr;
 }
+// 3 or 4 players: every card of an eliminated player leaves the duel
+void ClientField::EmptyBoard(uint8_t view) {
+	const auto Delete = [&](ClientCard* pcard) {
+		if(!pcard)
+			return;
+		pcard->ClearTarget();
+		if(pcard->equipTarget) {
+			pcard->equipTarget->is_showequip = false;
+			pcard->equipTarget->equipped.erase(pcard);
+			pcard->equipTarget = nullptr;
+		}
+		for(const auto& eqcard : pcard->equipped)
+			eqcard->equipTarget = nullptr;
+		pcard->equipped.clear();
+		for(const auto& ocard : pcard->overlayed)
+			ocard->ClearTarget();
+		ForgetCard(pcard);
+		delete pcard;
+	};
+	for(auto* zones : { &mzone[view], &szone[view] }) {
+		for(auto& pcard : *zones)
+			Delete(std::exchange(pcard, nullptr));
+	}
+	for(auto* pile : { &deck[view], &hand[view], &grave[view], &remove[view], &extra[view] }) {
+		for(const auto& pcard : std::exchange(*pile, {}))
+			Delete(pcard);
+	}
+	Delete(std::exchange(dmz[view], nullptr));
+	extra_p_count[view] = 0;
+	disabled_zones[view] = 0;
+	player_desc_hints[view].clear();
+}
 ClientCard* ClientField::RemoveCard(uint8_t controler, uint8_t location, uint32_t sequence) {
 	auto RemoveFromPile = [&](auto& pile) {
 		float z_decrease = gGameConfig->topdown_view ? 0.0f : 0.01f;
@@ -720,7 +752,7 @@ void ClientField::ShowSelectOption(uint64_t select_hint, bool should_lock) {
 		mainGame->wOptions->setRelativePosition(pos);
 	}
 	if(mainGame->dInfo.curMsg == MSG_SELECT_OPPONENT)
-		mainGame->wOptions->setText(gDataManager->HasSysString(7116) ? gDataManager->GetSysString(7116).data() : L"Select an opponent");
+		mainGame->wOptions->setText(gDataManager->HasSysString(7123) ? gDataManager->GetSysString(7123).data() : L"Select an opponent");
 	else
 		mainGame->wOptions->setText(gDataManager->GetDesc(select_hint ? select_hint : 555, mainGame->dInfo.compat_mode).data());
 	mainGame->PopupElement(mainGame->wOptions);

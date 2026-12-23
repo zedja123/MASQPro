@@ -1630,7 +1630,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		uint64_t data = CompatRead<uint32_t, uint64_t>(pbuf);
 		if(type != HINT_SELECTMSG)
 			PerformQueuedPanelConfirm();
-		if(mainGame->dInfo.isCatchingUp && type < HINT_SKILL)
+		if(mainGame->dInfo.isCatchingUp && (type < HINT_SKILL || type == HINT_OPPONENT))
 			return true;
 		if(mainGame->dInfo.isReplay && (type == HINT_EVENT || type == HINT_MESSAGE || type == HINT_SELECTMSG || type == HINT_EFFECT))
 			return true;
@@ -1656,6 +1656,19 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 				text = epro::format(L"[{}] {}", mainGame->dInfo.GetName(player), text);
 			std::unique_lock<epro::mutex> lock(mainGame->gMutex);
 			mainGame->AddLog(text);
+			mainGame->stACMessage->setText(text.data());
+			mainGame->PopupElement(mainGame->wACMessage, 20);
+			mainGame->WaitFrameSignal(40, lock);
+			break;
+		}
+		case HINT_OPPONENT: {
+			// 3 or 4 players: the opponent that a player chose for an effect
+			const auto text = epro::format(gDataManager->HasSysString(7126) ? gDataManager->GetSysString(7126) : L"[{}] chose [{}]"sv,
+				mainGame->dInfo.GetName(player), mainGame->dInfo.GetName(mainGame->LocalPlayer(static_cast<uint8_t>(data))));
+			std::unique_lock<epro::mutex> lock(mainGame->gMutex);
+			mainGame->AddLog(text);
+			if(player == 0 && !mainGame->dInfo.isReplay && mainGame->dInfo.player_type < 7)
+				break;
 			mainGame->stACMessage->setText(text.data());
 			mainGame->PopupElement(mainGame->wACMessage, 20);
 			mainGame->WaitFrameSignal(40, lock);
@@ -1908,7 +1921,7 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			if(player != PLAYER_NONE) {
 				player = mainGame->LocalPlayer(player);
 				mainGame->showcardcode = player == 0 ? 1 : 2;
-				mainGame->dInfo.vic_string = epro::format(gDataManager->HasSysString(7118) ? gDataManager->GetSysString(7118) : L"[{}] wins the Duel"sv, mainGame->dInfo.GetName(player));
+				mainGame->dInfo.vic_string = epro::format(gDataManager->HasSysString(7125) ? gDataManager->GetSysString(7125) : L"[{}] wins the Duel"sv, mainGame->dInfo.GetName(player));
 				mainGame->AddLog(mainGame->dInfo.vic_string);
 			}
 		} else if(player < 2) {
@@ -3455,7 +3468,10 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 				mainGame->WaitFrameSignal(frames, lock);
 			}
 			if(pcard->location & LOCATION_OVERLAY) {
-				pcard->overlayTarget->overlayed.erase(pcard->overlayTarget->overlayed.begin() + pcard->sequence);
+				auto& overlayed = pcard->overlayTarget->overlayed;
+				overlayed.erase(overlayed.begin() + pcard->sequence);
+				for(size_t i = 0; i < overlayed.size(); ++i)
+					overlayed[i]->sequence = static_cast<uint32_t>(i);
 				pcard->overlayTarget = 0;
 				mainGame->dField.overlay_cards.erase(pcard);
 			} else
@@ -4537,9 +4553,10 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		const auto reason = BufferIO::Read<uint8_t>(pbuf);
 		auto lock = LockIf();
 		mainGame->dInfo.eliminated[player] = true;
+		mainGame->dField.EmptyBoard(player);
 		if(mainGame->dInfo.isCatchingUp)
 			return true;
-		const std::wstring text = epro::format(gDataManager->HasSysString(7117) ? gDataManager->GetSysString(7117) : L"[{}] is out of the Duel: {}"sv,
+		const std::wstring text = epro::format(gDataManager->HasSysString(7124) ? gDataManager->GetSysString(7124) : L"[{}] is out of the Duel: {}"sv,
 			mainGame->dInfo.GetName(player), gDataManager->GetVictoryString(reason));
 		mainGame->AddLog(text);
 		mainGame->stACMessage->setText(text.data());
@@ -4552,6 +4569,12 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 			mainGame->btnChainWhenAvail->setVisible(false);
 			mainGame->btnCancelOrFinish->setVisible(false);
 			mainGame->stHintMsg->setVisible(false);
+			// a question they did not answer in time
+			for(auto* window : { mainGame->wQuery, mainGame->wOptions, mainGame->wPosSelect, mainGame->wCardSelect, mainGame->wANNumber,
+								 mainGame->wANCard, mainGame->wANAttribute, mainGame->wANRace, mainGame->wCmdMenu }) {
+				if(window->isVisible())
+					mainGame->HideElement(window);
+			}
 		}
 		mainGame->WaitFrameSignal(40, lock);
 		return true;

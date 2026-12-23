@@ -395,12 +395,14 @@ void Game::StepCard(ClientCard* pcard) {
 			pcard->mTransform.setRotationRadians(pcard->curRot);
 		}
 		if(pcard->is_fading)
-			pcard->curAlpha += pcard->dAlpha * movetime;
+			pcard->curAlpha = std::clamp(pcard->curAlpha + pcard->dAlpha * movetime, 0.0f, 255.0f);
 		pcard->aniFrame -= movetime;
 		if(pcard->aniFrame <= 0) {
 			pcard->aniFrame = 0;
 			pcard->is_moving = false;
-			pcard->is_fading = false;
+			// a movement that starts meanwhile can end before the card is fully visible
+			if(std::exchange(pcard->is_fading, false) && pcard->dAlpha > 0.0f)
+				pcard->curAlpha = 255.0f;
 			if(std::exchange(pcard->refresh_on_stop, false))
 				pcard->UpdateDrawCoordinates(true);
 		}
@@ -635,13 +637,20 @@ void Game::DrawMisc() {
 
 	irr::core::recti p1size = ResizeHud(335, 31, 629, 50);
 	irr::core::recti p2size = ResizeHud(986, 31, 986, 50);
+	const auto DrawName = [&](const irr::core::ustring& name, const irr::core::recti& pos, irr::video::SColor color) {
+		// one name on each side here: it has to be readable on any background
+		if(dInfo.isMultiplayer)
+			DrawShadowText(textFont, name, pos, Resize(-1, -1, -1, -1), color);
+		else
+			textFont->drawustring(name, pos, color, false, false, 0);
+	};
 	{
 		int i = 0;
 		for (const auto& player : self) {
 			if (i++ == (dInfo.isMultiplayer ? 0 : dInfo.current_player[0]))
-				textFont->drawustring(player, p1size, 0xffffffff, false, false, 0);
+				DrawName(player, p1size, 0xffffffff);
 			else
-				textFont->drawustring(player, p1size, 0xff808080, false, false, 0);
+				DrawName(player, p1size, 0xff808080);
 			p1size += irr::core::vector2di{ 0, p1size.getHeight() + ResizeY(4) };
 		}
 		i = 0;
@@ -651,9 +660,9 @@ void Game::DrawMisc() {
 			auto cld = textFont->getDimensionustring(utext);
 			p2size.UpperLeftCorner.X = basecorner - cld.Width;
 			if (i++ == (dInfo.isMultiplayer ? 0 : dInfo.current_player[1]))
-				textFont->drawustring(utext, p2size, 0xffffffff, false, false, 0);
+				DrawName(utext, p2size, 0xffffffff);
 			else
-				textFont->drawustring(utext, p2size, 0xff808080, false, false, 0);
+				DrawName(utext, p2size, 0xff808080);
 			p2size += irr::core::vector2di{ 0, p2size.getHeight() + ResizeY(4) };
 		}
 	}

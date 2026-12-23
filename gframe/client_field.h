@@ -120,6 +120,7 @@ public:
 	ClientCard* TakeFromDeckMasterZone(uint8_t controler);
 	bool HasDeckMasterZone() const;
 	void ForgetCard(ClientCard* pcard);
+	void EmptyBoard(uint8_t view);
 	void UpdateCard(uint8_t controler, uint8_t location, uint32_t sequence, const uint8_t* data, uint32_t len = 0);
 	void UpdateFieldCard(uint8_t controler, uint8_t location, const uint8_t* data, uint32_t len = 0);
 	void ClearCommandFlag();

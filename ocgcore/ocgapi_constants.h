@@ -337,6 +337,8 @@
 #define HINT_DMZ        204
 /* MASQPro Domain: data = code */
 #define HINT_DMZ_REMOVE 205
+/* MASQPro, 3 or 4 players: data = seat of the opponent the player chose */
+#define HINT_OPPONENT   206
 
 /* Card Hints */
 #define CHINT_TURN        1

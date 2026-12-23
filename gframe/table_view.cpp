@@ -186,7 +186,11 @@ void Game::DrawSideCard(const ClientCard* pcard, const irr::core::recti& cell) {
 			{ card.UpperLeftCorner.X, card.LowerRightCorner.Y }, card.UpperLeftCorner,
 			card.LowerRightCorner, { card.LowerRightCorner.X, card.UpperLeftCorner.Y }
 		};
+		// it leaves the world matrix of the last card on the big field
+		const auto world = driver->getTransform(irr::video::ETS_WORLD);
+		driver->setTransform(irr::video::ETS_WORLD, irr::core::IdentityMatrix);
 		irr::gui::Draw2DImageQuad(driver, texture, source, corners, true);
+		driver->setTransform(irr::video::ETS_WORLD, world);
 	} else {
 		card = { center.X - half_short, center.Y - half_long, center.X + half_short, center.Y + half_long };
 		driver->draw2DImage(texture, card, source, nullptr, nullptr, true);
@@ -303,7 +307,7 @@ void Game::DrawSideBoard(int view) {
 
 	if(dInfo.eliminated[view]) {
 		driver->draw2DRectangle(ELIMINATED_COLOR, board);
-		DrawShadowText(textFont, gDataManager->HasSysString(7115) ? gDataManager->GetSysString(7115) : L"Out of the Duel"sv, board, shadow, 0xffffffff, 0xff000000, true, true);
+		DrawShadowText(textFont, gDataManager->HasSysString(7122) ? gDataManager->GetSysString(7122) : L"Out of the Duel"sv, board, shadow, 0xffffffff, 0xff000000, true, true);
 	}
 
 	// the border says if it is their turn, or if there is something to select here
@@ -349,7 +353,7 @@ void Game::DrawSideBoards() {
 		DrawQuad(driver, corners, ELIMINATED_COLOR);
 		const auto center = (corners[0] + corners[1] + corners[2] + corners[3]) / 4.f;
 		const irr::core::recti text_rect{ static_cast<irr::s32>(center.X) - Scale(150), static_cast<irr::s32>(center.Y) - Scale(15), static_cast<irr::s32>(center.X) + Scale(150), static_cast<irr::s32>(center.Y) + Scale(15) };
-		DrawShadowText(textFont, gDataManager->HasSysString(7115) ? gDataManager->GetSysString(7115) : L"Out of the Duel"sv, text_rect, Resize(1, 1, 1, 1), 0xffffffff, 0xff000000, true, true);
+		DrawShadowText(textFont, gDataManager->HasSysString(7122) ? gDataManager->GetSysString(7122) : L"Out of the Duel"sv, text_rect, Resize(1, 1, 1, 1), 0xffffffff, 0xff000000, true, true);
 	}
 	for(int view = 1; view < dInfo.views; ++view)
 		DrawSideBoard(view);

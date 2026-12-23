@@ -3242,7 +3242,7 @@ int Game::GetDomainPlayers() const {
 	return isHostingOnline && cbDomainPlayers->isVisible() ? cbDomainPlayers->getSelected() + 2 : 2;
 }
 std::wstring Game::GetPlayersText(int count) {
-	return epro::format(gDataManager->HasSysString(7113) ? gDataManager->GetSysString(7113) : L"{} players"sv, count);
+	return epro::format(gDataManager->HasSysString(7120) ? gDataManager->GetSysString(7120) : L"{} players"sv, count);
 }
 // A Genesys banlist forces the Genesys rule (original field layout without
 // Pendulum Zones or Extra Monster Zones) and a Domain banlist the Domain rule.

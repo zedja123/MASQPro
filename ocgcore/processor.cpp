@@ -2116,7 +2116,7 @@ bool field::process(Processors::BattleCommand& arg) {
 		if(table.multi && !arg.direct_seat_asked && returns.at<int32_t>(0) == -2) {
 			// which player is attacked directly
 			arg.direct_seat_asked = true;
-			emplace_process<Processors::SelectOpponent>(infos.turn_player, core.direct_attack_seats);
+			emplace_process<Processors::SelectOpponent>(infos.turn_player, core.direct_attack_seats, false);
 			arg.step = 5;
 			return FALSE;
 		}

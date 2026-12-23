@@ -137,9 +137,10 @@ struct SelectDisField : SelectPlace {
 // multiplayer: playerid picks one of the seats in the bit mask; returns the seat
 struct SelectOpponent : public Process<true> {
 	uint8_t playerid;
+	bool announce;	// the others are told who was chosen
 	uint32_t seats;
-	SelectOpponent(uint16_t step_, uint8_t playerid_, uint32_t seats_) :
-		Process(step_), playerid(playerid_), seats(seats_) {}
+	SelectOpponent(uint16_t step_, uint8_t playerid_, uint32_t seats_, bool announce_ = true) :
+		Process(step_), playerid(playerid_), announce(announce_), seats(seats_) {}
 };
 struct SelectPosition : public Process<true> {
 	uint8_t playerid;

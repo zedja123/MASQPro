@@ -623,6 +623,12 @@ bool field::process(Processors::SelectOpponent& arg) {
 		pduel->new_message(MSG_RETRY);
 		return FALSE;
 	}
+	if(arg.announce) {
+		auto message = pduel->new_message(MSG_HINT);
+		message->write<uint8_t>(HINT_OPPONENT);
+		message->write<uint8_t>(arg.playerid);
+		message->write<uint64_t>(options.seat[index]);
+	}
 	returns.set<uint8_t>(0, options.seat[index]);
 	return TRUE;
 }
