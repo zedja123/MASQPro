@@ -6,6 +6,7 @@
 #include <deque>
 #include <functional>
 #include <string>
+#include <vector>
 #include <nlohmann/json_fwd.hpp>
 #include <rect.h>
 #include "address.h"
@@ -21,6 +22,7 @@ namespace irr {
 struct SEvent;
 namespace gui {
 class IGUIButton;
+class IGUIComboBox;
 class IGUIEditBox;
 class IGUIStaticText;
 class IGUIWindow;
@@ -61,6 +63,12 @@ private:
 		std::wstring ticket;
 		Clock::time_point expires;
 	};
+	// One of the rankings of the service, each with its own queue and ratings.
+	struct Ranking {
+		std::string id;
+		std::wstring name;
+		int rating{ 0 }, wins{ 0 }, losses{ 0 }, draws{ 0 }, position{ 0 };
+	};
 	struct State {
 		enum Phase { SIGNED_OUT, WAITING_CODE, SIGNED_IN } phase{ SIGNED_OUT };
 		bool busy{ false }; // a request that the player waits for
@@ -68,8 +76,9 @@ private:
 		bool offline{ false };
 		std::wstring error; // of the last thing that the player asked for
 		std::wstring name;
-		int rating{ 0 }, wins{ 0 }, losses{ 0 }, draws{ 0 }, position{ 0 };
+		std::vector<Ranking> rankings;
 		bool searching{ false };
+		std::string searching_ranking;
 		Clock::time_point searching_since;
 		bool playing{ false };
 		bool banned{ false };
@@ -86,12 +95,13 @@ private:
 	void ReadStatus(const nlohmann::json& status);
 	void SignIn();
 	void Finish(std::string code);
-	void Find(std::string version, std::string cards);
+	void Find(std::string version, std::string cards, std::string ranking);
 	void SetToken(std::string new_token);
 	void Fail(const Answer& answer);
 
 	void Join();
 	void Refresh();
+	void RefreshRankings(const State& now);
 	bool CanJoin() const;
 
 	epro::mutex mutex;
@@ -111,6 +121,9 @@ private:
 	std::string dismissed; // match whose prompt was closed
 	std::string shown; // match in the prompt
 	bool return_here{ false };
+	std::vector<std::string> listed; // ids of the rankings in cbRanking
+	irr::core::recti text_alone, text_below;
+	irr::gui::IGUIComboBox* cbRanking{ nullptr };
 	irr::gui::IGUIStaticText* stText{ nullptr };
 	irr::gui::IGUIStaticText* stStatus{ nullptr };
 	irr::gui::IGUIEditBox* ebCode{ nullptr };

@@ -48,6 +48,7 @@ OPTION(bool, botThrowRock, false)
 OPTION(bool, botMute, false)
 OPTION(int, lastBot, 0)
 OPTION(std::wstring, lastServer, L"")
+OPTION(std::string, rankedRanking, "") // id of the ranking that the player chose last
 OPTION(std::string, rankedSession, "") // key of the account, whoever has it plays as this player
 OPTION_ALIASED(bool, chkMAutoPos, automonsterpos, false)
 OPTION_ALIASED(bool, chkSTAutoPos, autospellpos, false)
