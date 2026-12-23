@@ -1,0 +1,401 @@
+diff --git a/build.gradle b/build.gradle
+index 838eaad..c4bc662 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -1,7 +1,8 @@
+ buildscript {
+ 	repositories {
+-		mavenCentral()
+ 		google()
++		maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
++		mavenCentral()
+ 	}
+ 	dependencies {
+ 		classpath 'com.android.tools.build:gradle:9.1.0'
+@@ -10,8 +11,9 @@ buildscript {
+ 
+ allprojects {
+ 	repositories {
+-		mavenCentral()
+ 		google()
++		maven { url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
++		mavenCentral()
+ 	}
+ }
+ 
+@@ -30,11 +32,11 @@ android {
+ 	compileSdk = 36
+ 
+ 	defaultConfig {
+-		versionCode 21
+-		versionName "41.0.2"
++		versionCode MASQPRO_VERSION_CODE
++		versionName "MASQPRO_VERSION_NAME"
+ 		minSdkVersion 16
+ 		targetSdkVersion 36
+-		applicationId "io.github.edo9300.edopro"
++		applicationId "me.zedja.masqpro"
+ 		manifestPlaceholders = [project: project.name]
+ 		ndk {
+ 			//noinspection ChromeOsAbiSupport
+diff --git a/deps/nlohmann-json/include/nlohmann/json_fwd.hpp b/deps/nlohmann-json/include/nlohmann/json_fwd.hpp
+new file mode 100644
+index 0000000..d4d3f67
+--- /dev/null
++++ b/deps/nlohmann-json/include/nlohmann/json_fwd.hpp
+@@ -0,0 +1,2 @@
++#pragma once
++#include "json.hpp"
+diff --git a/gradle.properties b/gradle.properties
+index 5bac8ac..be021df 100644
+--- a/gradle.properties
++++ b/gradle.properties
+@@ -1 +1,2 @@
+ android.useAndroidX=true
++org.gradle.jvmargs=-Xmx6g
+diff --git a/jni/Android.mk b/jni/Android.mk
+index 3626235..3c67abe 100644
+--- a/jni/Android.mk
++++ b/jni/Android.mk
+@@ -93,15 +93,14 @@ LOCAL_SRC_FILES := $(GFRAME_PATH)/Android/COSAndroidOperator.cpp \
+ 				   $(GFRAME_PATH)/client_field.cpp \
+ 				   $(GFRAME_PATH)/client_updater.cpp \
+ 				   $(GFRAME_PATH)/core_utils.cpp \
+-				   $(GFRAME_PATH)/crypto.cpp \
+ 				   $(GFRAME_PATH)/custom_skin_enum.cpp \
+ 				   $(GFRAME_PATH)/data_manager.cpp \
+ 				   $(GFRAME_PATH)/data_handler.cpp \
+ 				   $(GFRAME_PATH)/deck_con.cpp \
+ 				   $(GFRAME_PATH)/deck_manager.cpp \
+ 				   $(GFRAME_PATH)/discord_wrapper.cpp \
+-				   $(GFRAME_PATH)/dll.cpp \
+ 				   $(GFRAME_PATH)/dllinterface.cpp \
++				   $(GFRAME_PATH)/domain_texts.cpp \
+ 				   $(GFRAME_PATH)/drawing.cpp \
+ 				   $(GFRAME_PATH)/duelclient.cpp \
+ 				   $(GFRAME_PATH)/edopro_main.cpp \
+@@ -120,6 +119,7 @@ LOCAL_SRC_FILES := $(GFRAME_PATH)/Android/COSAndroidOperator.cpp \
+ 				   $(GFRAME_PATH)/netserver.cpp \
+ 				   $(GFRAME_PATH)/old_replay_mode.cpp \
+ 				   $(GFRAME_PATH)/replay_mode.cpp \
++				   $(GFRAME_PATH)/ranked.cpp \
+ 				   $(GFRAME_PATH)/repo_cloner.cpp \
+ 				   $(GFRAME_PATH)/repo_manager.cpp \
+ 				   $(GFRAME_PATH)/replay.cpp \
+@@ -127,6 +127,7 @@ LOCAL_SRC_FILES := $(GFRAME_PATH)/Android/COSAndroidOperator.cpp \
+ 				   $(GFRAME_PATH)/settings_window.cpp \
+ 				   $(GFRAME_PATH)/single_mode.cpp \
+ 				   $(GFRAME_PATH)/sound_manager.cpp \
++				   $(GFRAME_PATH)/table_view.cpp \
+ 				   $(GFRAME_PATH)/utils.cpp \
+ 				   $(GFRAME_PATH)/utils_gui.cpp \
+ 				   $(GFRAME_PATH)/windbot.cpp \
+diff --git a/settings.gradle b/settings.gradle
+index 977d276..16ad6dc 100644
+--- a/settings.gradle
++++ b/settings.gradle
+@@ -1 +1 @@
+-rootProject.name = "EDOPro"
++rootProject.name = "MASQPro"
+diff --git a/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java b/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java
+index 2e80712..835ded9 100644
+--- a/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java
++++ b/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java
+@@ -152,7 +152,7 @@ public class EpNativeActivity extends NativeActivity {
+ 				}
+ 				case "OPEN_SCRIPT": {
+ 					final var path = Objects.requireNonNull(intent.getStringExtra("args"));
+-					Log.i("EDOPro", "opening script from: " + path);
++					Log.i("MASQPro", "opening script from: " + path);
+ 					Uri uri;
+ 					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && path.startsWith("content://")) {
+ 						uri = Uri.parse(storage.normalizeUri(path));
+@@ -169,7 +169,7 @@ public class EpNativeActivity extends NativeActivity {
+ 				case "SHOW_ERROR_WINDOW": {
+ 					final var message_context = Objects.requireNonNull(intent.getStringExtra("context"));
+ 					final var message = Objects.requireNonNull(intent.getStringExtra("message"));
+-					Log.i("EDOPro", "Received show error dialog " + message_context + " " + message);
++					Log.i("MASQPro", "Received show error dialog " + message_context + " " + message);
+ 					new AlertDialog.Builder(EpNativeActivity.this)
+ 							.setTitle(message_context)
+ 							.setMessage(message)
+@@ -186,7 +186,7 @@ public class EpNativeActivity extends NativeActivity {
+ 					} else {
+ 						uri = FileProvider.getUriForFile(context, context.getApplicationContext().getPackageName() + ".provider", new File(path));
+ 					}
+-					Log.i("EDOPro", "sharing file from: " + path);
++					Log.i("MASQPro", "sharing file from: " + path);
+ 					var fileIntent = new Intent(Intent.ACTION_SEND);
+ 					fileIntent.setType("text/plain");
+ 					fileIntent.putExtra(Intent.EXTRA_STREAM, uri);
+@@ -201,7 +201,7 @@ public class EpNativeActivity extends NativeActivity {
+ 							break;
+ 						final var EXTERNAL_STORAGE_PROVIDER_AUTHORITY = "com.android.externalstorage.documents";
+ 						final var DOCUMENT_ID_PRIMARY = "primary";
+-						final var DOCUMENT_ID_PRIMARY_ANDROID_DATA = "primary:Android/data/" + context.getApplicationContext().getPackageName() + "/files/EDOPro";
++						final var DOCUMENT_ID_PRIMARY_ANDROID_DATA = "primary:Android/data/" + context.getApplicationContext().getPackageName() + "/files/MASQPro";
+ 						final var TREE_URI_PRIMARY_ANDROID = DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_PROVIDER_AUTHORITY, DOCUMENT_ID_PRIMARY);
+ 						final var DOCUMENT_URI_ANDROID_DATA = DocumentsContract.buildDocumentUriUsingTree(TREE_URI_PRIMARY_ANDROID, DOCUMENT_ID_PRIMARY_ANDROID_DATA);
+ 						Intent documentViewerIntent = new Intent(Intent.ACTION_VIEW)
+@@ -267,10 +267,10 @@ public class EpNativeActivity extends NativeActivity {
+ 		try {
+ 			var file = new File(getFilesDir(), "should_copy_update");
+ 			if (!file.createNewFile()) {
+-				Log.e("EDOPro", "error when creating should_copy_update file:");
++				Log.e("MASQPro", "error when creating should_copy_update file:");
+ 			}
+ 		} catch (Exception e) {
+-			Log.e("EDOPro", "error when creating should_copy_update file: " + e.getMessage());
++			Log.e("MASQPro", "error when creating should_copy_update file: " + e.getMessage());
+ 		}
+ 		var intent = new Intent();
+ 		intent.putExtra("args", path);
+diff --git a/src/main/java/io.github.edo9300.edopro/MainActivity.java b/src/main/java/io.github.edo9300.edopro/MainActivity.java
+index 8f40740..9f30c76 100644
+--- a/src/main/java/io.github.edo9300.edopro/MainActivity.java
++++ b/src/main/java/io.github.edo9300.edopro/MainActivity.java
+@@ -56,12 +56,12 @@ public class MainActivity extends Activity {
+ 	private void showFileManager() {
+ 		final var EXTERNAL_STORAGE_PROVIDER_AUTHORITY = "com.android.externalstorage.documents";
+ 		final var DOCUMENT_ID_PRIMARY = "primary";
+-		final var DOCUMENT_ID_PRIMARY_ANDROID_DATA = "primary:Android/data/" + getApplicationContext().getPackageName() + "/files/EDOPro";
++		final var DOCUMENT_ID_PRIMARY_ANDROID_DATA = "primary:Android/data/" + getApplicationContext().getPackageName() + "/files/MASQPro";
+ 		final var TREE_URI_PRIMARY_ANDROID = DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_PROVIDER_AUTHORITY, DOCUMENT_ID_PRIMARY);
+ 		final var DOCUMENT_URI_ANDROID_DATA = DocumentsContract.buildDocumentUriUsingTree(TREE_URI_PRIMARY_ANDROID, DOCUMENT_ID_PRIMARY_ANDROID_DATA);
+ 
+ 		final var EDOPRO_PROVIDER_AUTHORITY = getApplicationContext().getPackageName() + ".document_provider";
+-		final var filePath = getExternalFilesDir("EDOPro").getPath();
++		final var filePath = getExternalFilesDir("MASQPro").getPath();
+ 		final var EDOPRO_TREE_URI_PRIMARY_ANDROID = DocumentsContract.buildTreeDocumentUri(EDOPRO_PROVIDER_AUTHORITY, filePath);
+ 		final var EDOPRO_DOCUMENT_URI_ANDROID_DATA = DocumentsContract.buildDocumentUriUsingTree(EDOPRO_TREE_URI_PRIMARY_ANDROID, filePath);
+ 		final var intents = Arrays.asList(new Intent()
+@@ -228,7 +228,7 @@ public class MainActivity extends Activity {
+ 						}
+ 					}
+ 				} catch (Exception e) {
+-					Log.e("EDOPro", "error when creating assets_copied file: " + e.getMessage());
++					Log.e("MASQPro", "error when creating assets_copied file: " + e.getMessage());
+ 				}
+ 				next();
+ 				break;
+@@ -241,26 +241,26 @@ public class MainActivity extends Activity {
+ 					return;
+ 				}
+ 				var uri = data.getData();
+-				Log.i("EDOPro", "Result URI " + uri);
++				Log.i("MASQPro", "Result URI " + uri);
+ 				var dest_dir = FileUtil.getFullPathFromTreeUri(uri, this);
+ 				if (dest_dir == null) {
+-					Log.e("EDOPro", "returned URI is null");
++					Log.e("MASQPro", "returned URI is null");
+ 					finish();
+ 					break;
+ 				}
+-				Log.i("EDOPro", "Parsed result URI " + dest_dir);
++				Log.i("MASQPro", "Parsed result URI " + dest_dir);
+ 				if (dest_dir.startsWith("/storage/emulated/0"))
+ 					setWorkingDir(dest_dir);
+ 				else {
+-					var paths = getExternalFilesDirs("EDOPro");
++					var paths = getExternalFilesDirs("MASQPro");
+ 					var dirs = dest_dir.split("/");
+ 					var found = false;
+ 					if (dirs.length > 2) {
+ 						String storage = dirs[2];
+ 						for (int i = 0; i < paths.length; i++) {
+-							Log.i("EDOPro", "Path " + i + " is: " + paths[i]);
++							Log.i("MASQPro", "Path " + i + " is: " + paths[i]);
+ 							if (storage.equals(paths[i].getAbsolutePath().split("/")[2])) {
+-								Log.i("EDOPro", "path matching with " + dest_dir + " is: " + paths[i].getAbsolutePath());
++								Log.i("MASQPro", "path matching with " + dest_dir + " is: " + paths[i].getAbsolutePath());
+ 								dest_dir = paths[i].getAbsolutePath();
+ 								if (!paths[i].exists()) {
+ 									paths[i].mkdirs();
+@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
+ 								.create().show();
+ 					} else {
+ 						Toast.makeText(this, getResources().getString(R.string.no_matching), Toast.LENGTH_LONG).show();
+-						Log.e("EDOPro", "couldn't find matching storage");
++						Log.e("MASQPro", "couldn't find matching storage");
+ 						finish();
+ 					}
+ 				}
+@@ -306,8 +306,8 @@ public class MainActivity extends Activity {
+ 						Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+ 				);
+ 
+-				Log.i("EDOPro", "Result URI " + uri);
+-				Log.i("EDOPro", "Parsed result URI " + DocumentFile.fromTreeUri(this, uri).getUri());
++				Log.i("MASQPro", "Result URI " + uri);
++				Log.i("MASQPro", "Parsed result URI " + DocumentFile.fromTreeUri(this, uri).getUri());
+ 				setWorkingDir(working_directory, DocumentFile.fromTreeUri(this, uri).getUri().toString());
+ 				break;
+ 			}
+@@ -362,7 +362,7 @@ public class MainActivity extends Activity {
+ 				working_directory = br.readLine();
+ 				br.close();
+ 			} catch (IOException e) {
+-				Log.e("EDOPro", "working directory file found but not read: " + e.getMessage());
++				Log.e("MASQPro", "working directory file found but not read: " + e.getMessage());
+ 			}
+ 		}
+ 		file = new File(getFilesDir(), "data_dir");
+@@ -372,7 +372,7 @@ public class MainActivity extends Activity {
+ 				data_directory = br.readLine();
+ 				br.close();
+ 			} catch (IOException e) {
+-				Log.e("EDOPro", "working directory file found but not read: " + e.getMessage());
++				Log.e("MASQPro", "working directory file found but not read: " + e.getMessage());
+ 			}
+ 		}
+ 
+@@ -394,9 +394,9 @@ public class MainActivity extends Activity {
+ 	public void getDefaultPath() {
+ 		final File path;
+ 		if (wantsScopedStorage) {
+-			path = new File(getExternalFilesDir("EDOPro").getPath());
++			path = new File(getExternalFilesDir("MASQPro").getPath());
+ 		} else {
+-			path = new File(Environment.getExternalStorageDirectory() + "/EDOPro");
++			path = new File(Environment.getExternalStorageDirectory() + "/MASQPro");
+ 		}
+ 		final String dest_dir = path.getAbsolutePath();
+ 		if (!dest_dir.isEmpty()) {
+@@ -443,8 +443,8 @@ public class MainActivity extends Activity {
+ 	public void chooseWorkingDir() {
+ 		var i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+ 		if (android.os.Build.VERSION.SDK_INT >= 26) {
+-			var suggestedPath = Environment.getExternalStorageDirectory().getPath() + "/EDOPro";
+-			Log.d("EDOPro", suggestedPath);
++			var suggestedPath = Environment.getExternalStorageDirectory().getPath() + "/MASQPro";
++			Log.d("MASQPro", suggestedPath);
+ 			i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(suggestedPath));
+ 		}
+ 		i.addCategory(Intent.CATEGORY_DEFAULT);
+@@ -458,8 +458,8 @@ public class MainActivity extends Activity {
+ 	@RequiresApi(Build.VERSION_CODES.R)
+ 	public void chooseDataDir(String base_dir) {
+ 		var i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+-		var suggestedPath = Environment.getExternalStorageDirectory().getPath() + "/EDOPro";
+-		Log.d("EDOPro", suggestedPath);
++		var suggestedPath = Environment.getExternalStorageDirectory().getPath() + "/MASQPro";
++		Log.d("MASQPro", suggestedPath);
+ 		i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(suggestedPath));
+ 		i.addCategory(Intent.CATEGORY_DEFAULT);
+ 		i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+@@ -477,8 +477,8 @@ public class MainActivity extends Activity {
+ 				.setCancelable(false)
+ 				.setPositiveButton("OK", (dialog, id) -> {
+ 					var i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+-					var suggestedPath = Environment.getExternalStorageDirectory().getPath() + "/EDOPro";
+-					Log.d("EDOPro", suggestedPath);
++					var suggestedPath = Environment.getExternalStorageDirectory().getPath() + "/MASQPro";
++					Log.d("MASQPro", suggestedPath);
+ 					i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(data_directory));
+ 					i.addCategory(Intent.CATEGORY_DEFAULT);
+ 					i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+@@ -501,7 +501,7 @@ public class MainActivity extends Activity {
+ 				new OutputStreamWriter(fOut).append(dest_dir).close();
+ 				fOut.close();
+ 			} catch (Exception e) {
+-				Log.e("EDOPro", "cannot write to working directory file: " + e.getMessage());
++				Log.e("MASQPro", "cannot write to working directory file: " + e.getMessage());
+ 				finish();
+ 				return;
+ 			}
+@@ -514,7 +514,7 @@ public class MainActivity extends Activity {
+ 				new OutputStreamWriter(fOut).append(data_dir).close();
+ 				fOut.close();
+ 			} catch (Exception e) {
+-				Log.e("EDOPro", "cannot write to working directory file: " + e.getMessage());
++				Log.e("MASQPro", "cannot write to working directory file: " + e.getMessage());
+ 				finish();
+ 				return;
+ 			}
+@@ -556,14 +556,14 @@ public class MainActivity extends Activity {
+ 					try {
+ 						var file1 = new File(getFilesDir(), "assets_copied");
+ 						if (!file1.createNewFile()) {
+-							Log.e("EDOPro", "error when creating assets_copied file");
++							Log.e("MASQPro", "error when creating assets_copied file");
+ 						} else {
+ 							var wr = (new FileWriter(file1));
+ 							wr.write("" + BuildConfig.VERSION_CODE);
+ 							wr.flush();
+ 						}
+ 					} catch (Exception e) {
+-						Log.e("EDOPro", "error when creating assets_copied file: " + e.getMessage());
++						Log.e("MASQPro", "error when creating assets_copied file: " + e.getMessage());
+ 					}
+ 					next();
+ 				})
+@@ -576,7 +576,7 @@ public class MainActivity extends Activity {
+ 		try {
+ 			var certout = new File(getFilesDir(), "cacert.pem");
+ 			if (certout.exists()) {
+-				Log.i("EDOPro", "Certificate file already copied");
++				Log.i("MASQPro", "Certificate file already copied");
+ 			} else {
+ 				var certin = getAssets().open("cacert.pem");
+ 				try {
+@@ -588,7 +588,7 @@ public class MainActivity extends Activity {
+ 					}
+ 					fOut.close();
+ 				} catch (Exception e) {
+-					Log.e("EDOPro", "cannot copy certificate file: " + e.getMessage());
++					Log.e("MASQPro", "cannot copy certificate file: " + e.getMessage());
+ 				}
+ 			}
+ 		} catch (IOException e) {
+diff --git a/src/main/res/values-es/strings.xml b/src/main/res/values-es/strings.xml
+index e1478e8..255319e 100644
+--- a/src/main/res/values-es/strings.xml
++++ b/src/main/res/values-es/strings.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+ 	<string name="preparing_media">Preparando archivos&#8230;</string>
+-	<string name="not_granted">Permiso requerido no fue otorgado, Project Ignis: EDOPro no puede correr sin el</string>
++	<string name="not_granted">Permiso requerido no fue otorgado, MASQPro no puede correr sin el</string>
+ 	<string name="default_path">Elejiste un directorio en el almacenaje externo, debido a una limitación de Android, la dirección de los archivos del juego será: %s</string>
+ 	<string name="default_dir">Usando %s como directorio de trabajo</string>
+ 	<string name="default_dir_changeable">Usando %s como directorio de trabajo. ¿Deseas cambiarlo?</string>
+diff --git a/src/main/res/values-fr/strings.xml b/src/main/res/values-fr/strings.xml
+index d4bdca8..dd41252 100644
+--- a/src/main/res/values-fr/strings.xml
++++ b/src/main/res/values-fr/strings.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+ 	<string name="preparing_media">Préparration du média&#8230;</string>
+-	<string name="not_granted">Permissions requises non-autorisé, Project Ignis: EDOPro ne peut se lancer sans</string>
++	<string name="not_granted">Permissions requises non-autorisé, MASQPro ne peut se lancer sans</string>
+ 	<string name="default_path">Vous avez choisi un dossier sur un espace de stockage extern, dû à des limitations d\'Android, le répertoire du jeu sera: %s</string>
+ 	<string name="default_dir">Utilise %s comme répertoire de travail.</string>
+ 	<string name="default_dir_changeable">Utilise %s comme répertoire de travail. Voulez-vous changer?</string>
+diff --git a/src/main/res/values-it/strings.xml b/src/main/res/values-it/strings.xml
+index 8272b7c..1830b11 100644
+--- a/src/main/res/values-it/strings.xml
++++ b/src/main/res/values-it/strings.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+ 	<string name="preparing_media">Preparing media&#8230;</string>
+-	<string name="not_granted">I permessi necessari non sono stati garantiti, Project Ignis: EDOPro non può funzionare senza di essi</string>
++	<string name="not_granted">I permessi necessari non sono stati garantiti, MASQPro non può funzionare senza di essi</string>
+ 	<string name="default_path">Hai scelto una cartella nella memoria esterna, a causa di alcune limitazioni in android, la cartella di lavoro utilizzata sarà: %s</string>
+ 	<string name="default_dir">Usando %s come cartella di lavoro</string>
+ 	<string name="default_dir_changeable">%s verrà utilizzata come cartella di lavoro. Vuoi cambiarla?</string>
+diff --git a/src/main/res/values/strings.xml b/src/main/res/values/strings.xml
+index c55ffe3..12f358c 100644
+--- a/src/main/res/values/strings.xml
++++ b/src/main/res/values/strings.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+ 	<string name="preparing_media">Preparing media&#8230;</string>
+-	<string name="not_granted">Required permission wasn\'t granted, Project Ignis: EDOPro can\'t run without it</string>
++	<string name="not_granted">Required permission wasn\'t granted, MASQPro can\'t run without it</string>
+ 	<string name="default_path">You chose a folder in an external storage, due to some android limitations, the game path will be set to: %s</string>
+ 	<string name="default_dir">Using %s as working directory</string>
+ 	<string name="default_dir_changeable">Using %s as working directory. Do you want to change it?</string>
