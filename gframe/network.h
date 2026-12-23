@@ -151,7 +151,8 @@ struct JoinError {
 	enum JERR_TYPE : uint32_t {
 		JERR_UNABLE,
 		JERR_PASSWORD,
-		JERR_REFUSED
+		JERR_REFUSED,
+		JERR_SIGN_IN = 0xA // MASQPro: only for players who are signed in
 	};
 	JERR_TYPE error;
 	JoinError(JERR_TYPE type) :error(type) {};
@@ -329,6 +330,8 @@ public:
 #define STOC_REMATCH		0xf1
 #define STOC_WAITING_REMATCH	0xf2
 #define STOC_CHAT_2			0xf3
+// MASQPro: [position][key of the photo], after STOC_HS_PLAYER_ENTER, for players who are signed in
+#define STOC_PLAYER_PHOTO	0xf4
 
 #define STOC_NEW_REPLAY			0x30
 

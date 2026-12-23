@@ -2,6 +2,7 @@
 #include "utils.h"
 #include <IImage.h>
 #include <IGUIImage.h>
+#include <IFileSystem.h>
 #include <IVideoDriver.h>
 #include <IrrlichtDevice.h>
 #include <IReadFile.h>
@@ -1081,6 +1082,36 @@ irr::video::IImage* ImageManager::GetScaledImageFromFile(const irr::io::path& fi
 		srcimg->drop();
 		return destimg;
 	}
+}
+
+irr::video::ITexture* ImageManager::CreatePhoto(const std::string& data, const irr::io::path& name, int size) {
+	if(size <= 0)
+		return nullptr;
+	auto* file = device->getFileSystem()->createMemoryReadFile(const_cast<char*>(data.data()), static_cast<irr::s32>(data.size()), name);
+	if(!file)
+		return nullptr;
+	auto* source = driver->createImageFromFile(file);
+	file->drop();
+	if(!source)
+		return nullptr;
+	const auto& dim = source->getDimension();
+	const irr::core::dimension2d<irr::u32> new_dim(size, size);
+	auto* image = driver->createImage(irr::video::ECF_A8R8G8B8, new_dim);
+	imageScaleNNAAUnthreaded(source, { 0, 0, static_cast<irr::s32>(dim.Width), static_cast<irr::s32>(dim.Height) }, image);
+	source->drop();
+	const float radius = size / 2.f;
+	for(int y = 0; y < size; ++y) {
+		for(int x = 0; x < size; ++x) {
+			const float dx = x + .5f - radius, dy = y + .5f - radius;
+			const float inside = std::min(1.f, std::max(0.f, radius - std::sqrt(dx * dx + dy * dy) + .5f));
+			auto color = image->getPixel(x, y);
+			color.setAlpha(static_cast<irr::u32>(color.getAlpha() * inside));
+			image->setPixel(x, y, color);
+		}
+	}
+	auto* texture = driver->addTexture(name, image);
+	image->drop();
+	return texture;
 }
 
 }

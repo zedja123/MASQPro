@@ -479,6 +479,18 @@ void Game::DrawCard(ClientCard* pcard) {
 		driver->drawVertexPrimitiveList(matManager.vSymbol, 4, matManager.iRectangle, 2);
 	}
 }
+// The photo of a player who is signed in, in the middle of the space. Without one nothing is drawn.
+bool Game::DrawPhoto(int view, irr::core::recti rect) {
+	const auto size = std::min(rect.getWidth(), rect.getHeight());
+	auto* photo = ranked.GetPhoto(dInfo.GetPhoto(view), size);
+	if(!photo)
+		return false;
+	const auto corner = rect.getCenter() - irr::core::vector2di{ size / 2, size / 2 };
+	const auto original = photo->getOriginalSize();
+	driver->draw2DImage(photo, irr::core::recti{ corner, corner + irr::core::vector2di{ size, size } },
+						{ 0, 0, static_cast<irr::s32>(original.Width), static_cast<irr::s32>(original.Height) }, nullptr, nullptr, true);
+	return true;
+}
 void Game::DrawMisc() {
 	const float twoPI = 2.0f * irr::core::PI;
 	static float act_rot = 0.0f;
@@ -635,6 +647,8 @@ void Game::DrawMisc() {
 
 	irr::core::recti p1size = ResizeHud(335, 31, 629, 50);
 	irr::core::recti p2size = ResizeHud(986, 31, 986, 50);
+	DrawPhoto(0, ResizeHud(296, 9, 327, 40));
+	DrawPhoto(front, ResizeHud(993, 9, 1024, 40));
 	const auto DrawName = [&](const irr::core::ustring& name, const irr::core::recti& pos, irr::video::SColor color) {
 		// one name on each side here: it has to be readable on any background
 		if(dInfo.isMultiplayer)

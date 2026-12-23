@@ -6,6 +6,7 @@
 #include <chrono>
 #include <deque>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 #include <nlohmann/json_fwd.hpp>
@@ -26,8 +27,12 @@ class IGUIButton;
 class IGUICheckBox;
 class IGUIComboBox;
 class IGUIEditBox;
+class IGUIImage;
 class IGUIStaticText;
 class IGUIWindow;
+}
+namespace video {
+class ITexture;
 }
 }
 
@@ -45,6 +50,13 @@ public:
 	void ResizeWindows();
 	void Update();
 	void Open();
+	// The server refused a player who is not signed in.
+	void AskSignIn();
+	// Tells the server of the accounts who the player is. Nothing for other servers, or without an account.
+	std::string GetPass(const epro::Host& host);
+	static bool IsPhotoKey(const std::string& key);
+	// Nothing until the photo is there. Only for the main thread.
+	irr::video::ITexture* GetPhoto(const std::string& key, int size);
 	void DeleteAccount();
 	bool OnButton(int id);
 	// The password of a ranked room is only for this player, Discord must not show it.
@@ -81,6 +93,11 @@ private:
 		bool offline{ false };
 		std::wstring error; // of the last thing that the player asked for
 		std::wstring name;
+		std::string photo;
+		std::string pass;
+		std::string server_name; // the one that takes the pass
+		epro::Host server;
+		Clock::time_point pass_ends;
 		std::vector<Ranking> rankings;
 		bool searching{ false };
 		std::vector<std::string> searching_rankings;
@@ -91,11 +108,19 @@ private:
 		Match match;
 	};
 	struct Answer;
+	struct Photo {
+		std::string data;
+		bool wanted{ false }; // by the thread of the requests
+		Clock::time_point next_try;
+		std::map<int, irr::video::ITexture*> textures; // by size
+	};
 
 	// thread of the requests
 	void Run();
 	void Do(std::function<void()> task);
 	Answer Request(const char* method, const char* path, const nlohmann::json* body = nullptr);
+	long Send(const char* method, const std::string& path, const std::string& sent, std::string& text);
+	void ReadPhoto(const std::string& key);
 	void Poll();
 	void ReadStatus(const nlohmann::json& status);
 	void SignIn();
@@ -108,6 +133,7 @@ private:
 	void Refresh();
 	void RefreshRankings(const State& now);
 	void RefreshDecks();
+	void RefreshAccount(const State& now);
 	void SaveChoice();
 	std::wstring CheckDeck(const Ranking& ranking, const std::wstring& deck) const;
 	bool CanJoin() const;
@@ -121,6 +147,8 @@ private:
 	State state;
 	bool token_changed{ false };
 	std::string token; // written by the thread, with the mutex
+	std::map<std::string, Photo> photos;
+	std::deque<std::string> wanted_photos;
 	// only used by the thread
 	std::string url, attempt_id, attempt_secret;
 
@@ -129,6 +157,7 @@ private:
 	std::string dismissed; // match whose prompt was closed
 	std::string shown; // match in the prompt
 	bool return_here{ false };
+	bool return_to_rooms{ false };
 	// A line for each ranking: the service has three.
 	struct Row {
 		std::string id;
@@ -141,6 +170,8 @@ private:
 	std::array<irr::gui::IGUIStaticText*, 5> stHeaders{};
 	irr::core::recti text_alone, text_below;
 	irr::gui::IGUIStaticText* stText{ nullptr };
+	irr::gui::IGUIImage* imgPhoto{ nullptr };
+	irr::gui::IGUIImage* imgMenuPhoto{ nullptr };
 	irr::gui::IGUIStaticText* stStatus{ nullptr };
 	irr::gui::IGUIEditBox* ebCode{ nullptr };
 	irr::gui::IGUIButton* btnMain{ nullptr };
