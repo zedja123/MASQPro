@@ -2619,7 +2619,7 @@ inline void TrySaveInt(T& dest, const irr::gui::IGUIElement* src) {
 }
 void Game::SaveConfig() {
 	gGameConfig->nickname = ebNickName->getText();
-	gGameConfig->lastallowedcards = cbRule->getSelected();
+	gGameConfig->lastallowedcards = allowedBeforeGenesys >= 0 ? allowedBeforeGenesys : cbRule->getSelected();
 	gGameConfig->lastDuelParam = duel_param;
 	gGameConfig->lastExtraRules = extra_rules;
 	gGameConfig->lastDuelForbidden = forbiddentypes;
@@ -3307,8 +3307,9 @@ std::wstring Game::GetPlayersText(int count) {
 // A Genesys banlist forces the Genesys rule (original field layout without
 // Pendulum Zones or Extra Monster Zones) and a Domain banlist the Domain rule.
 // The rule selector and the options fixed by the rule are locked while such a
-// list is selected. The Domain rule only exists with a Domain list: choosing
-// it selects one, leaving the list leaves the rule.
+// list is selected. Genesys also fixes the allowed cards to TCG. The Domain
+// rule only exists with a Domain list: choosing it selects one, leaving the
+// list leaves the rule.
 void Game::ApplyFormatHostRules(bool rule_changed) {
 	const auto FindList = [this]() -> const LFList* {
 		const auto sel = cbHostLFList->getSelected();
@@ -3344,6 +3345,15 @@ void Game::ApplyFormatHostRules(bool rule_changed) {
 		menuHandler.OnEvent(event);
 	}
 	cbDuelRule->setEnabled(!genesys && !domain);
+	// Genesys: TCG cards only. Another list gives the player's choice back.
+	if(genesys && allowedBeforeGenesys < 0) {
+		allowedBeforeGenesys = cbRule->getSelected();
+		cbRule->setSelected(static_cast<int>(DuelAllowedCards::ALLOWED_CARDS_TCG_ONLY));
+	} else if(!genesys && allowedBeforeGenesys >= 0) {
+		cbRule->setSelected(allowedBeforeGenesys);
+		allowedBeforeGenesys = -1;
+	}
+	cbRule->setEnabled(!genesys);
 	// Domain: 2 players, or 3 and 4 in the rooms of an online server.
 	for(auto* elem : std::initializer_list<irr::gui::IGUIElement*>{ ebTeam1, stTeamsVersus, ebTeam2 })
 		elem->setVisible(!domain);
