@@ -93,6 +93,7 @@ public:
 	uint8_t get_control_value(card* pcard);
 	uint32_t condition_opponents(effect* reason_effect, uint8_t playerid, const tevent& e);
 	bool is_about_nobody(uint8_t playerid, const tevent& e);
+	uint8_t opponent_in_condition(uint8_t playerid, const tevent& e);
 	uint32_t activation_opponents(uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t& touched);
 	int32_t is_activate_ready_for(effect* reason_effect, uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t opponent, uint8_t& touched);
 	int32_t is_fit_target_function(card* pcard);

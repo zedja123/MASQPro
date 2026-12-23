@@ -435,6 +435,10 @@ def is_mixed(card):
 FLAG = re.compile(r"(?<!Duel)[.:](Register|Get|Has)FlagEffect\((id(?:\+\d+)?)\b")
 
 
+# "if not tc:IsRelateToEffect(e) or tc:IsControler(1-tp) then return end": a card of the player that changed hands
+LOST = re.compile(r"\bor \w+:IsControler\(1-tp\)(?=[^\n]*\bthen return\b)")
+
+
 def opponent_by_name(body):
 	"""The same with "1-tp" in place of the variables that hold it."""
 	for v in set(re.findall(r"local (\w+)=1-tp\b", body)):
@@ -466,7 +470,8 @@ def continuous_rule(card, effect, name):
 def choosing(target):
 	"""The part of a target function that can declare the opponent."""
 	# (the announced operation asks nothing: many effects announce "damage to 1-tp" without declaring anyone)
-	target = re.sub(r"Duel\.Set(?:Possible)?OperationInfo\([^\n]*", "", re.sub(r"\bif chk==0 then.*?\bend\b", "", target, flags=re.S))
+	# (nor does a message to 1-tp)
+	target = re.sub(r"Duel\.(?:Set(?:Possible)?OperationInfo|Hint)\([^\n]*", "", re.sub(r"\bif chk==0 then.*?\bend\b", "", target, flags=re.S))
 	# (nor do questions about cards)
 	target = re.sub(r":(?:FilterCount|IsExists)\([^\n]*", "", target)
 	return re.sub(r"\b\w*:Is\w+|\bCard\.Is\w+", "", target)
@@ -507,6 +512,9 @@ def classify(card):
 		if wins:
 			op = op.replace("SetLabel(1-tp)", "")
 		op = turn_player_first(opponent_by_name(op))
+		kept = LOST.sub("", op)
+		if "affects" in opponent_uses(op) and not opponent_uses(kept) and (not card.text or YOURS.search(card.text)):
+			op = kept
 		target, condition = opponent_by_name(card.of(effect, "Target")), card.of(effect, "Condition")
 		rule = None
 		uses = opponent_uses(op)

@@ -1,0 +1,53 @@
+# Multiplayer Domain, stage 4: client
+
+Date: 2026-12-23. Rules and engine: `multiplayer_rules.md`, `multiplayer_stage2.md`. Server: `docs/multiplayer.md` in
+Multirole. Online tests with real players are stage 5.
+
+## What the client does
+
+- **Table**: your board and one opponent at full size, the others small on the right. Clicking a board, or having to
+  select on it, shows it at full size. LP, hand size and whose turn it is are always visible for everyone.
+- **Rooms**: hosted on a Multirole server only, with a Domain list; 2, 3 or 4 players, single duels, free-for-all.
+  LAN games stay with two players.
+- **Choosing an opponent**: a window with the players that the effect can apply to. Everyone sees who was chosen
+  (`HINT_OPPONENT`, 206).
+- **Leaving**: surrender, time-out and disconnection only remove that player. Their board stays empty and grey; they may
+  watch, with public information only.
+- **Replays and spectators**: replays show every hand; the seat at the bottom can be changed.
+
+## How it is built
+
+- The server's seats are 0, 1, 6 and 7. `LocalPlayer(seat)` gives the *view* (0 is the bottom of the screen, up to
+  `MAX_VIEWS`) and `CorePlayer(view)` the seat. With two players both are what they always were.
+- `dInfo.front_view` is the opponent at full size. `dField.next_front_view` asks for a change; the drawing thread does it.
+- `gframe/table_view.cpp` draws the small boards. Strings 7120 to 7126.
+- `seats.lua` and `seat_rules.lua` have to be served with the scripts.
+- The protocol version stays the same, so other servers still accept the client.
+
+## Results
+
+| Check | Result |
+|---|---|
+| Client's table against the engine (`tests/domain/client/table_test.py`) | 37 replays, 120 tables seen from every seat, 0 differences |
+| Two-player Deck Master test of the client | passes |
+| On screen, on Linux with a Multirole server and automatic opponents | hosting, lobby, spectating 4 players, a whole 3-player duel, replay, a two-player duel |
+| Two-player random duels, engine before and after | 310, 0 different (70 of them on the final version) |
+| Card tests with 3 and 4 players | 166 of 166 (`seat_cards.py`) |
+| Server test | 36 runs, 0 problems |
+
+`table_test.py` needs replays of `test/multiplayer/server_test.py` (Multirole).
+
+## Engine changes of this stage
+
+- "Destroyed by an opponent's card", "each time your opponent takes damage", when the script only says "it wasn't me"
+  (`rp~=tp`, `ep~=tp`): the opponent is who did it. The engine runs the condition again as if the player had done it;
+  if it then fails, it was about that opponent (`effect::opponent_in_condition`). Star Mine, Trickstar Black Catbat and
+  every script written like them.
+- Rules: a message to the opponent on activation doesn't declare them, so Duel Academy asks on activation. "The target
+  changed hands" doesn't involve an opponent, so Rank-Up-Magic Zexal Force asks nobody. 20 cards changed.
+
+## Not tested
+
+- Windows, macOS and Android on screen (the automatic builds cover compiling only), sound, and touch screens.
+- Real people on real connections, and a direct attack with several opponents without monsters, on screen.
+- Siding and matches: these rooms are single duels.

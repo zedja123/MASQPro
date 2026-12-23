@@ -2147,6 +2147,55 @@ def the_next_standby_phase_of_a_player_from_any_turn():
 		eq((p.actions, p.answers, monsters(d)[0]), ([], {}, 1), f"monsters in turn 5, activated by {turn}")
 
 
+@ground
+def the_opponent_is_who_did_it_when_the_script_says_it_was_not_me():
+	"""Row 3C of the decision guide: Star Mine, and Black Catbat with the damage of Lycoris. Nobody is asked."""
+	star, hole, catbat, lycoris = 49407319, 53129443, 94626871, 35199656
+	for by in (1, 6, 7):
+		d = scene((star, 0, "mzone"), (hole, by, "hand"))
+		d.start()
+		p = Play([hole], turn=by, opponent=0)
+		asked = Play([])
+		d.run(asked, max_prompts=400, until=lambda duel, m: sum(x.type == MSG["NEW_TURN"] for x in duel.messages) > SEATS.index(by))
+		d.run(p, max_prompts=400, until=lambda duel, m: p.done)
+		finish(d)
+		eq((p.asked, d.lp()), ([], {s: 6000 if s in (0, by) else 8000 for s in SEATS}), f"Star Mine, destroyed by {by}")
+	d = scene((catbat, 0, "mzone", 1), (lycoris, 0, "mzone", 2), *one_each(seats=(1, 6, 7)))
+	p, weak = Play([]), {}
+
+	def idle(duel, m):
+		weak[m.player] = [s for s in (1, 6, 7) if attack_of(d, s) < 2000]
+		return Play.on_select_idlecmd(p, duel, m)
+	p.handlers["select_idlecmd"] = idle
+	d.start()
+	d.run(p, max_prompts=400, until=lambda duel, m: 7 in weak)
+	finish(d)
+	eq((p.asked, weak, d.lp()), ([], {0: [], 1: [1], 6: [6], 7: [7]}, {0: 8000, 1: 7800, 6: 7800, 7: 7800}), "Black Catbat")
+
+
+@ground
+def duel_academy_asks_on_activation():
+	"""Row 3F: "You can inflict 1000 damage to your opponent" shows the opponent only while resolving."""
+	academy, dinosaur, spell = 5833312, 37265642, 38199696
+	d = scene((academy, 0, "szone", 5, 5), (dinosaur, 0, "mzone"), (spell, 0, "hand"))
+	p = Play([spell], opponent=6)
+	order = []
+	p.handlers["select_opponent"] = lambda duel, m: (order.append([x.type for x in duel.messages].count(MSG_CHAIN_SOLVING)), Play.on_select_opponent(p, duel, m))[1]
+	stage(d, p)
+	eq(d.lp()[6], 7000, "LP")
+	eq(len(p.asked), 1, "asked")
+
+
+@ground
+def zexal_force_asks_nobody():
+	"""Its first effect is not about an opponent, and its second only checks the LP of one."""
+	force = 36224040
+	d = scene((force, 0, "hand"), (84013237, 0, "mzone"), (66970002, 0, "extra"), *[(76080032, 0, "deck")] * 8)
+	p = Play([force])
+	stage(d, p)
+	eq(([c[1] for c in d.cards(0, "mzone")], p.asked), ([66970002], []), "Special Summoned, nobody asked")
+
+
 def main():
 	names = sys.argv[1:]
 	failed = 0

@@ -385,6 +385,7 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 	uint32_t res = 0;
 	const bool known = !neglect_cond && e.met_effect == this && e.met_player == playerid;
 	touched = known ? e.met_touched : 0;
+	const bool checks_condition = !known && !neglect_cond && condition;
 	if(known)
 		neglect_cond = TRUE;
 	pduel->game_field->save_lp_cost();
@@ -419,10 +420,53 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 	pduel->game_field->core.reason_effect = oreason;
 	pduel->game_field->core.reason_player = op;
 	pduel->game_field->restore_lp_cost();
+	if(const auto seat = !checks_condition || rule == seat_rule::EVERYONE || (res & (res - 1)) == 0 ? PLAYER_NONE : opponent_in_condition(playerid, e);
+	   seat != PLAYER_NONE && (res >> seat & 1)) {
+		res = 1u << seat;
+		touched |= seat_view::SOFT;
+	}
 	if(const auto* phandler = get_handler(); rule == seat_rule::BATTLED && phandler && (phandler->battled_seats & all)) {
 		res &= phandler->battled_seats;
 		touched |= seat_view::HARD;
 	}
+	return res;
+}
+// "Destroyed by an opponent's card", "each time your opponent takes damage", written as "it wasn't me": the
+// condition holds whoever "my opponent" is, but not if the player had done it. The opponent is who did it.
+uint8_t effect::opponent_in_condition(uint8_t playerid, const tevent& e) {
+	const auto* game_field = pduel->game_field;
+	// the condition runs again: the label stays as it was
+	const auto old_label = label;
+	uint8_t res = PLAYER_NONE;
+	auto fails_for_me = [&](uint8_t seat, const tevent& now) {
+		uint8_t touched = 0;
+		return !is_activate_ready_for(this, playerid, now, FALSE, TRUE, TRUE, seat, touched);
+	};
+	if(const auto seat = e.event_player; seat != playerid && game_field->is_playing(seat)) {
+		tevent now = e;
+		now.event_player = playerid;
+		if(fails_for_me(seat, now))
+			res = seat;
+	}
+	if(const auto seat = e.reason_player; res == PLAYER_NONE && seat != playerid && game_field->is_playing(seat)) {
+		tevent now = e;
+		now.reason_player = playerid;
+		// scripts also ask the card who did it
+		card_vector changed;
+		if(e.event_cards) {
+			for(auto& pcard : e.event_cards->container) {
+				if(pcard->current.reason_player == seat) {
+					pcard->current.reason_player = playerid;
+					changed.push_back(pcard);
+				}
+			}
+		}
+		if(fails_for_me(seat, now))
+			res = seat;
+		for(auto& pcard : changed)
+			pcard->current.reason_player = seat;
+	}
+	label = old_label;
 	return res;
 }
 // Whether the checks pass without ever naming "your opponent", when no player is that opponent.
