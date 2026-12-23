@@ -207,7 +207,7 @@ LUA_STATIC_FUNCTION(Ask) {
 	});
 }
 
-// Seat.AskFor(seat): that player chooses one of their opponents
+// Seat.AskFor(seat[, other]): that player chooses one of their opponents, or any player except `other`
 LUA_STATIC_FUNCTION(AskFor) {
 	check_action_permission(L);
 	auto* field = pduel->game_field;
@@ -216,7 +216,10 @@ LUA_STATIC_FUNCTION(AskFor) {
 		lua_pushinteger(L, field->next_seat(seat));
 		return 1;
 	}
-	field->emplace_process<Processors::SelectOpponent>(seat, field->opponents_mask(seat));
+	auto options = field->opponents_mask(seat);
+	if(lua_gettop(L) > 1)
+		options = (options | (1u << seat)) & ~(1u << (lua_get<uint8_t>(L, 2) & 0x7));
+	field->emplace_process<Processors::SelectOpponent>(seat, options);
 	return yieldk({
 		lua_pushinteger(L, pduel->game_field->returns.at<uint8_t>(0));
 		return 1;

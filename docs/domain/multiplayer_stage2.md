@@ -27,7 +27,7 @@ The earlier 900 duels had 2 script errors; both were fixed as general rules and 
 - **Limits of stage 1**: player numbers inside other values (Droll & Lock Bird), Normal Summons to an
   opponent's field ask which one, Creature Swap moves the cards together.
 - **Rules**: written by `tools/seat_rules.py` from text and script. No script was changed. Testing every card
-  (`multiplayer_ground.md`) raised the number from 737 scripts to about 1,500 of 13,541 (1,539 after stage 4); the few cards that text and script
+  (`multiplayer_ground.md`) raised the number from 737 scripts to about 1,500 of 13,541 (1,559 after stage 4); the few cards that text and script
   can't settle are in the tool's `CORRECTIONS` list. New in this stage, among others:
   - "cannot target monsters you control for attacks" protects only the monsters of that player (26 cards);
   - numbered values of a script that aren't one value for each player (4 cards).

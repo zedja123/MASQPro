@@ -569,14 +569,29 @@ bool field::process(Processors::Damage& arg) {
 			pduel->lua->add_param<LuaParam::PLAYER>(reason_player);
 			pduel->lua->add_param<LuaParam::CARD>(reason_card);
 			if (peff->check_value_condition(5)) {
+				if(table.multi && peff->is_flag(EFFECT_FLAG_FUNC_VALUE) && pduel->lua->seat_rule(peff->value) == seat_rule::ANYONE) {
+					// one opponent of their choice takes it
+					arg.is_reflected = true;
+					emplace_process<Processors::SelectOpponent>(playerid, opponents_mask(playerid));
+					arg.step = 4;
+					return FALSE;
+				}
 				playerid = table.multi && reason_player != playerid && is_seat(reason_player) ? reason_player : opponent_of(playerid, peff);
 				arg.is_reflected = true;
 				arg.reflected_to = playerid;
 				break;
 			}
 		}
+		[[fallthrough]];
+	}
+	case 5: {
+		if(arg.step == 5) {
+			arg.reflected_to = playerid = returns.at<uint8_t>(0);
+			arg.step = 0;
+			returns.set<uint32_t>(0, amount);
+		}
+		effect_set eset;
 		uint32_t val = amount;
-		eset.clear();
 		filter_player_effect(playerid, EFFECT_CHANGE_DAMAGE, &eset);
 		for(const auto& peff : eset) {
 			pduel->lua->add_param<LuaParam::EFFECT>(reason_effect);

@@ -606,6 +606,9 @@ bool field::process(Processors::SelectOpponent& arg) {
 		if((arg.seats >> seat) & 1)
 			options.seat[options.count++] = seat;
 	}
+	// ("another player" can be the one who chooses)
+	if((arg.seats >> arg.playerid) & 1)
+		options.seat[options.count++] = arg.playerid;
 	if(arg.step == 0) {
 		if(options.size() <= 1) {
 			returns.set<uint8_t>(0, options.size() ? options.seat[0] : static_cast<uint8_t>(PLAYER_NONE));

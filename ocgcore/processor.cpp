@@ -3710,7 +3710,7 @@ bool field::declare_opponent(chain& clit) {
 	uint8_t touched = 0;
 	bool declare = false;
 	const auto rule = pduel->lua->seat_rule(clit.triggering_effect->operation);
-	const auto acting = acting_opponent(clit.triggering_player, clit.evt);
+	const auto acting = rule == seat_rule::ANYONE ? PLAYER_NONE : acting_opponent(clit.triggering_player, clit.evt);
 	clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, FALSE, FALSE, FALSE, touched);
 	if(!clit.opponents)
 		clit.opponents = clit.triggering_effect->activation_opponents(clit.triggering_player, clit.evt, TRUE, FALSE, FALSE, touched);
@@ -3737,7 +3737,7 @@ bool field::declare_opponent(chain& clit) {
 		clit.opponent = acting;
 	else if(touched && clit.opponents && ((clit.opponents & (clit.opponents - 1)) == 0 || (touched & seat_view::HARD)))
 		declare = true;
-	else if(rule == seat_rule::ON_ACTIVATION)
+	else if(rule == seat_rule::ON_ACTIVATION || rule == seat_rule::ANYONE)
 		declare = clit.opponents != 0;
 	else if(rule == seat_rule::ALL)
 		clit.opponent = seat_view::ALL;

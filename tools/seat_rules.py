@@ -10,6 +10,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   compare     the cards of all the players are compared at once ("compare_numbers": only by a number)
   activation  the effect does something to the opponent, but only shows it while resolving:
               the opponent is declared on activation
+  anyone      the same for "when a monster declares an attack": also in a battle that isn't theirs
   everyone    "each player ...": all players do it
   each        a function of the script called for one player and then for the other
   together    the same, when the script does exactly the same for both players: the operation runs
@@ -19,7 +20,8 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   around      "each player ..." where cards go from one player to another: each player acts on the
               next one in turn order
   all         the text doesn't mention an opponent: the script only looks at whose turn it is or who
-              controls a card, so nobody is chosen
+              controls a card, so nobody is chosen; or the effect only protects from the opponents
+  each_opponent  "each time ..., your opponent ...", written as an effect that is activated by itself: every opponent
   battled     about the opponent that the monster battled
   then_everyone  "your opponent ..., then each player ...": the chosen opponent, and everyone after the "then"
   or_everyone    "your opponent can ... to negate this effect, otherwise both players ..."
@@ -28,6 +30,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
   facing      about a column of the opponent: the player in front
   any         only a condition about "your opponent": one opponent who meets it is enough
   every       a condition about both players: every opponent has to meet it
+  another     "applied to the other player instead": any other player
   look_ahead  "..., then ... your opponent ...", when the target function already looks at the opponent's cards: it asks
               nothing, and the opponent is chosen while resolving
   add_up      "if there are more cards in your Deck than your opponent's: ... the difference": once for each opponent
@@ -51,6 +54,7 @@ by comparing the script with the card text, and writes them to ocgcore/seat_rule
 cards of the opponents are of the same one.
 "line_N" is a function without a name, written on line N of the script inside the call that uses it.
 "summon" is the rule of an effect whose target function and operation are in the helper files.
+"resolving" marks "your opponent's first Trap Card that resolves each turn": the first of each opponent.
 "shared" marks scripts that keep one counter for the whole duel where others keep one per player.
 
 Effects where text and script don't agree are listed in the report, for a person to look at.
@@ -114,6 +118,9 @@ CORRECTIONS = {
 	49407319: {"damop1": "activation", "damop2": "activation"},	# Star Mine: destroyed by an effect, its condition names nobody
 	10925955: {"activate": "activation"},	# Contact with the Aquamirror: its other effect is about either player
 	25964547: {"operation": "activation"},	# Dream Mirror Hypnagogia: one card for each Field Zone, in a loop
+	81332143: {"activate": "activation"},	# Yu-Jo Friendship: the handshake is with one opponent (ruling of 2026-12-23)
+	35563539: {"activate": "another"},		# Mystical Refpanel: "the other player" is anyone else
+	6659193: {"reflectvalue": "anyone"},	# Performage Trapeze High Magician: an opponent of their choice takes the damage
 	71545247: {"atkop": "add_up"},			# Cursed Bride Doll
 	85787173: {"target": "lp_difference", "activate": "lp_difference"},	# Generation Next
 	59419719: {"stage2": "fields"},			# Fossil Fusion: what happens after the Fusion Summon
@@ -450,7 +457,26 @@ FLAG = re.compile(r"(?<!Duel)[.:](Register|Get|Has)FlagEffect\((id(?:\+\d+)?)\b"
 
 
 # "if not tc:IsRelateToEffect(e) or tc:IsControler(1-tp) then return end": a card of the player that changed hands
-LOST = re.compile(r"\bor \w+:IsControler\(1-tp\)(?=[^\n]*\bthen return\b)")
+LOST = re.compile(r"\bor \w+:IsControler\(1-tp\)(?=[^\n]*\bthen(?: return\b|[ \t]*\n\s*Duel\.SendtoGrave\(c,))")
+# "your opponent cannot activate cards or effects until the end of the Damage Step/in response to .../when ... is Summoned":
+# a protection, unlike "your opponent cannot activate Trap Cards this turn"
+NO_ACTIVATION = re.compile(r"\bopponent(?:'s [^.;:]*?)? cannot (?:activate|be activated)\b", re.I)
+PROTECTS = re.compile(r"\buntil the end of the Damage Step\b|\bin response to\b|\bwhen (?:an? |your )?[^.;:]*(?:Summoned|declares? (?:an|their) attacks?)", re.I)
+# a battle that can be between others
+ANY_ATTACK = re.compile(r"\b(?:when|if) (?:an?|any player's) monster declares an attack\b", re.I)
+# "each time you gain LP, inflict 500 damage to your opponent", with nothing that is activated
+EACH_TIME = re.compile(r"\beach time (?:(?!opponent|they )[^.:;●,])*,[^.:;●]*\bopponent\b|\bopponent\b[^.:;●]*\beach time (?:(?!opponent|they )[^.:;●])*(?=[.:;●]|$)", re.I)
+THEIR_DOING = re.compile(r"\b[er]p(?:~=tp|==1-tp)|IsTurnPlayer\(1-tp\)")
+
+
+def without_protections(card, op):
+	"""The operation without the effects that only protect from the opponents."""
+	said = [s for s in re.split(r"[.;:●]", card.text) if NO_ACTIVATION.search(s)]
+	kinds = ["EFFECT_CANNOT_SELECT_BATTLE_TARGET"]
+	if said and all(PROTECTS.search(s) for s in said):
+		kinds.append("EFFECT_CANNOT_ACTIVATE")
+	parts = re.split(r"(?=\blocal \w+\s*=\s*(?:Effect\.CreateEffect|\w+:Clone))", op)
+	return "".join(re.sub(r":SetTargetRange\(0,[^)]*\)", "", p) if re.search(rf":SetCode\((?:{'|'.join(kinds)})\)", p) else p for p in parts)
 
 
 def opponent_by_name(body):
@@ -532,8 +558,6 @@ def classify(card):
 		target, condition = opponent_by_name(card.of(effect, "Target")), card.of(effect, "Condition")
 		rule = None
 		uses = opponent_uses(op)
-		if re.search(r"SetValue\(aux\.(?:tgoval|indoval)\)", op):
-			uses.append("affects")  # "your opponent cannot target ... this turn"
 		declared = opponent_uses(choosing(target)) or opponent_uses(condition)
 		if "affects" in opponent_uses(card.of(effect, "Cost")) and not opponent_uses(condition):
 			# the cost depends on the opponent, so the opponent is declared before paying
@@ -556,6 +580,9 @@ def classify(card):
 			rule = "everyone"  # "each player targets 1 monster in their GY"
 		elif re.search(r"GetBattledGroup", condition + target + op) and (uses or declared):
 			rule = "battled"
+		elif "SINGLE" in kind and ("affects" in uses or declared) and re.fullmatch(r"EVENT_(?:LEAVE_FIELD|TO_GRAVE|DESTROYED)", effect.get("Code", "")) \
+				and re.search(r"IsReason\(REASON_BATTLE\)", condition) and not re.search(r"\bor\b|REASON_EFFECT|\brp\b", condition):
+			rule = "battled"  # "if this card is destroyed by battle", whatever the event
 		elif "affects" in uses and not declared:
 			rule = "activation"
 			if card.text and (THEIRS.search(card.text) or re.search(r"\beither player's Deck\b|\bmake 1 player\b", card.text) and not YOURS.search(card.text)):
@@ -580,6 +607,18 @@ def classify(card):
 		   and "Cost" not in effect and (look := re.fullmatch(r"s\.(\w+)", effect.get("Target", ""))) \
 		   and not SELECTS_THEIRS.search(target) and not TO_EITHER.search(card.text) and later_part(card.text) == "then":
 			rules.setdefault(look.group(1), "look_ahead")
+		if rule in ("activation", "one") and "affects" not in opponent_uses(without_protections(card, op)):
+			rule = "all"
+		if effect.get("Code") == "EVENT_ATTACK_ANNOUNCE" and ANY_ATTACK.search(card.text) and ("affects" in uses or declared):
+			if rule == "one" or later_part(card.text) == "then":
+				rules[re.fullmatch(r"s\.(\w+)", effect["Target"]).group(1)] = "look_ahead"
+			else:
+				rule = "anyone"
+		if "TRIGGER_F" in kind and EACH_TIME.search(card.text) and not THEIR_DOING.search(condition):
+			if rule == "activation":
+				rule = "each_opponent"
+			elif rule is None and "Duel.SetTargetPlayer(1-tp)" in target and (aims := re.fullmatch(r"s\.(\w+)", effect.get("Target", ""))):
+				rule, rules[aims.group(1)] = "each_opponent", "all"
 		if rule == "around" and OR_EACH.search(card.text) and "SelectYesNo(1-tp" in op:
 			rule = "or_around"
 		if rule in (None, "everyone", "together", "activation"):
@@ -664,6 +703,9 @@ def classify(card):
 		rules["controller_turns" if "controller" in m[0] else "opponent_turns"] = "own"
 	if (OWN_TURN.search(card.text) or re.search(r"\byour (?:\d\w\w|second|third) (?:Draw|Standby|End) Phase", card.text)) and OWN_TURN_NUMBER.search(card.source):
 		rules["turn_number"] = "own"
+	if re.search(r"\bopponent's first [^.:;]*\bresolves\b", card.text) and any(
+			"CONTINUOUS" in e.get("Type", "") and e.get("Code") == "EVENT_CHAIN_SOLVING" for e in card.effects):
+		rules["resolving"] = "first_of_each"
 	keys = set(re.findall(r"\bs\[([^\]]+)\]", card.source))
 	if keys and all(k.isdigit() for k in keys):
 		# numbered values of the script, not one value for each player

@@ -811,12 +811,17 @@ for _,name in ipairs{"BreakEffect","Recover"} do
 		return f(...)
 	end
 end
+-- operations that run once for each opponent, whoever the target function set as the player
+local aimed=setmetatable({},{__mode="k"})
 local chain_info=Duel.GetChainInfo
 function Duel.GetChainInfo(...)
 	local res=pack(chain_info(...))
 	for i=1,res.n do
 		if pair[Seat.Running()] and select(i+1,...)==CHAININFO_TARGET_CARDS then res[i]=pair[Seat.Running()]:Clone() end
-		if res[i]==PLAYER_ALL and select(i+1,...)==CHAININFO_TARGET_PLAYER then switch_to_everyone("all") end
+		if res[i] and select(i+1,...)==CHAININFO_TARGET_PLAYER then
+			if res[i]==PLAYER_ALL then switch_to_everyone("all")
+			elseif aimed[Seat.Running()] and Seat.Decode(res[i])~=Seat.Self() then res[i]=Seat.Encode(Seat.Get()) end
+		end
 	end
 	return unpack(res,1,res.n)
 end
@@ -1182,7 +1187,7 @@ end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
 Seat.Rules={}
-local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,or_around=2,own_part=2,compare=2,compare_numbers=2,all_everyone=1,battled=3,all=4,own_monsters=5,facing=6,fields=2,field_pairs=2,look_ahead=7,add_up=4,lp_difference=4}
+local rules={activation=1,then_everyone=1,or_everyone=1,everyone=2,together=2,again=2,around=2,or_around=2,own_part=2,compare=2,compare_numbers=2,all_everyone=1,battled=3,all=4,own_monsters=5,facing=6,fields=2,field_pairs=2,look_ahead=7,add_up=4,lp_difference=4,each_opponent=4,anyone=8}
 setmetatable(Seat.ByFunction,{__mode="k"})
 -- Scripts that look at both players one after the other and keep the result as 0, 1 or PLAYER_ALL. The
 -- condition runs for each player alone ("me", with no opponent), and the target and the operation run
@@ -1226,16 +1231,18 @@ end
 
 -- "Each time your opponent ...", when several opponents did it at once: the operation of an effect that
 -- isn't activated runs for each of those that meet its condition
-function Seat.Apart(f)
+function Seat.Apart(f,anyone)
 	return function(e,tp,eg,ep,ev,re,r,rp,...)
 		if not Seat.Self() or Seat.Get()~=ALL then return f(e,tp,eg,ep,ev,re,r,rp,...) end
 		local condition=e:GetCondition()
 		local ep_seat,rp_seat=ep and Seat.Decode(ep),rp and Seat.Decode(rp)
+		aimed[Seat.Running()]=anyone
 		for _,seat in ipairs(Seat.Opponents()) do
 			Seat.Set(seat)
 			local args=pack(e,tp,eg,ep_seat and Seat.Encode(ep_seat),ev,re,r,rp_seat and Seat.Encode(rp_seat),...)
-			if not condition or condition(unpack(args,1,args.n)) then f(unpack(args,1,args.n)) end
+			if anyone or not condition or condition(unpack(args,1,args.n)) then f(unpack(args,1,args.n)) end
 		end
+		aimed[Seat.Running()]=nil
 		Seat.Set(ALL)
 	end
 end
@@ -1306,6 +1313,51 @@ function Seat.Sum(f,most)
 		Seat.Set(opponent)
 		return most and math.min(total,most) or total
 	end
+end
+
+-- "Your opponent's first ... that resolves each turn": the limit of the effect is one for each opponent
+local first_of={condition=Effect.SetCondition,operation=Effect.SetOperation,limit=Effect.SetCountLimit}
+local function first_of_each(e)
+	local condition,operation=e:GetCondition(),e:GetOperation()
+	local used,turn={},0
+	-- (the player of the chain link, or none)
+	local function seat_of(ev)
+		local ch=Duel.GetChainInfo(ev,CHAININFO_TRIGGERING_PLAYER)
+		return ch and Seat.Decode(ch)
+	end
+	local function is_used(ev)
+		if turn~=Duel.GetTurnCount() then used,turn={},Duel.GetTurnCount() end
+		return used[seat_of(ev)]
+	end
+	first_of.condition(e,function(e,tp,eg,ep,ev,...) return not is_used(ev) and condition(e,tp,eg,ep,ev,...) end)
+	first_of.operation(e,function(e,tp,eg,ep,ev,...)
+		is_used(ev)
+		used[seat_of(ev)]=true
+		return operation(e,tp,eg,ep,ev,...)
+	end)
+	first_of.limit(e,255)
+end
+local register_effect=Card.RegisterEffect
+function Card.RegisterEffect(c,e,...)
+	local card_rules=Seat.Rules[c:GetOriginalCode()]
+	if card_rules and card_rules.resolving=="first_of_each" and e:GetCode()==EVENT_CHAIN_SOLVING then first_of_each(e) end
+	return register_effect(c,e,...)
+end
+
+-- "Applied to the other player instead": the player of the effect chooses any other one
+local another
+function Seat.Another(f)
+	return function(...)
+		another=Seat.Running()
+		f(...)
+		another=nil
+	end
+end
+local change_player=Duel.ChangeTargetPlayer
+function Duel.ChangeTargetPlayer(ev,p)
+	if not another or another~=Seat.Running() then return change_player(ev,p) end
+	local was=Seat.Decode(Duel.GetChainInfo(ev,CHAININFO_TARGET_PLAYER))
+	return change_player(ev,Seat.Encode(Seat.AskFor(Seat.Self(),was)))
 end
 
 -- "Once, during this End Phase": the opponent is chosen when it applies, among those it can apply to
@@ -1441,7 +1493,9 @@ local function with_rule(f,rule,card_rules)
 	if rule=="look_ahead" then f=Seat.LookAhead(f) end
 	if rule=="lp_difference" then f=Seat.LPDifference(f) end
 	if rule=="apart" or rule=="add_up" then f=Seat.Apart(f) end
+	if rule=="each_opponent" then f=Seat.Apart(f,true) end
 	if rule=="noted" then f=Seat.Noted(f) end
+	if rule=="another" then f=Seat.Another(f) end
 	if rule=="fields" or rule=="then_fields" then f=Seat.EachField(f) end
 	if rule=="sum" then f=Seat.Sum(f,math.tointeger(tonumber(card_rules.max))) end
 	if rule=="field_pairs" then f=Seat.FieldPairs(f) end

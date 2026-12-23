@@ -16,7 +16,7 @@ from seat_scenarios import FILLER, JAR, WARWOLF, Script, eq, finish, table
 
 SEATS = (0, 1, 6, 7)
 WARRIOR = 91152256    # Celtic Guardian
-MSG_CONFIRM_CARDS, MSG_CHAIN_SOLVING, MSG_TOSS_DICE = 31, 72, 131
+MSG_CONFIRM_CARDS, MSG_CHAIN_SOLVING, MSG_DAMAGE, MSG_ATTACK, MSG_TOSS_DICE = 31, 72, 91, 110, 131
 TESTS = []
 KNOWN = {}
 
@@ -2299,6 +2299,170 @@ def differences_with_each_opponent_add_up():
 			p = Play([spell])
 			stage(d, p, lua=low % lp)
 			eq(p.asked, [], "Generation Next: asked")
+
+
+@ground
+def protections_for_the_turn_hold_against_every_opponent():
+	"""Ruling 16. Who can answer an attack of seat 0 with a Set card, before the damage."""
+	gusto, gadget = 54455435, 18486927
+
+	def answered(card, monster, *cards, **more):
+		d, who = scene(*[(JAR, s, "szone", 0, 10) for s in (1, 6, 7)], *cards), []
+		p = Play([card] if card else [], opponent=6, battle=True, attack=monster, **more)
+
+		def chain(duel, m):
+			types = [x.type for x in duel.messages]
+			if m.data["chains"] and m.player and MSG_ATTACK in types and MSG_DAMAGE not in types[len(types) - types[::-1].index(MSG_ATTACK):]:
+				who.append(m.player)
+			return Play.on_select_chain(p, duel, m)
+		p.handlers["select_chain"] = chain
+		# (nobody attacks in the first round)
+		p.handlers["select_idlecmd"] = lambda duel, m: resp_idle(7) if not m.data["bp"] and m.data["ep"] else Play.on_select_idlecmd(p, duel, m)
+		stage(d, p)
+		eq(p.asked, [(0, [1, 6, 7])], "asked only whom to attack")
+		return sorted(who)
+	eq(answered(None, gusto, (gusto, 0, "mzone")), [1, 1, 6, 6, 7, 7], "without the effect")
+	eq(answered(8414337, gusto, (gusto, 0, "mzone"), set_(8414337, 0, 1)), [1, 6, 7], "Dust Storm of Gusto, only after the declaration")
+	eq(answered(gadget, gadget, (gadget, 0, "hand"), select_option=lambda duel, m: i32(2)), [], "Ancient Gear Gadget, Traps")
+	eq(answered(gadget, gadget, (gadget, 0, "hand"), select_option=lambda duel, m: i32(1)), [1, 1, 6, 6, 7, 7], "Ancient Gear Gadget, Spells")
+	d = scene((18027138, 0, "hand"), *one_each())
+	p = Play([18027138], opponent=6)
+	stage(d, p)
+	eq((p.asked, monsters(d)[0]), ([], 4), "Hippo Carnival")
+	d = scene((37433748, 0, "hand"), (41091257, 0, "mzone"))
+	p = Play([37433748], opponent=6)
+	stage(d, p)
+	eq((p.asked, len(d.cards(0, "szone"))), ([], 1), "SPYRAL GEAR - Last Resort")
+
+
+@ground
+def what_happens_each_time_is_about_every_opponent():
+	"""Ruling 17, also when the script writes it as an effect that is activated by itself."""
+	lp = lambda d: [d.lp()[s] for s in SEATS]
+	keto = 84257639
+	d = scene((64752646, 0, "mzone"), (keto, 0, "hand"))
+	p = Play([keto])
+	stage(d, p)
+	eq((p.asked, lp(d)), ([], [9000, 7500, 7500, 7500]), "Fire Princess")
+	d = scene((6337436, 0, "mzone"), (keto, 0, "hand"))
+	p = Play([keto])
+	stage(d, p)
+	eq((p.asked, lp(d)), ([], [9000, 7600, 7600, 7600]), "Rapid-Fire Magician")
+	d = scene((15605085, 0, "mzone", 0), (68505803, 0, "mzone", 1))
+	p = Play([], opponent=6)
+	stage(d, p, lua=IN_STANDBY % f"Duel.SendtoGrave({mine(68505803)},REASON_EFFECT)")
+	eq((p.asked, lp(d)), ([], [8000, 7500, 7500, 7500]), "Genex Solar")
+	d = scene((30525991, 0, "mzone", 0), *[(WARWOLF, 0, "deck")] * 8)
+	p = Play([], opponent=6)
+	stage(d, p, lua=summoned(WARWOLF, loc="LOCATION_DECK"))
+	eq((p.asked, lp(d)), ([], [8000, 7500, 7500, 7500]), "Witch Doctor of Sparta")
+	# Forced Requisition: my discard, by the effect of an opponent
+	d = scene((74923978, 0, "szone", 0, 5), *[(FILLER, s, "hand") for s in SEATS for _ in range(3)])
+	p = Play([], opponent=6)
+	stage(d, p, lua=IN_STANDBY % "Duel.DiscardHand(tp,nil,2,2,REASON_EFFECT|REASON_DISCARD)")
+	eq((p.asked, [len(d.cards(s, "grave")) for s in SEATS]), ([], [2, 2, 2, 2]), "Forced Requisition")
+	# Light Spiral: a Lightsworn effect sends cards from the Deck
+	d = scene((35577420, 0, "szone", 0, 5), (22624373, 0, "mzone"))
+	p = Play([], opponent=6)
+	d.start()
+	runs_to_next_turn(d, p)
+	eq((p.asked, [len(d.cards(s, "removed")) for s in SEATS], len(d.cards(0, "grave")) > 0), ([], [0, 1, 1, 1], True), "Light Spiral")
+
+
+@ground
+def battle_effects_are_about_the_opponent_battled():
+	"""Ruling 15: whoever attacks, and without the choice that a script asks for."""
+	celestial, fortress = 63362460, 5556499
+	for target in (1, 6, 7):
+		d = scene((celestial, 0, "mzone"), *one_each(3717252, seats=(1, 6, 7)), *[(66788016, s, "szone", 0, 5) for s in (1, 6, 7)])
+		p = Play([], opponent=1 if target != 1 else 6, battle=True, attack=celestial, select_card=cards_of(target))
+		stage(d, p)
+		eq((p.asked, spells(d)), ([], {s: 0 if s in (0, target) else 1 for s in SEATS}), f"Celestial attacks {target}")
+	# destroyed by battle
+	d = scene((fortress, 0, "mzone"), (89631139, 7, "mzone"), (WARWOLF, 1, "mzone"), (WARWOLF, 6, "mzone"))
+	p = Play([], opponent=1, turn=7, battle=True, attack=89631139, select_card=cards_of(0, 7))
+	d.start()
+	runs_to_next_turn(d, p, 4)
+	eq((p.asked, monsters(d)), ([], {0: 0, 1: 1, 6: 1, 7: 0}), "Machina Fortress")
+	# the opponent takes the damage
+	d = scene((85065943, 0, "mzone"), *[(89631139, s, "mzone") for s in (1, 6, 7)])
+	p = Play([], battle=True, attack=85065943, select_card=cards_of(6))
+	stage(d, p)
+	low = [s for s in SEATS if d.lp()[s] < 8000]
+	eq((p.asked, set(low) <= {6}), ([], True), f"Saint Azamina: {d.lp()}")
+
+
+@ground
+def when_a_monster_attacks_an_opponent_is_chosen():
+	"""Ruling 15: the battle can be between others."""
+	attack_card = 29666221
+	for turn, who in ((1, 7), (0, 1)):
+		d = scene((attack_card, 0, "szone", 0, 10), (90351981, 0, "mzone"), *one_each(seats=(1, 6, 7)), (WARWOLF, 0, "mzone", 1))
+		d.start()
+		p = Play([], {0: attack_card}, opponent=who, turn=turn, battle=True, attack=WARWOLF)
+		d.run(p, max_prompts=400, until=lambda duel, m: p.done)
+		finish(d)
+		eq([seats for _, seats in p.asked], [[1, 6, 7]], f"Orcustrated Attack in the turn of {turn}")
+
+
+@ground
+def the_first_of_each_opponent_is_negated():
+	"""Ruling 18: Magician's Right Hand, and one Spell of each opponent and a second one in the same turn."""
+	hand, caster, quick = 87769556, 46986414, 5318639
+	d = scene((hand, 0, "szone", 0, 5), (caster, 0, "mzone"), *[(5318639, s, "szone", z, 10) for s in (1, 6) for z in (0, 1)], *[(JAR, 0, "szone", z, 10) for z in (1, 2, 3, 4)])
+	p = Play([], opponent=0, turn=0)
+	count = []
+
+	def chain(duel, m):
+		for i, c in enumerate(m.data["chains"]):
+			if c["code"] == 5318639 and m.player in (1, 6):
+				count.append(m.player)
+				return i32(i)
+		return Play.on_select_chain(p, duel, m)
+	p.handlers["select_chain"] = chain
+	p.handlers["select_card"] = lambda duel, m: resp_cards([[i for i, c in enumerate(m.data["cards"]) if c["code"] == JAR][len(count) - 1]])
+	stage(d, p)
+	eq((sorted(count), spells(d)[0]), ([1, 1, 6, 6], 5 - 2), "used, and Spells and Traps left of the five")
+
+
+@ground
+def the_handshake_is_with_one_opponent():
+	"""Ruling 20."""
+	d = scene((81332143, 0, "hand"))
+	p = Play([81332143], opponent=6)
+	stage(d, p, lua=IN_STANDBY % "Duel.SetLP(0,2000)")
+	eq((len(p.asked), d.lp()), (1, {0: 5000, 1: 8000, 6: 5000, 7: 8000}), "LP")
+
+
+@ground
+def refpanel_changes_to_any_other_player():
+	"""Ruling 21: the Spell of seat 1 can go to seat 0 or to another opponent."""
+	keto, panel = 84257639, 35563539
+	for to in (0, 6, 7):
+		d = scene((panel, 0, "szone", 0, 10), (keto, 1, "hand"))
+		p = Play([keto], {0: panel}, opponent=to, turn=1)
+		d.start()
+		d.run(p, max_prompts=400, until=lambda duel, m: p.done)
+		finish(d)
+		eq((sorted(p.asked[0][1]), d.lp()), ([0, 6, 7], {s: 9000 if s == to else 8000 for s in SEATS}), f"to {to}")
+	d = scene((panel, 0, "szone", 0, 10), (keto, 0, "hand"))
+	p = Play([keto], {0: panel}, opponent=7)
+	stage(d, p)
+	eq(d.lp(), {0: 8000, 1: 8000, 6: 8000, 7: 9000}, "own Spell")
+
+
+@ground
+def trapeze_sends_the_damage_to_a_chosen_opponent():
+	"""Ruling 22."""
+	hinotama, magician = 46130346, 6659193
+	d = scene((magician, 0, "extra"), (FILLER, 0, "grave"), (FILLER, 0, "grave"), (hinotama, 1, "hand"))
+	d.start()
+	d.lua(SUMMON_XYZ)
+	p = Play([hinotama], opponent=6, turn=1)
+	p.on_select_opponent = lambda duel, m, ask=p.on_select_opponent: i32(m.data["seats"].index(0)) if m.player == 1 else ask(duel, m)
+	d.run(p, max_prompts=400, until=lambda duel, m: p.done)
+	finish(d)
+	eq((p.asked, d.lp()), ([(0, [1, 6, 7])], {0: 8000, 1: 8000, 6: 7500, 7: 8000}), "asked, and LP")
 
 
 def main():

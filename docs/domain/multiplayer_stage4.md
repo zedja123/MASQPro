@@ -31,8 +31,8 @@ Multirole. Online tests with real players are stage 5.
 | Client's table against the engine (`tests/domain/client/table_test.py`) | 37 replays, 120 tables seen from every seat, 0 differences |
 | Two-player Deck Master test of the client | passes |
 | On screen, on Linux with a Multirole server and automatic opponents | hosting, lobby, spectating 4 players, a whole 3-player duel, replay, a two-player duel |
-| Two-player random duels, engine before and after | 350, 0 different (40 of them on the final version) |
-| Card tests with 3 and 4 players | 170 of 170 (`seat_cards.py`) |
+| Two-player random duels, engine before and after | 410, 0 different (60 of them on the final version) |
+| Card tests with 3 and 4 players | 178 of 178 (`seat_cards.py`) |
 | Server test | 36 runs, 0 problems |
 
 `table_test.py` needs replays of `test/multiplayer/server_test.py` (Multirole).
@@ -55,6 +55,18 @@ Multirole. Online tests with real players are stage 5.
   - The opponent the effect is about from the start is asked on activation (Endless Decay, Contact with the Aquamirror,
     Dream Mirror Hypnagogia).
   - `add_up`, `lp_difference`: differences with each opponent add up (Cursed Bride Doll, Generation Next).
+- Rulings 15 to 22 (2026-12-23):
+  - Battle effects are about the opponent battled, also when the player attacks (`field::battled_opponent`). "When a monster
+    declares an attack" can be a battle between others, so an opponent is chosen (rule `anyone`, `seat_rule::ANYONE`).
+  - Protections for the turn hold against every opponent (`without_protections` in `tools/seat_rules.py`): Dust Storm of
+    Gusto, Hippo Carnival, Ancient Gear Gadget and similar cards ask nobody.
+  - "Each time ...", also when the script activates it by itself, affects every opponent (rule `each_opponent`): Forced
+    Requisition, Light Spiral, Genex Solar, Grave Ohja, Exxod, Witch Doctor of Sparta.
+  - "Your opponent's first ... that resolves each turn" is counted once for each opponent (`resolving`): Magician's Left and
+    Right Hand, Goddess Bow, Angelica's Angelic Ring, Grand Spiritual Art - Ichirin.
+  - Yu-Jo Friendship asks one opponent; Mystical Refpanel any other player, the one who uses it included
+    (`MSG_SELECT_OPPONENT` can list the player who answers); Performage Trapeze High Magician asks for each damage.
+  - Known gap: Hero Spirit asks for an opponent, and doesn't remember who destroyed the monster earlier in the turn.
 
 ## Not tested
 

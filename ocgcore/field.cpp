@@ -3699,15 +3699,14 @@ uint32_t field::opponents_mask(uint8_t p) const {
 	}
 	return res;
 }
-uint8_t field::acting_opponent(uint8_t p, const tevent& e) const {
-	auto opponent = [&](uint8_t seat) { return is_playing(seat) && seat != p; };
+// The opponent in the battle that an event is about, if it is a battle of player p.
+uint8_t field::battled_opponent(uint8_t p, const tevent& e) const {
+	if(!table.multi || !core.attacker)
+		return PLAYER_NONE;
 	switch(e.event_code) {
 	case EVENT_ATTACK_ANNOUNCE:
 	case EVENT_BE_BATTLE_TARGET:
 	case EVENT_ATTACK_DISABLED:
-		if(core.attacker && opponent(core.attacker->current.controler))
-			return core.attacker->current.controler;
-		break;
 	case EVENT_BATTLE_START:
 	case EVENT_BATTLE_CONFIRM:
 	case EVENT_PRE_DAMAGE_CALCULATE:
@@ -3717,9 +3716,39 @@ uint8_t field::acting_opponent(uint8_t p, const tevent& e) const {
 	case EVENT_BATTLE_DESTROYED:
 	case EVENT_DAMAGE_STEP_END:
 	case EVENT_BATTLE_DAMAGE:
-		if(const auto seat = battle_seat(p); core.attacker && opponent(seat))
-			return seat;
 		break;
+	default:
+		return PLAYER_NONE;
+	}
+	// (a monster that was destroyed is in the Graveyard of its owner)
+	const auto fighter = [](const card* pcard) {
+		return pcard->current.location == LOCATION_MZONE ? pcard->current.controler : pcard->previous.controler;
+	};
+	const auto attacking = fighter(core.attacker);
+	if(p != attacking && p != core.attacked_player && !(core.attack_target && p == fighter(core.attack_target)))
+		return PLAYER_NONE;
+	const auto seat = battle_seat(p);
+	return seat != p && is_playing(seat) ? seat : PLAYER_NONE;
+}
+uint8_t field::acting_opponent(uint8_t p, const tevent& e) const {
+	auto opponent = [&](uint8_t seat) { return is_playing(seat) && seat != p; };
+	switch(e.event_code) {
+	case EVENT_ATTACK_ANNOUNCE:
+	case EVENT_BE_BATTLE_TARGET:
+	case EVENT_ATTACK_DISABLED:
+		if(core.attacker && opponent(core.attacker->current.controler))
+			return core.attacker->current.controler;
+		return battled_opponent(p, e);
+	case EVENT_BATTLE_START:
+	case EVENT_BATTLE_CONFIRM:
+	case EVENT_PRE_DAMAGE_CALCULATE:
+	case EVENT_PRE_BATTLE_DAMAGE:
+	case EVENT_BATTLED:
+	case EVENT_BATTLE_DESTROYING:
+	case EVENT_BATTLE_DESTROYED:
+	case EVENT_DAMAGE_STEP_END:
+	case EVENT_BATTLE_DAMAGE:
+		return battled_opponent(p, e);
 	case EVENT_CHAINING:
 	case EVENT_CHAIN_SOLVING:
 	case EVENT_CHAIN_SOLVED:

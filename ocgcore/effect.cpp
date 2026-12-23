@@ -425,9 +425,22 @@ uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t
 		res = 1u << seat;
 		touched |= seat_view::SOFT;
 	}
-	if(const auto* phandler = get_handler(); rule == seat_rule::BATTLED && phandler && (phandler->battled_seats & all)) {
-		res &= phandler->battled_seats;
-		touched |= seat_view::HARD;
+	// "when this card declares an attack: ... your opponent controls" is about the opponent it battles
+	if(const auto seat = game_field->battled_opponent(playerid, e); touched && seat != PLAYER_NONE && rule != seat_rule::ANYONE && rule != seat_rule::EVERYONE)
+		res &= 1u << seat;
+	if(const auto* phandler = get_handler(); rule == seat_rule::BATTLED && phandler) {
+		uint32_t battled = phandler->battled_seats & all;
+		if(!battled) {
+			// an Equip Card of the monster that battled
+			tevent battle{};
+			battle.event_code = EVENT_BATTLED;
+			if(const auto seat = game_field->battled_opponent(playerid, battle); seat != PLAYER_NONE)
+				battled = 1u << seat;
+		}
+		if(battled) {
+			res &= battled;
+			touched |= seat_view::HARD;
+		}
 	}
 	return res;
 }
