@@ -76,6 +76,7 @@ R[5125629]={activate="activation"}
 R[5126490]={damop="activation"}
 R[5128859]={desop="activation"}
 R[5141117]={mixed="one"}
+R[5208118]={moveop="activation"}
 R[5253985]={players="label"}
 R[5352328]={spop="activation"}
 R[5556668]={activate="around"}
@@ -130,6 +131,7 @@ R[8841431]={thop="activation"}
 R[9032529]={activate="activation"}
 R[9061682]={drop="activation"}
 R[9074847]={operation="together"}
+R[9161357]={line_35="activation"}
 R[9322133]={activate="activation"}
 R[9418365]={hdop="together"}
 R[9464441]={operation="activation"}
@@ -318,6 +320,7 @@ R[22138839]={cop="activation"}
 R[22227683]={operation="activation"}
 R[22359980]={operation="activation"}
 R[22377815]={op="activation"}
+R[22404570]={spop="activation"}
 R[22404675]={spop="activation"}
 R[22411609]={tkop="activation"}
 R[22510667]={seqop="all"}
@@ -381,6 +384,7 @@ R[26964762]={deckop="together",spop="together"}
 R[27096833]={controlop="activation"}
 R[27279764]={tgop="activation"}
 R[27308231]={activate="all"}
+R[27352108]={thop="activation"}
 R[27420823]={thop="activation"}
 R[27450400]={spop="activation"}
 R[27705190]={chngop="activation"}
@@ -519,6 +523,7 @@ R[37433748]={eqop="activation"}
 R[37480144]={activate="all"}
 R[37576645]={turns="own"}
 R[37582948]={damop="apart"}
+R[37654623]={tokenop="activation"}
 R[37780349]={dmop="everyone"}
 R[37781520]={hdop="activation"}
 R[37806313]={operation="together"}
@@ -535,6 +540,7 @@ R[38505587]={marshspop="activation"}
 R[38522377]={damop="together"}
 R[38576155]={operation="activation"}
 R[38606913]={operation="activation"}
+R[38625110]={rmop="activation"}
 R[38628859]={tgop="activation"}
 R[38695361]={atkop="activation"}
 R[38757297]={activate="activation"}
@@ -605,6 +611,7 @@ R[43363035]={spop="activation"}
 R[43434803]={operation="together"}
 R[43528009]={activate="activation"}
 R[43618262]={activate="activation"}
+R[43632709]={spop="activation"}
 R[43739056]={operation="activation"}
 R[43863925]={spop="activation"}
 R[43904702]={rmop="activation"}
@@ -700,8 +707,10 @@ R[49082032]={operation="all"}
 R[49221191]={atkdefop="all"}
 R[49306994]={disop="activation"}
 R[49451215]={effop="activation"}
+R[49456901]={negop="activation"}
 R[49568943]={activate="activation"}
 R[49587034]={activate="activation"}
+R[49604192]={rmop="activation"}
 R[49904658]={setop="activation"}
 R[49928686]={atkop="activation"}
 R[49941059]={operation="activation"}
@@ -797,6 +806,7 @@ R[57093995]={activate="activation"}
 R[57115864]={turns="own"}
 R[57139487]={activate="activation"}
 R[57261568]={drop="activation"}
+R[57270476]={activate="activation"}
 R[57288064]={posop="activation"}
 R[57314798]={desop="together"}
 R[57319935]={activate="activation"}
@@ -814,6 +824,7 @@ R[58270977]={activate="activation"}
 R[58297729]={activate="activation"}
 R[58551308]={spop="everyone"}
 R[58720904]={operation="activation"}
+R[58761791]={changeop="activation"}
 R[58786132]={operation="activation"}
 R[58787301]={activate="activation"}
 R[58820923]={rmop="activation"}
@@ -1015,6 +1026,7 @@ R[73988674]={operation="together"}
 R[74069667]={spop="activation"}
 R[74117290]={activate="together"}
 R[74191528]={thop="around"}
+R[74271714]={rmtgop="activation"}
 R[74289646]={operation="activation"}
 R[74371660]={operation="activation"}
 R[74426895]={tgop="then_everyone"}
@@ -1113,7 +1125,7 @@ R[80321197]={spop="activation"}
 R[80453041]={chngop="activation"}
 R[80513550]={hdop="activation"}
 R[80534031]={mixed="one"}
-R[80551022]={selfspop="activation"}
+R[80551022]={effop="activation",selfspop="activation"}
 R[80630522]={drop="all"}
 R[80666118]={desop="activation"}
 R[80738884]={activate="activation"}
@@ -1131,6 +1143,7 @@ R[81278754]={retop="activation"}
 R[81332143]={activate="everyone"}
 R[81522098]={effop="activation",selfspop="activation"}
 R[81615450]={operation="activation"}
+R[81696879]={chop="activation"}
 R[81788994]={chk="activation",chop="activation"}
 R[81794107]={desop="activation"}
 R[81843628]={operation="activation"}
@@ -1152,7 +1165,7 @@ R[82670878]={adop="activation"}
 R[82734805]={op="together"}
 R[82760689]={shared="shared"}
 R[82791472]={desop="activation"}
-R[82933935]={selfspop="activation"}
+R[82933935]={effop="activation",selfspop="activation"}
 R[82977464]={seqop="activation"}
 R[82994509]={operation="activation"}
 R[83008724]={lpop="activation"}
@@ -1365,6 +1378,7 @@ R[97234686]={activate="activation"}
 R[97452817]={ctop="activation"}
 R[97783659]={ddop="activation"}
 R[97809599]={activate="activation"}
+R[97818130]={line_51="activation"}
 R[98020526]={operation="activation"}
 R[98049934]={qpovop="activation"}
 R[98127546]={disop="activation"}

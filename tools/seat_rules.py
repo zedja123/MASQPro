@@ -82,6 +82,7 @@ CORRECTIONS = {
 	78679226: {"activate": "again"},		# Future Silence: up to 6 cards in each hand
 	59094601: {"activate": "again"},		# The Revived Sky God: the same
 	83888009: {"damop": "together"},		# Rebirth of the Seventh Emperors: for each card in that player's hand
+	89693655: {"activate": None},			# Subspace Battle: compares one card of two players, so a ring would compare cards twice
 	57666212: {"operation": "own_part"},	# Kuraz the Light Monarch: for each of the cards that player controlled
 	5141117: {"mixed": "one"},				# "1 card in the Field Zone and 1 monster your opponent controls or in their GY"
 }
@@ -345,10 +346,12 @@ def classify(card):
 		op = card.body(name)
 		if wins:
 			op = op.replace("SetLabel(1-tp)", "")
-		op = turn_player_first(op)
-		target, condition = card.of(effect, "Target"), card.of(effect, "Condition")
+		op = turn_player_first(opponent_by_name(op))
+		target, condition = opponent_by_name(card.of(effect, "Target")), card.of(effect, "Condition")
 		rule = None
 		uses = opponent_uses(op)
+		if re.search(r"SetValue\(aux\.(?:tgoval|indoval)\)", op):
+			uses.append("affects")  # "your opponent cannot target ... this turn"
 		# (the announced operation asks nothing: many effects announce "damage to 1-tp" without declaring anyone)
 		choosing = re.sub(r"Duel\.Set(?:Possible)?OperationInfo\([^\n]*", "", re.sub(r"\bif chk==0 then.*?\bend\b", "", target, flags=re.S))
 		declared = opponent_uses(choosing) or opponent_uses(condition)
@@ -426,6 +429,7 @@ def classify(card):
 		rules["mixed"] = "one"
 	if fixed := CORRECTIONS.get(card.code):
 		rules.update(fixed)
+		rules = {n: r for n, r in rules.items() if r}
 		notes = [n for n in notes if n.split(":")[0] not in fixed]
 	notes = [n for n in notes if rules.get(n.split(":")[0]) != "alone"]
 	return rules, notes
