@@ -247,7 +247,9 @@ def judge(text, link):
 				out.append(("ok", action, ""))
 	# whom "your opponent" is, is declared on activation
 	if link["asked"]:
-		if not text.opponent:
+		if not text.opponent and re.search(r"\b[Cc]hoose 1 player", text.text):
+			pass
+		elif not text.opponent:
 			out.append(("ASKED", "opponent", f"{link['asked']}, the text mentions no opponent"))
 		elif link["asked"][0] == "late":
 			# (somebody who only makes a decision, as in Painful Choice, is chosen while resolving)

@@ -1330,6 +1330,27 @@ def kashtira_big_bang_leaves_every_player_one_monster():
 
 
 @ground
+def junk_gardna_knows_whose_monster_was_targeted():
+	"""The operation asks "does my opponent still control the target?": nobody has to be declared for it."""
+	for seat in (0, 7):
+		# (its second effect targets a monster of any player when it goes to the GY; 19230407 destroys a target)
+		d = scene((37993923, 0, "mzone", 0), (FILLER, 0, "mzone", 1), (FILLER, 1, "mzone", 0), (FILLER, 7, "mzone", 0),
+		          (19230407, 0, "hand"))
+		d.start()
+		wanted = [(37993923, 0), (FILLER, seat)]
+		p = Play([19230407])
+
+		def pick(duel, m):
+			want = wanted.pop(0)
+			return i32(0) + i32(1) + i32([(c["code"], c["con"]) for c in m.data["cards"]].index(want))
+
+		p.on_select_card = pick
+		play(d, p)
+		eq((wanted, p.asked), ([], []), "targets left, opponents asked")
+		eq({s for s in SEATS for c in d.cards(s, "mzone") if c[2] != 1}, {seat}, "changed")
+
+
+@ground
 def seventh_emperors_damage_for_the_own_hand():
 	d = scene((83888009, 0, "hand"), *[(FILLER, s, "hand") for s in (1, 6, 6, 7, 7, 7)])
 	d.start()

@@ -387,7 +387,11 @@ local function wrap(name,f,spec)
 			return f(...)
 		end
 		if opponent==LAZY and not quiet[name] and Seat.CanAsk() then
-			Seat.Ask(fitting(name,f,...))
+			-- "Does my opponent still control the target?": no question if I do; otherwise that opponent was chosen with the target
+			local mine=name=="Card.IsControler" and Seat.Decode((...):GetControler())==Seat.Self()
+			if mine then return false end
+			local declared=name=="Card.IsControler" and target_controller()
+			if declared then Seat.Set(declared) else Seat.Ask(fitting(name,f,...)) end
 			return f(...)
 		end
 		return each_opponent(name,f,...)
