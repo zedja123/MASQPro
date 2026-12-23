@@ -1131,11 +1131,6 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 				mainGame->textFont->setTransparency(true);
 			break;
 		}
-		case irr::KEY_ESCAPE: {
-			if(!mainGame->HasFocus(irr::gui::EGUIET_EDIT_BOX))
-				mainGame->device->minimizeWindow();
-			break;
-		}
 		case irr::KEY_F5: {
 			if(!event.KeyInput.PressedDown && mainGame->wRoomListPlaceholder->isVisible())
 				ServerLobby::RefreshRooms();
