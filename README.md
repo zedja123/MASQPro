@@ -7,7 +7,7 @@ Duel simulator with custom cards, the Domain format (2 to 4 players), Genesys an
 | System | Installer | Notes |
 | --- | --- | --- |
 | Windows | [MASQProSetup.exe](https://github.com/zedja123/MASQPro/releases/latest/download/MASQProSetup.exe) | 64-bit Windows. Updates itself. |
-| Android | [MASQPro.apk](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro.apk) | Allow the installation from your browser when Android asks. |
+| Android | [MASQPro.apk](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro.apk) | Experimental. Allow the installation from your browser when Android asks. |
 | Linux | [MASQPro-linux.deb](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.deb) | Debian, Ubuntu, Mint and others based on them. |
 | Linux, other distributions | [MASQPro-linux.AppImage](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.AppImage) | Make the file executable and open it. The computer opponent needs Mono. |
 | macOS | [MASQPro-macos.dmg](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-macos.dmg) | Intel and Apple chips. Drag MASQPro to Applications. At the first start, open System Settings > Privacy & Security and choose "Open Anyway". The computer opponent needs [Mono](https://www.mono-project.com/download/stable/). |
