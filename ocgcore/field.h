@@ -552,6 +552,7 @@ public:
 	uint8_t next_seat(uint8_t p) const { return table.next(p); }
 	uint8_t facing_seat(uint8_t p) const { return table.facing(p); }
 	uint8_t battle_seat(uint8_t p) const;
+	loc_info direct_attack_info() const;
 	bool dm_any_moved() const;
 	// whether a card script looking from `viewer` at (own locations, opponent locations) sees `seat`
 	bool is_in_view(uint8_t viewer, uint8_t seat, uint32_t own, uint32_t opponent) const;

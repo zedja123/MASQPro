@@ -59,8 +59,9 @@ void DiscordWrapper::UpdatePresence([[maybe_unused]] PresenceType type) {
 			// a->address
 			// p->port
 			// s->password
-			auto ret = epro::format_to_n(secret_buf, sizeof(secret_buf) - 1, R"({{"i":{},"a":"{}","p":{},"s":"{}"}})",
-							 secret.game_id, secret.host.address, secret.host.port, BufferIO::EncodeUTF8(secret.pass));
+			// m->room for 3 or 4 players, only written for them
+			auto ret = epro::format_to_n(secret_buf, sizeof(secret_buf) - 1, R"({{"i":{},"a":"{}","p":{},"s":"{}"{}}})",
+							 secret.game_id, secret.host.address, secret.host.port, BufferIO::EncodeUTF8(secret.pass), secret.multiplayer ? R"(,"m":1)" : "");
 			*ret.out = '\0';
 		}
 		return secret_buf;
@@ -111,7 +112,9 @@ void DiscordWrapper::UpdatePresence([[maybe_unused]] PresenceType type) {
 				else
 					discordPresence.details = "Dueling";
 			}
-			if(((ygo::mainGame->dInfo.team1 + ygo::mainGame->dInfo.team2) > 2) || ygo::mainGame->dInfo.isRelay)
+			if(ygo::mainGame->dInfo.team2 == 0)
+				presenceState = epro::format("{} players", ygo::mainGame->dInfo.team1).data();
+			else if(((ygo::mainGame->dInfo.team1 + ygo::mainGame->dInfo.team2) > 2) || ygo::mainGame->dInfo.isRelay)
 				presenceState = epro::format("{}: {} vs {}", ygo::mainGame->dInfo.isRelay ? "Relay" : "Tag", ygo::mainGame->dInfo.team1, ygo::mainGame->dInfo.team2).data();
 			else
 				presenceState = "1 vs 1";
@@ -198,6 +201,7 @@ struct DiscordCallbacks {
 				secret.game_id = it->get<uint32_t>();
 				secret.host = epro::Host::resolve(json["a"].get_ref<const std::string&>().data(), json["p"].get<uint16_t>());
 				secret.pass = BufferIO::DecodeUTF8(json["s"].get_ref<const std::string&>());
+				secret.multiplayer = json.contains("m");
 			} else {
 				secret.game_id = json["id"].get<uint32_t>();
 				secret.host.port = json["port"].get<uint16_t>();

@@ -168,6 +168,11 @@ Materials::Materials() {
 	SetS3DVertex(vFieldDmz[1], 6.7f, 0.6f, 5.6f, -0.6f, 0, 1, 0, 0, 0, 0);
 	vActiveDmz = &vFieldDmz;
 
+	SetS3DVertex(vFieldHalfEmzone[0][0], 2.55f, 0.02f, 3.15f, 0.6f, 0, 1, 0, 0, 0, 0);
+	SetS3DVertex(vFieldHalfEmzone[0][1], 4.75f, 0.02f, 5.35f, 0.6f, 0, 1, 0, 0, 0, 0);
+	SetS3DVertex(vFieldHalfEmzone[1][0], 5.35f, -0.02f, 4.75f, -0.6f, 0, 1, 0, 0, 0, 0);
+	SetS3DVertex(vFieldHalfEmzone[1][1], 3.15f, -0.02f, 2.55f, -0.6f, 0, 1, 0, 0, 0, 0);
+
 	for(irr::u16 i = 0; i < 40; ++i)
 		iArrow[i] = i;
 

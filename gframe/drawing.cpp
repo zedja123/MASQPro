@@ -8,12 +8,14 @@
 #include "CGUITTFont/CGUITTFont.h"
 #include "CGUIImageButton/CGUIImageButton.h"
 #include "custom_skin_enum.h"
+#include "shadow_text.h"
 #include "image_manager.h"
 #include "fmt.h"
 
 namespace ygo {
 // Domain: outline and label of the Deck Master Zones
 static constexpr irr::u32 DECK_MASTER_ZONE_COLOR = 0xc0ffd400;
+static constexpr irr::u32 EXTRA_MONSTER_ZONE_COLOR = 0x80ffffff;
 void Game::DrawSelectionLine(const Materials::QuadVertex vec, bool strip, int width, irr::video::SColor color) {
 	driver->setMaterial(matManager.mOutLine);
 	if(strip && !gGameConfig->dotted_lines) {
@@ -69,8 +71,8 @@ void Game::DrawBackGround() {
 		if(dField.szone[0][5] && dField.szone[0][5]->position & POS_FACEUP)
 			fieldcode1 = dField.szone[0][5]->code;
 		uint32_t fieldcode2 = 0;
-		if(dField.szone[1][5] && dField.szone[1][5]->position & POS_FACEUP)
-			fieldcode2 = dField.szone[1][5]->code;
+		if(dField.szone[dInfo.front_view][5] && dField.szone[dInfo.front_view][5]->position & POS_FACEUP)
+			fieldcode2 = dField.szone[dInfo.front_view][5]->code;
 		auto both = fieldcode1 | fieldcode2;
 		if(both == 0)
 			return false;
@@ -98,14 +100,24 @@ void Game::DrawBackGround() {
 			DrawSelectionLine(matManager.getDmz()[p], false, 2, DECK_MASTER_ZONE_COLOR);
 	}
 
+	//two players who don't share the Extra Monster Zones each have half of the space
+	if(!dInfo.SharesExtraMonsterZones()) {
+		for(const auto& side : matManager.vFieldHalfEmzone) {
+			for(const auto& zone : side)
+				DrawSelectionLine(zone, false, 1, EXTRA_MONSTER_ZONE_COLOR);
+		}
+	}
+
 	driver->setMaterial(matManager.mBackLine);
+	const auto front = dInfo.front_view;
 	//select field
 	if((dInfo.curMsg == MSG_SELECT_PLACE || dInfo.curMsg == MSG_SELECT_DISFIELD || dInfo.curMsg == MSG_HINT) && dField.selectable_field) {
 		irr::video::SColor outline_color = skin::DUELFIELD_SELECTABLE_FIELD_OUTLINE_VAL;
+		const bool front_selectable = dField.select_place_view == front;
 		uint32_t filter = 0x1;
 		for (int i = 0; i < 7; ++i, filter <<= 1) {
 			if (dField.selectable_field & filter)
-				DrawSelectionLine(matManager.vFieldMzone[0][i], !(dField.selected_field & filter), 2, outline_color);
+				DrawSelectionLine(dField.GetMonsterZone(0, i), !(dField.selected_field & filter), 2, outline_color);
 		}
 		filter = 0x100;
 		for (int i = 0; i < 8; ++i, filter <<= 1) {
@@ -114,44 +126,31 @@ void Game::DrawBackGround() {
 		}
 		filter = 0x10000;
 		for (int i = 0; i < 7; ++i, filter <<= 1) {
-			if (dField.selectable_field & filter)
-				DrawSelectionLine(matManager.vFieldMzone[1][i], !(dField.selected_field & filter), 2, outline_color);
+			if (front_selectable && dField.selectable_field & filter)
+				DrawSelectionLine(dField.GetMonsterZone(front, i), !(dField.selected_field & filter), 2, outline_color);
 		}
 		filter = 0x1000000;
 		for (int i = 0; i < 8; ++i, filter <<= 1) {
-			if (dField.selectable_field & filter)
+			if (front_selectable && dField.selectable_field & filter)
 				DrawSelectionLine(matManager.getSzone()[1][i], !(dField.selected_field & filter), 2, outline_color);
 		}
 	}
 	//disabled field
 	{
 		irr::video::SColor disabled_color = skin::DUELFIELD_DISABLED_FIELD_COLOR_VAL;
-		uint32_t filter = 0x1;
-		for (int i = 0; i < 7; ++i, filter <<= 1) {
-			if (dField.disabled_field & filter) {
-				driver->draw3DLine(matManager.vFieldMzone[0][i][0].Pos, matManager.vFieldMzone[0][i][3].Pos, disabled_color);
-				driver->draw3DLine(matManager.vFieldMzone[0][i][1].Pos, matManager.vFieldMzone[0][i][2].Pos, disabled_color);
+		auto DrawCross = [&](const irr::video::S3DVertex* zone) {
+			driver->draw3DLine(zone[0].Pos, zone[3].Pos, disabled_color);
+			driver->draw3DLine(zone[1].Pos, zone[2].Pos, disabled_color);
+		};
+		for(const int p : { 0, static_cast<int>(front) }) {
+			const uint32_t disabled = dField.disabled_zones[p];
+			for(int i = 0; i < 7; ++i) {
+				if(disabled & (0x1u << i))
+					DrawCross(dField.GetMonsterZone(p, i));
 			}
-		}
-		filter = 0x100;
-		for (int i = 0; i < 8; ++i, filter <<= 1) {
-			if (dField.disabled_field & filter) {
-				driver->draw3DLine(matManager.getSzone()[0][i][0].Pos, matManager.getSzone()[0][i][3].Pos, disabled_color);
-				driver->draw3DLine(matManager.getSzone()[0][i][1].Pos, matManager.getSzone()[0][i][2].Pos, disabled_color);
-			}
-		}
-		filter = 0x10000;
-		for (int i = 0; i < 7; ++i, filter <<= 1) {
-			if (dField.disabled_field & filter) {
-				driver->draw3DLine(matManager.vFieldMzone[1][i][0].Pos, matManager.vFieldMzone[1][i][3].Pos, disabled_color);
-				driver->draw3DLine(matManager.vFieldMzone[1][i][1].Pos, matManager.vFieldMzone[1][i][2].Pos, disabled_color);
-			}
-		}
-		filter = 0x1000000;
-		for (int i = 0; i < 8; ++i, filter <<= 1) {
-			if (dField.disabled_field & filter) {
-				driver->draw3DLine(matManager.getSzone()[1][i][0].Pos, matManager.getSzone()[1][i][3].Pos, disabled_color);
-				driver->draw3DLine(matManager.getSzone()[1][i][1].Pos, matManager.getSzone()[1][i][2].Pos, disabled_color);
+			for(int i = 0; i < 8; ++i) {
+				if(disabled & (0x100u << i))
+					DrawCross(matManager.getSzone()[Side(p)][i]);
 			}
 		}
 	}
@@ -179,28 +178,31 @@ void Game::DrawBackGround() {
 		selFieldDAlpha = -10;
 	}
 	setAlpha(matManager.mSelField, skin::DUELFIELD_HOVERED_VAL);
+	//the other boards are drawn elsewhere
+	if(!dInfo.IsVisible(dField.hovered_controler))
+		return;
 	const irr::video::S3DVertex* vertex = nullptr;
 	if(dField.hovered_location == LOCATION_DECK)
-		vertex = matManager.getDeck()[dField.hovered_controler];
+		vertex = matManager.getDeck()[Side(dField.hovered_controler)];
 	else if(dField.hovered_location == LOCATION_MZONE) {
-		vertex = matManager.vFieldMzone[dField.hovered_controler][dField.hovered_sequence];
+		vertex = dField.GetMonsterZone(dField.hovered_controler, dField.hovered_sequence);
 		ClientCard* pcard = dField.mzone[dField.hovered_controler][dField.hovered_sequence];
 		if(pcard && (pcard->type & TYPE_LINK) && (pcard->position & POS_FACEUP)) {
 			DrawLinkedZones(pcard);
 		}
 	} else if(dField.hovered_location == LOCATION_SZONE) {
-		vertex = matManager.getSzone()[dField.hovered_controler][dField.hovered_sequence];
+		vertex = matManager.getSzone()[Side(dField.hovered_controler)][dField.hovered_sequence];
 		ClientCard* pcard = dField.szone[dField.hovered_controler][dField.hovered_sequence];
 		if(pcard && (pcard->type & TYPE_LINK) && (pcard->position & POS_FACEUP))
 			DrawLinkedZones(pcard);
 	} else if(dField.hovered_location == LOCATION_GRAVE)
-		vertex = matManager.getGrave()[dField.hovered_controler];
+		vertex = matManager.getGrave()[Side(dField.hovered_controler)];
 	else if(dField.hovered_location == LOCATION_REMOVED)
-		vertex = matManager.getRemove()[dField.hovered_controler];
+		vertex = matManager.getRemove()[Side(dField.hovered_controler)];
 	else if(dField.hovered_location == LOCATION_EXTRA)
-		vertex = matManager.getExtra()[dField.hovered_controler];
+		vertex = matManager.getExtra()[Side(dField.hovered_controler)];
 	else if(dField.hovered_location == LOCATION_DMZ)
-		vertex = matManager.getDmz()[dField.hovered_controler];
+		vertex = matManager.getDmz()[Side(dField.hovered_controler)];
 	if(!vertex)
 		return;
 	driver->setMaterial(matManager.mSelField);
@@ -217,6 +219,13 @@ void Game::DrawLinkedZones(ClientCard* pcard) {
 	};
 	const int mark = pcard->link_marker;
 	ClientCard* pcard2;
+	const int side = Side(dField.hovered_controler);
+	//the player on the other side of the big field and, if the Extra Monster
+	//Zones are shared with them, whether the arrows reach their zones
+	const int opposite = side ? 0 : dInfo.front_view;
+	const bool shared = dInfo.SharesExtraMonsterZones();
+	const auto* zone5 = dField.GetMonsterZone(dField.hovered_controler, 5);
+	const auto* zone6 = dField.GetMonsterZone(dField.hovered_controler, 6);
 	const uint32_t three_columns = dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD);
 	if(dField.hovered_location == LOCATION_SZONE) {
 		if(dField.hovered_sequence > 4)
@@ -224,27 +233,27 @@ void Game::DrawLinkedZones(ClientCard* pcard) {
 		if(mark & LINK_MARKER_TOP_LEFT && dField.hovered_sequence > (0 + three_columns)) {
 			pcard2 = dField.mzone[dField.hovered_controler][dField.hovered_sequence - 1];
 			CheckMutual(pcard2, LINK_MARKER_BOTTOM_RIGHT);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][dField.hovered_sequence - 1], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[side][dField.hovered_sequence - 1], 4, matManager.iRectangle, 2);
 		}
 		if(mark & LINK_MARKER_TOP) {
 			pcard2 = dField.mzone[dField.hovered_controler][dField.hovered_sequence];
 			CheckMutual(pcard2, LINK_MARKER_BOTTOM);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][dField.hovered_sequence], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[side][dField.hovered_sequence], 4, matManager.iRectangle, 2);
 		}
 		if(mark & LINK_MARKER_TOP_RIGHT && dField.hovered_sequence < (4 - three_columns)) {
 			pcard2 = dField.mzone[dField.hovered_controler][dField.hovered_sequence + 1];
 			CheckMutual(pcard2, LINK_MARKER_BOTTOM_LEFT);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][dField.hovered_sequence + 1], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[side][dField.hovered_sequence + 1], 4, matManager.iRectangle, 2);
 		}
 		if(mark & LINK_MARKER_LEFT && dField.hovered_sequence >(0 + three_columns)) {
 			pcard2 = dField.szone[dField.hovered_controler][dField.hovered_sequence - 1];
 			CheckMutual(pcard2, LINK_MARKER_RIGHT);
-			driver->drawVertexPrimitiveList(&matManager.getSzone()[dField.hovered_controler][dField.hovered_sequence - 1], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.getSzone()[Side(dField.hovered_controler)][dField.hovered_sequence - 1], 4, matManager.iRectangle, 2);
 		}
 		if(mark & LINK_MARKER_RIGHT && dField.hovered_sequence < (4 - three_columns)) {
 			pcard2 = dField.szone[dField.hovered_controler][dField.hovered_sequence + 1];
 			CheckMutual(pcard2, LINK_MARKER_LEFT);
-			driver->drawVertexPrimitiveList(&matManager.getSzone()[dField.hovered_controler][dField.hovered_sequence + 1], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.getSzone()[Side(dField.hovered_controler)][dField.hovered_sequence + 1], 4, matManager.iRectangle, 2);
 		}
 		return;
 	}
@@ -252,27 +261,27 @@ void Game::DrawLinkedZones(ClientCard* pcard) {
 		if (mark & LINK_MARKER_LEFT && dField.hovered_sequence > (0 + three_columns)) {
 			pcard2 = dField.mzone[dField.hovered_controler][dField.hovered_sequence - 1];
 			CheckMutual(pcard2, LINK_MARKER_RIGHT);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][dField.hovered_sequence - 1], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[side][dField.hovered_sequence - 1], 4, matManager.iRectangle, 2);
 		}
 		if (mark & LINK_MARKER_RIGHT && dField.hovered_sequence < (4 - three_columns)) {
 			pcard2 = dField.mzone[dField.hovered_controler][dField.hovered_sequence + 1];
 			CheckMutual(pcard2, LINK_MARKER_LEFT);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][dField.hovered_sequence + 1], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[side][dField.hovered_sequence + 1], 4, matManager.iRectangle, 2);
 		}
 		if(mark & LINK_MARKER_BOTTOM_LEFT && dField.hovered_sequence > (0 + three_columns)) {
 			pcard2 = dField.szone[dField.hovered_controler][dField.hovered_sequence - 1];
 			if(CheckMutual(pcard2, LINK_MARKER_TOP_RIGHT))
-				driver->drawVertexPrimitiveList(&matManager.getSzone()[dField.hovered_controler][dField.hovered_sequence - 1], 4, matManager.iRectangle, 2);
+				driver->drawVertexPrimitiveList(&matManager.getSzone()[Side(dField.hovered_controler)][dField.hovered_sequence - 1], 4, matManager.iRectangle, 2);
 		}
 		if(mark & LINK_MARKER_BOTTOM_RIGHT && dField.hovered_sequence < (4 - three_columns)) {
 			pcard2 = dField.szone[dField.hovered_controler][dField.hovered_sequence + 1];
 			if(CheckMutual(pcard2, LINK_MARKER_TOP_LEFT))
-				driver->drawVertexPrimitiveList(&matManager.getSzone()[dField.hovered_controler][dField.hovered_sequence + 1], 4, matManager.iRectangle, 2);
+				driver->drawVertexPrimitiveList(&matManager.getSzone()[Side(dField.hovered_controler)][dField.hovered_sequence + 1], 4, matManager.iRectangle, 2);
 		}
 		if(mark & LINK_MARKER_BOTTOM) {
 			pcard2 = dField.szone[dField.hovered_controler][dField.hovered_sequence];
 			if(CheckMutual(pcard2, LINK_MARKER_TOP))
-				driver->drawVertexPrimitiveList(&matManager.getSzone()[dField.hovered_controler][dField.hovered_sequence], 4, matManager.iRectangle, 2);
+				driver->drawVertexPrimitiveList(&matManager.getSzone()[Side(dField.hovered_controler)][dField.hovered_sequence], 4, matManager.iRectangle, 2);
 		}
 		if(dInfo.HasFieldFlag(DUEL_EMZONE)) {
 			if ((mark & LINK_MARKER_TOP_LEFT && dField.hovered_sequence == 2)
@@ -280,24 +289,24 @@ void Game::DrawLinkedZones(ClientCard* pcard) {
 				|| (mark & LINK_MARKER_TOP_RIGHT && dField.hovered_sequence == 0)) {
 				int other_mark = (dField.hovered_sequence == 2) ? LINK_MARKER_BOTTOM_RIGHT : (dField.hovered_sequence == 1) ? LINK_MARKER_BOTTOM : LINK_MARKER_BOTTOM_LEFT;
 				pcard2 = dField.mzone[dField.hovered_controler][5];
-				if (!pcard2) {
-					pcard2 = dField.mzone[1 - dField.hovered_controler][6];
+				if (!pcard2 && shared) {
+					pcard2 = dField.mzone[opposite][6];
 					other_mark = (dField.hovered_sequence == 2) ? LINK_MARKER_TOP_LEFT : (dField.hovered_sequence == 1) ? LINK_MARKER_TOP : LINK_MARKER_TOP_RIGHT;
 				}
 				CheckMutual(pcard2, other_mark);
-				driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][5], 4, matManager.iRectangle, 2);
+				driver->drawVertexPrimitiveList(zone5, 4, matManager.iRectangle, 2);
 			}
 			if ((mark & LINK_MARKER_TOP_LEFT && dField.hovered_sequence == 4)
 				|| (mark & LINK_MARKER_TOP && dField.hovered_sequence == 3)
 				|| (mark & LINK_MARKER_TOP_RIGHT && dField.hovered_sequence == 2)) {
 				int other_mark = (dField.hovered_sequence == 4) ? LINK_MARKER_BOTTOM_RIGHT : (dField.hovered_sequence == 3) ? LINK_MARKER_BOTTOM : LINK_MARKER_BOTTOM_LEFT;
 				pcard2 = dField.mzone[dField.hovered_controler][6];
-				if (!pcard2) {
-					pcard2 = dField.mzone[1 - dField.hovered_controler][5];
+				if (!pcard2 && shared) {
+					pcard2 = dField.mzone[opposite][5];
 					other_mark = (dField.hovered_sequence == 4) ? LINK_MARKER_TOP_LEFT : (dField.hovered_sequence == 3) ? LINK_MARKER_TOP : LINK_MARKER_TOP_RIGHT;
 				}
 				CheckMutual(pcard2, other_mark);
-				driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][6], 4, matManager.iRectangle, 2);
+				driver->drawVertexPrimitiveList(zone6, 4, matManager.iRectangle, 2);
 			}
 		}
 	} else {
@@ -305,39 +314,54 @@ void Game::DrawLinkedZones(ClientCard* pcard) {
 		if (mark & LINK_MARKER_BOTTOM_LEFT && !(three_columns && swap == 0)) {
 			pcard2 = dField.mzone[dField.hovered_controler][0 + swap];
 			CheckMutual(pcard2, LINK_MARKER_TOP_RIGHT);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][0 + swap], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[side][0 + swap], 4, matManager.iRectangle, 2);
 		}
 		if (mark & LINK_MARKER_BOTTOM) {
 			pcard2 = dField.mzone[dField.hovered_controler][1 + swap];
 			CheckMutual(pcard2, LINK_MARKER_TOP);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][1 + swap], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[side][1 + swap], 4, matManager.iRectangle, 2);
 		}
 		if (mark & LINK_MARKER_BOTTOM_RIGHT && !(three_columns && swap == 2)) {
 			pcard2 = dField.mzone[dField.hovered_controler][2 + swap];
 			CheckMutual(pcard2, LINK_MARKER_TOP_LEFT);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[dField.hovered_controler][2 + swap], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[side][2 + swap], 4, matManager.iRectangle, 2);
 		}
-		if (mark & LINK_MARKER_TOP_LEFT && !(three_columns && swap == 0)) {
-			pcard2 = dField.mzone[1 - dField.hovered_controler][4 - swap];
+		if (shared && mark & LINK_MARKER_TOP_LEFT && !(three_columns && swap == 0)) {
+			pcard2 = dField.mzone[opposite][4 - swap];
 			CheckMutual(pcard2, LINK_MARKER_TOP_LEFT);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[1 - dField.hovered_controler][4 - swap], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[1 - side][4 - swap], 4, matManager.iRectangle, 2);
 		}
-		if (mark & LINK_MARKER_TOP) {
-			pcard2 = dField.mzone[1 - dField.hovered_controler][3 - swap];
+		if (shared && mark & LINK_MARKER_TOP) {
+			pcard2 = dField.mzone[opposite][3 - swap];
 			CheckMutual(pcard2, LINK_MARKER_TOP);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[1 - dField.hovered_controler][3 - swap], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[1 - side][3 - swap], 4, matManager.iRectangle, 2);
 		}
-		if (mark & LINK_MARKER_TOP_RIGHT && !(three_columns && swap == 2)) {
-			pcard2 = dField.mzone[1 - dField.hovered_controler][2 - swap];
+		if (shared && mark & LINK_MARKER_TOP_RIGHT && !(three_columns && swap == 2)) {
+			pcard2 = dField.mzone[opposite][2 - swap];
 			CheckMutual(pcard2, LINK_MARKER_TOP_RIGHT);
-			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[1 - dField.hovered_controler][2 - swap], 4, matManager.iRectangle, 2);
+			driver->drawVertexPrimitiveList(&matManager.vFieldMzone[1 - side][2 - swap], 4, matManager.iRectangle, 2);
 		}
 	}
 }
 void Game::DrawCards() {
-	for(auto& pcard : dField.overlay_cards)
-		DrawCard(pcard);
-	for(int p = 0; p < 2; ++p) {
+	for(auto& pcard : dField.overlay_cards) {
+		if(dField.IsOnBigField(pcard))
+			DrawCard(pcard);
+		else
+			StepCard(pcard);
+	}
+	for(int p = 0; p < dInfo.views; ++p) {
+		//the cards of the other boards are drawn in DrawSideBoards
+		if(!dInfo.IsVisible(p)) {
+			for(auto* zone : { &dField.mzone[p], &dField.szone[p], &dField.deck[p], &dField.hand[p], &dField.grave[p], &dField.remove[p], &dField.extra[p] }) {
+				for(auto& pcard : *zone)
+					if(pcard)
+						StepCard(pcard);
+			}
+			if(dField.dmz[p])
+				StepCard(dField.dmz[p]);
+			continue;
+		}
 		for(auto& pcard : dField.mzone[p])
 			if(pcard)
 				DrawCard(pcard);
@@ -360,7 +384,8 @@ void Game::DrawCards() {
 			DrawCard(dField.dmz[p]);
 	}
 }
-void Game::DrawCard(ClientCard* pcard) {
+//the movement and fading of a card
+void Game::StepCard(ClientCard* pcard) {
 	if(pcard->aniFrame > 0) {
 		uint32_t movetime = std::min<uint32_t>(delta_time, pcard->aniFrame);
 		if(pcard->is_moving) {
@@ -380,9 +405,20 @@ void Game::DrawCard(ClientCard* pcard) {
 				pcard->UpdateDrawCoordinates(true);
 		}
 	}
+}
+void Game::DrawCard(ClientCard* pcard) {
+	StepCard(pcard);
+	//half of the size where two players don't share an Extra Monster Zone
+	irr::core::matrix4 transform = pcard->mTransform;
+	const auto* zone_card = pcard->overlayTarget ? pcard->overlayTarget : pcard;
+	if(!dInfo.SharesExtraMonsterZones() && zone_card->location == LOCATION_MZONE && zone_card->sequence > 4) {
+		irr::core::matrix4 scale;
+		scale.setScale(0.5f);
+		transform *= scale;
+	}
 	matManager.mCard.AmbientColor = 0xffffffff;
 	matManager.mCard.DiffuseColor = ((int)std::round(pcard->curAlpha) << 24) | 0xffffff;
-	driver->setTransform(irr::video::ETS_WORLD, pcard->mTransform);
+	driver->setTransform(irr::video::ETS_WORLD, transform);
 	auto m22 = pcard->mTransform(2, 2);
 	if(m22 > -0.99 || pcard->is_moving) {
 		matManager.mCard.setTexture(0, imageManager.GetTextureCard(pcard->code, imgType::ART));
@@ -392,7 +428,7 @@ void Game::DrawCard(ClientCard* pcard) {
 	if(m22 < 0.99 || pcard->is_moving) {
 		auto txt = imageManager.GetTextureCard(pcard->cover, imgType::COVER);
 		if(txt == imageManager.tCover[0]) {
-			matManager.mCard.setTexture(0, imageManager.tCover[pcard->controler]);
+			matManager.mCard.setTexture(0, imageManager.tCover[Side(pcard->controler)]);
 		} else {
 			matManager.mCard.setTexture(0, imageManager.GetTextureCard(pcard->cover, imgType::COVER));
 		}
@@ -443,19 +479,6 @@ void Game::DrawCard(ClientCard* pcard) {
 		driver->drawVertexPrimitiveList(matManager.vSymbol, 4, matManager.iRectangle, 2);
 	}
 }
-template<typename T>
-inline void DrawShadowTextPos(irr::gui::CGUITTFont* font, const T& text, const irr::core::recti& shadowposition, const irr::core::recti& mainposition,
-					   irr::video::SColor color = 0xffffffff, irr::video::SColor shadowcolor = 0xff000000, bool hcenter = false, bool vcenter = false, const irr::core::recti* clip = nullptr) {
-	font->drawustring(text, shadowposition, shadowcolor, hcenter, vcenter, clip);
-	font->drawustring(text, mainposition, color, hcenter, vcenter, clip);
-}
-//We don't want multiple function signatures per argument combination
-template<typename T, typename... Args>
-ForceInline void DrawShadowText(irr::gui::CGUITTFont* font, const T& text, const irr::core::recti& shadowposition, const irr::core::recti& padding, Args&&... args) {
-	const irr::core::recti position(shadowposition.UpperLeftCorner.X + padding.UpperLeftCorner.X, shadowposition.UpperLeftCorner.Y + padding.UpperLeftCorner.Y,
-									shadowposition.LowerRightCorner.X + padding.LowerRightCorner.X, shadowposition.LowerRightCorner.Y + padding.LowerRightCorner.Y);
-	DrawShadowTextPos(font, text, shadowposition, position, std::forward<Args>(args)...);
-}
 void Game::DrawMisc() {
 	const float twoPI = 2.0f * irr::core::PI;
 	static float act_rot = 0.0f;
@@ -490,19 +513,20 @@ void Game::DrawMisc() {
 		driver->drawVertexPrimitiveList(matManager.vActivate, 4, matManager.iRectangle, 2);
 	};
 
-	for(int p = 0; p < 2; p++) {
+	for(const int p : { 0, static_cast<int>(dInfo.front_view) }) {
+		const int side = Side(p);
 		if(dField.deck_act[p])
-			drawact(matManager.getDeck()[p], dField.deck[p].size() * 0.01f + 0.02f);
+			drawact(matManager.getDeck()[side], dField.deck[p].size() * 0.01f + 0.02f);
 		if(dField.grave_act[p])
-			drawact(matManager.getGrave()[p], dField.grave[p].size() * 0.01f + 0.02f);
+			drawact(matManager.getGrave()[side], dField.grave[p].size() * 0.01f + 0.02f);
 		if(dField.remove_act[p])
-			drawact(matManager.getRemove()[p], dField.remove[p].size() * 0.01f + 0.02f);
+			drawact(matManager.getRemove()[side], dField.remove[p].size() * 0.01f + 0.02f);
 		if(dField.extra_act[p])
-			drawact(matManager.getExtra()[p], dField.extra[p].size() * 0.01f + 0.02f);
+			drawact(matManager.getExtra()[side], dField.extra[p].size() * 0.01f + 0.02f);
 		if(dField.pzone_act[p])
-			drawact(matManager.getSzone()[p][dInfo.GetPzoneIndex(0)], 0.03f);
+			drawact(matManager.getSzone()[side][dInfo.GetPzoneIndex(0)], 0.03f);
 		if(dField.dmz_act[p])
-			drawact(matManager.getDmz()[p], 0.03f);
+			drawact(matManager.getDmz()[side], 0.03f);
 	}
 
 	if(dField.conti_act) {
@@ -540,32 +564,39 @@ void Game::DrawMisc() {
 		driver->drawVertexPrimitiveList(matManager.vChainNum, 4, matManager.iRectangle, 2);
 	}
 	//lp bar
-	const auto& self = dInfo.isTeam1 ? dInfo.selfnames : dInfo.opponames;
-	const auto& oppo = dInfo.isTeam1 ? dInfo.opponames : dInfo.selfnames;
-	const auto lpframe_pos = ((dInfo.turn % 2 && dInfo.isFirst) || (!(dInfo.turn % 2) && !dInfo.isFirst)) ?
-						Resize(327, 8, 630, 51 + static_cast<irr::s32>(23 * (self.size() - 1))) :
-						Resize(689, 8, 991, 51 + static_cast<irr::s32>(23 * (oppo.size() - 1)));
-	driver->draw2DRectangle(skin::DUELFIELD_TURNPLAYER_COLOR_VAL, lpframe_pos);
-	driver->draw2DRectangleOutline(lpframe_pos, skin::DUELFIELD_TURNPLAYER_OUTLINE_COLOR_VAL);
-	driver->draw2DImage(imageManager.tLPFrame, Resize(330, 10, 629, 30), irr::core::recti(0, 0, 200, 20), 0, 0, true);
-	driver->draw2DImage(imageManager.tLPFrame, Resize(691, 10, 990, 30), irr::core::recti(0, 0, 200, 20), 0, 0, true);
+	const auto front = dInfo.front_view;
+	//with 3 or 4 players there is one name on each side, and the turn player can be on another board
+	const auto OneName = [this](int view) { return std::vector<std::wstring>{ dInfo.GetName(view) }; };
+	const auto self = dInfo.isMultiplayer ? OneName(0) : dInfo.isTeam1 ? dInfo.selfnames : dInfo.opponames;
+	const auto oppo = dInfo.isMultiplayer ? OneName(front) : dInfo.isTeam1 ? dInfo.opponames : dInfo.selfnames;
+	const bool is_self_turn = dInfo.isMultiplayer ? dInfo.turn_view == 0
+		: ((dInfo.turn % 2 && dInfo.isFirst) || (!(dInfo.turn % 2) && !dInfo.isFirst));
+	if(!dInfo.isMultiplayer || dInfo.IsVisible(dInfo.turn_view)) {
+		const auto lpframe_pos = is_self_turn ?
+							ResizeHud(327, 8, 630, 51 + static_cast<irr::s32>(23 * (self.size() - 1))) :
+							ResizeHud(689, 8, 991, 51 + static_cast<irr::s32>(23 * (oppo.size() - 1)));
+		driver->draw2DRectangle(skin::DUELFIELD_TURNPLAYER_COLOR_VAL, lpframe_pos);
+		driver->draw2DRectangleOutline(lpframe_pos, skin::DUELFIELD_TURNPLAYER_OUTLINE_COLOR_VAL);
+	}
+	driver->draw2DImage(imageManager.tLPFrame, ResizeHud(330, 10, 629, 30), irr::core::recti(0, 0, 200, 20), 0, 0, true);
+	driver->draw2DImage(imageManager.tLPFrame, ResizeHud(691, 10, 990, 30), irr::core::recti(0, 0, 200, 20), 0, 0, true);
 
 #define SKCOLOR(what) skin::LPBAR_##what##_VAL
 #define RECTCOLOR(what) SKCOLOR(what##_TOP_LEFT), SKCOLOR(what##_TOP_RIGHT), SKCOLOR(what##_BOTTOM_LEFT), SKCOLOR(what##_BOTTOM_RIGHT)
 #define	DRAWRECT(rect_pos,what,clip) do { driver->draw2DRectangleClip(rect_pos, RECTCOLOR(what),nullptr,clip); } while(0)
 	if(dInfo.lp[0]) {
-		const auto lpbar_pos = Resize(335, 12, 625, 28);
+		const auto lpbar_pos = ResizeHud(335, 12, 625, 28);
 		if(dInfo.lp[0] < dInfo.startlp) {
-			auto cliprect = Resize(335, 12, 335 + 290 * (dInfo.lp[0] / static_cast<double>(dInfo.startlp)), 28);
+			auto cliprect = ResizeHud(335, 12, 335 + 290 * (dInfo.lp[0] / static_cast<double>(dInfo.startlp)), 28);
 			DRAWRECT(lpbar_pos, 1, &cliprect);
 		} else {
 			DRAWRECT(lpbar_pos, 1, nullptr);
 		}
 	}
-	if(dInfo.lp[1] > 0) {
-		const auto lpbar_pos = Resize(696, 12, 986, 28);
-		if(dInfo.lp[1] < dInfo.startlp) {
-			auto cliprect = Resize(986 - 290 * (dInfo.lp[1] / static_cast<double>(dInfo.startlp)), 12, 986, 28);
+	if(dInfo.lp[front] > 0) {
+		const auto lpbar_pos = ResizeHud(696, 12, 986, 28);
+		if(dInfo.lp[front] < dInfo.startlp) {
+			auto cliprect = ResizeHud(986 - 290 * (dInfo.lp[front] / static_cast<double>(dInfo.startlp)), 12, 986, 28);
 			DRAWRECT(lpbar_pos, 2, &cliprect);
 		} else {
 			DRAWRECT(lpbar_pos, 2, nullptr);
@@ -580,34 +611,34 @@ void Game::DrawMisc() {
 	}
 	if(lpcstring.size()) {
 		if(lpplayer == 0)
-			DrawShadowText(lpcFont, lpcstring, Resize(400, 470, 920, 520), Resize(0, 2, 2, 0), (lpcalpha << 24) | lpccolor, (lpcalpha << 24) | 0x00ffffff, true);
-		else
-			DrawShadowText(lpcFont, lpcstring, Resize(400, 160, 920, 210), Resize(0, 2, 2, 0), (lpcalpha << 24) | lpccolor, (lpcalpha << 24) | 0x00ffffff, true);
+			DrawShadowText(lpcFont, lpcstring, ResizeHud(400, 470, 920, 520), Resize(0, 2, 2, 0), (lpcalpha << 24) | lpccolor, (lpcalpha << 24) | 0x00ffffff, true);
+		else if(dInfo.IsVisible(lpplayer))
+			DrawShadowText(lpcFont, lpcstring, ResizeHud(400, 160, 920, 210), Resize(0, 2, 2, 0), (lpcalpha << 24) | lpccolor, (lpcalpha << 24) | 0x00ffffff, true);
 	}
 
 #undef SKCOLOR
 #define SKCOLOR(what) skin::TIMEBAR_##what##_VAL
 
 	if(!dInfo.isReplay && !dInfo.isSingleMode && dInfo.player_type < 7 && dInfo.time_limit) {
-		auto rectpos = Resize(525, 34, 625, 44);
-		auto cliprect = Resize(525, 34, 525 + dInfo.time_left[0] * 100 / dInfo.time_limit, 44);
+		auto rectpos = ResizeHud(525, 34, 625, 44);
+		auto cliprect = ResizeHud(525, 34, 525 + dInfo.time_left[0] * 100 / dInfo.time_limit, 44);
 		DRAWRECT(rectpos, 1, &cliprect);
 		driver->draw2DRectangleOutline(rectpos, skin::TIMEBAR_1_OUTLINE_VAL);
-		rectpos = Resize(695, 34, 795, 44);
-		cliprect = Resize(795 - dInfo.time_left[1] * 100 / dInfo.time_limit, 34, 795, 44);
+		rectpos = ResizeHud(695, 34, 795, 44);
+		cliprect = ResizeHud(795 - dInfo.time_left[front] * 100 / dInfo.time_limit, 34, 795, 44);
 		DRAWRECT(rectpos, 2, &cliprect);
 		driver->draw2DRectangleOutline(rectpos, skin::TIMEBAR_2_OUTLINE_VAL);
 	}
 
-	DrawShadowText(numFont, dInfo.strLP[0], Resize(330, 11, 629, 29), Resize(0, 1, 2, 0), skin::DUELFIELD_LP_1_VAL, 0xff000000, true, true);
-	DrawShadowText(numFont, dInfo.strLP[1], Resize(691, 11, 990, 29), Resize(0, 1, 2, 0), skin::DUELFIELD_LP_2_VAL, 0xff000000, true, true);
+	DrawShadowText(numFont, dInfo.strLP[0], ResizeHud(330, 11, 629, 29), Resize(0, 1, 2, 0), skin::DUELFIELD_LP_1_VAL, 0xff000000, true, true);
+	DrawShadowText(numFont, dInfo.strLP[front], ResizeHud(691, 11, 990, 29), Resize(0, 1, 2, 0), skin::DUELFIELD_LP_2_VAL, 0xff000000, true, true);
 
-	irr::core::recti p1size = Resize(335, 31, 629, 50);
-	irr::core::recti p2size = Resize(986, 31, 986, 50);
+	irr::core::recti p1size = ResizeHud(335, 31, 629, 50);
+	irr::core::recti p2size = ResizeHud(986, 31, 986, 50);
 	{
 		int i = 0;
 		for (const auto& player : self) {
-			if (i++ == dInfo.current_player[0])
+			if (i++ == (dInfo.isMultiplayer ? 0 : dInfo.current_player[0]))
 				textFont->drawustring(player, p1size, 0xffffffff, false, false, 0);
 			else
 				textFont->drawustring(player, p1size, 0xff808080, false, false, 0);
@@ -619,7 +650,7 @@ void Game::DrawMisc() {
 			const irr::core::ustring utext(player);
 			auto cld = textFont->getDimensionustring(utext);
 			p2size.UpperLeftCorner.X = basecorner - cld.Width;
-			if (i++ == dInfo.current_player[1])
+			if (i++ == (dInfo.isMultiplayer ? 0 : dInfo.current_player[1]))
 				textFont->drawustring(utext, p2size, 0xffffffff, false, false, 0);
 			else
 				textFont->drawustring(utext, p2size, 0xff808080, false, false, 0);
@@ -628,14 +659,15 @@ void Game::DrawMisc() {
 	}
 	/*driver->draw2DRectangle(Resize(632, 10, 688, 30), 0x00000000, 0x00000000, 0xffffffff, 0xffffffff);
 	driver->draw2DRectangle(Resize(632, 30, 688, 50), 0xffffffff, 0xffffffff, 0x00000000, 0x00000000);*/
-	DrawShadowText(lpcFont, gDataManager->GetNumString(dInfo.turn), Resize(635, 5, 685, 40), Resize(0, 0, 2, 0), skin::DUELFIELD_TURN_COUNT_VAL, 0x80000000, true);
+	DrawShadowText(lpcFont, gDataManager->GetNumString(dInfo.turn), ResizeHud(635, 5, 685, 40), Resize(0, 0, 2, 0), skin::DUELFIELD_TURN_COUNT_VAL, 0x80000000, true);
 #undef DRAWRECT
 #undef LPCOLOR
 #undef SKCOLOR
 
 	ClientCard* pcard;
 	const size_t pzones[]{ dInfo.GetPzoneIndex(0), dInfo.GetPzoneIndex(1) };
-	for (size_t p = 0; p < 2; ++p) {
+	for (const size_t p : { size_t{ 0 }, static_cast<size_t>(front) }) {
+		const auto side = Side(static_cast<int>(p));
 		for (size_t i = 0; i < 7; ++i) {
 			pcard = dField.mzone[p][i];
 			if (pcard && pcard->code != 0 && (p == 0 || (pcard->position & POS_FACEUP)))
@@ -649,17 +681,18 @@ void Game::DrawMisc() {
 		}
 		if (dField.extra[p].size()) {
 			const auto str = (dField.extra_p_count[p]) ? epro::format(L"{}({})", dField.extra[p].size(), dField.extra_p_count[p]) : epro::format(L"{}", dField.extra[p].size());
-			DrawStackIndicator(str, matManager.getExtra()[p], (p == 1));
+			DrawStackIndicator(str, matManager.getExtra()[side], (side == 1));
 		}
 		if (dField.deck[p].size())
-			DrawStackIndicator(gDataManager->GetNumString(dField.deck[p].size()), matManager.getDeck()[p], (p == 1));
+			DrawStackIndicator(gDataManager->GetNumString(dField.deck[p].size()), matManager.getDeck()[side], (side == 1));
 		if (dField.grave[p].size())
-			DrawStackIndicator(gDataManager->GetNumString(dField.grave[p].size()), matManager.getGrave()[p], (p == 1));
+			DrawStackIndicator(gDataManager->GetNumString(dField.grave[p].size()), matManager.getGrave()[side], (side == 1));
 		if (dField.remove[p].size())
-			DrawStackIndicator(gDataManager->GetNumString(dField.remove[p].size()), matManager.getRemove()[p], (p == 1));
+			DrawStackIndicator(gDataManager->GetNumString(dField.remove[p].size()), matManager.getRemove()[side], (side == 1));
 		if (!dField.dmz[p] && dField.HasDeckMasterZone())
-			DrawDeckMasterZoneLabel(matManager.getDmz()[p]);
+			DrawDeckMasterZoneLabel(matManager.getDmz()[side]);
 	}
+	DrawSideBoards();
 }
 /*
 Draws the stats of a card based on its relative position
@@ -1040,7 +1073,9 @@ void Game::DrawSpec() {
 		}
 		}
 	}
-	if(is_attacking) {
+	if(is_attacking && dInfo.isMultiplayer && !dField.IsAttackOnBigField()) {
+		DrawSideAttack();
+	} else if(is_attacking) {
 		irr::core::matrix4 matk;
 		matk.setTranslation(atk_t);
 		matk.setRotationRadians(atk_r);

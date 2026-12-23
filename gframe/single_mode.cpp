@@ -238,6 +238,7 @@ restart:
 	mainGame->btnRestartSingle->setVisible(true);
 	mainGame->wPhase->setVisible(true);
 	mainGame->dField.Clear();
+	mainGame->dInfo.ClearSeats();
 	mainGame->dInfo.isFirst = true;
 	mainGame->dInfo.isTeam1 = true;
 	mainGame->dInfo.isInDuel = true;

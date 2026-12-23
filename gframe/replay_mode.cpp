@@ -17,7 +17,7 @@ bool ReplayMode::is_continuing = true;
 bool ReplayMode::is_closing = false;
 bool ReplayMode::is_pausing = false;
 bool ReplayMode::is_paused = false;
-bool ReplayMode::is_swapping = false;
+int ReplayMode::pending_swaps = 0;
 bool ReplayMode::is_restarting = false;
 bool ReplayMode::exit_pending = false;
 int ReplayMode::skip_turn = 0;
@@ -32,7 +32,7 @@ bool ReplayMode::StartReplay(int skipturn, bool is_yrp) {
 	if(skip_turn < 0)
 		skip_turn = 0;
 	yrp = is_yrp;
-	is_swapping = false;
+	pending_swaps = 0;
 	is_pausing = false;
 	is_paused = false;
 	is_restarting = false;
@@ -63,7 +63,7 @@ void ReplayMode::SwapField() {
 	if(is_paused)
 		mainGame->dField.ReplaySwap();
 	else
-		is_swapping = true;
+		pending_swaps = mainGame->dInfo.isMultiplayer ? pending_swaps + 1 : 1;
 }
 void ReplayMode::Pause(bool is_pause, bool is_step) {
 	if(is_pause)
@@ -78,6 +78,7 @@ int ReplayMode::ReplayThread() {
 	Utils::SetThreadName("ReplayMode");
 	mainGame->dInfo.isReplay = true;
 	const auto& replay_header = cur_replay.pheader;
+	mainGame->dInfo.ClearSeats();
 	mainGame->dInfo.isFirst = true;
 	mainGame->dInfo.isTeam1 = true;
 	mainGame->dInfo.isRelay = !!(cur_replay.params.duel_flags & DUEL_RELAY);
@@ -219,10 +220,10 @@ bool ReplayMode::ReplayAnalyze(const CoreUtils::Packet& p) {
 			return false;
 		if(is_restarting)
 			return true;
-		if(is_swapping) {
+		if(pending_swaps) {
 			std::lock_guard<epro::mutex> lock(mainGame->gMutex);
-			mainGame->dField.ReplaySwap();
-			is_swapping = false;
+			for(; pending_swaps > 0; --pending_swaps)
+				mainGame->dField.ReplaySwap();
 		}
 		bool pauseable = true;
 		mainGame->dInfo.curMsg = p.message;

@@ -3494,6 +3494,13 @@ uint8_t field::battle_seat(uint8_t p) const {
 		return core.attacked_player;
 	return next_seat(p);
 }
+// The target written in MSG_ATTACK: no location, and with 3 or 4 players the seat that is attacked.
+loc_info field::direct_attack_info() const {
+	loc_info info{};
+	if(table.multi)
+		info.controler = battle_seat(infos.turn_player);
+	return info;
+}
 uint8_t field::opponent_of(uint8_t p, effect* peffect) const {
 	if(!table.multi)
 		return 1 - p;

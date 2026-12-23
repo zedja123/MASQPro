@@ -170,7 +170,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 					SingleMode::StopPlay(false);
 					break;
 				}
-				if(mainGame->dInfo.player_type == 7) {
+				if(mainGame->dInfo.player_type == 7 || mainGame->dInfo.eliminated[0]) {
 					if(mainGame->wFileSave->isVisible()) {
 						mainGame->saveReplay = false;
 						mainGame->HideElement(mainGame->wFileSave);
@@ -326,7 +326,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 				mainGame->btnOptionn->setVisible(true);
 				if(selected_option == 0)
 					mainGame->btnOptionp->setVisible(false);
-				mainGame->stOptions->setText(gDataManager->GetDesc(select_options[selected_option], mainGame->dInfo.compat_mode).data());
+				mainGame->stOptions->setText(GetOptionText(selected_option).data());
 				break;
 			}
 			case BUTTON_OPTION_NEXT: {
@@ -334,7 +334,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 				mainGame->btnOptionp->setVisible(true);
 				if(selected_option == select_options.size() - 1)
 					mainGame->btnOptionn->setVisible(false);
-				mainGame->stOptions->setText(gDataManager->GetDesc(select_options[selected_option], mainGame->dInfo.compat_mode).data());
+				mainGame->stOptions->setText(GetOptionText(selected_option).data());
 				break;
 			}
 			case BUTTON_OPTION_0:
@@ -696,7 +696,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 							}
 							mainGame->HideElement(mainGame->wCardSelect, true);
 						} else {
-							mainGame->stOptions->setText(gDataManager->GetDesc(select_options[0], mainGame->dInfo.compat_mode).data());
+							mainGame->stOptions->setText(GetOptionText(0).data());
 							selected_option = 0;
 							mainGame->wCardSelect->setVisible(false);
 							ShowSelectOption();
@@ -1169,6 +1169,13 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 			if(panel && panel->isVisible())
 				break;
 			GetHoverField(mousepos);
+			if(hovered_side_board) {
+				// show that board at full size
+				next_front_view = hovered_side_board;
+				hovered_side_board = 0;
+				hovered_location = 0;
+				break;
+			}
 			if(hovered_location & 0xe)
 				clicked_card = GetCard(hovered_controler, hovered_location, hovered_sequence);
 			else if(hovered_location == LOCATION_DMZ)
@@ -1379,8 +1386,10 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 			case MSG_SELECT_DISFIELD: {
 				if (!(hovered_location & LOCATION_ONFIELD))
 					break;
-				uint32_t flag = 1 << (hovered_sequence + (hovered_controler << 4) + ((hovered_location == LOCATION_MZONE) ? 0 : 8));
-				if(hovered_location == LOCATION_MZONE && (hovered_sequence == 5 || hovered_sequence == 6)) {
+				if(hovered_controler != 0 && hovered_controler != select_place_view)
+					break;
+				uint32_t flag = 1 << (hovered_sequence + (Side(hovered_controler) << 4) + ((hovered_location == LOCATION_MZONE) ? 0 : 8));
+				if(mainGame->dInfo.SharesExtraMonsterZones() && hovered_location == LOCATION_MZONE && (hovered_sequence == 5 || hovered_sequence == 6)) {
 					if((flag & selectable_field) == 0 && selectable_field & 0x600000)
 						flag = 1 << ((11 - hovered_sequence) + (1 << 4));
 				}
@@ -1397,7 +1406,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 							int p = 0;
 							for (int i = 0; i < 7; ++i, filter <<= 1) {
 								if (selected_field & filter) {
-									respbuf[p] = mainGame->LocalPlayer(0);
+									respbuf[p] = mainGame->CorePlayer(0);
 									respbuf[p + 1] = LOCATION_MZONE;
 									respbuf[p + 2] = i;
 									p += 3;
@@ -1406,7 +1415,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 							filter = 0x100;
 							for (int i = 0; i < 8; ++i, filter <<= 1) {
 								if (selected_field & filter) {
-									respbuf[p] = mainGame->LocalPlayer(0);
+									respbuf[p] = mainGame->CorePlayer(0);
 									respbuf[p + 1] = LOCATION_SZONE;
 									respbuf[p + 2] = i;
 									p += 3;
@@ -1415,7 +1424,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 							filter = 0x10000;
 							for (int i = 0; i < 7; ++i, filter <<= 1) {
 								if (selected_field & filter) {
-									respbuf[p] = mainGame->LocalPlayer(1);
+									respbuf[p] = mainGame->CorePlayer(select_place_view);
 									respbuf[p + 1] = LOCATION_MZONE;
 									respbuf[p + 2] = i;
 									p += 3;
@@ -1424,7 +1433,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 							filter = 0x1000000;
 							for (int i = 0; i < 8; ++i, filter <<= 1) {
 								if (selected_field & filter) {
-									respbuf[p] = mainGame->LocalPlayer(1);
+									respbuf[p] = mainGame->CorePlayer(select_place_view);
 									respbuf[p + 1] = LOCATION_SZONE;
 									respbuf[p + 2] = i;
 									p += 3;
@@ -1504,7 +1513,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 					clicked_card->is_selectable = false;
 				select_counter_count--;
 				if (select_counter_count == 0) {
-					uint16_t respbuf[32];
+					uint16_t respbuf[64];
 					for(size_t i = 0; i < selectable_cards.size(); ++i)
 						respbuf[i] = (selectable_cards[i]->opParam >> 16) - (selectable_cards[i]->opParam & 0xffff);
 					mainGame->stHintMsg->setVisible(false);
@@ -1563,7 +1572,7 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 			}
 			hovered_location = 0;
 			ClientCard* mcard = 0;
-			uint8_t mplayer = 2;
+			uint8_t mplayer = NO_HOVERED_PLAYER;
 			if(!panel || !panel->isVisible() || !panel->getRelativePosition().isPointInside(mousepos)) {
 				GetHoverField(mousepos);
 				if(hovered_location & 0xe)
@@ -1589,15 +1598,20 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 				} else {
 					const auto& self = mainGame->dInfo.isTeam1 ? mainGame->dInfo.selfnames : mainGame->dInfo.opponames;
 					const auto& oppo = mainGame->dInfo.isTeam1 ? mainGame->dInfo.opponames : mainGame->dInfo.selfnames;
-					if(mainGame->Resize(327, 8, 630, 51 + static_cast<irr::s32>(23 * (self.size() - 1))).isPointInside(mousepos))
+					// with 3 or 4 players there is one name on each side
+					const auto self_lines = mainGame->dInfo.isMultiplayer ? 1 : self.size();
+					const auto oppo_lines = mainGame->dInfo.isMultiplayer ? 1 : oppo.size();
+					if(hovered_side_board)
+						mplayer = hovered_side_board;
+					else if(mainGame->ResizeHud(327, 8, 630, 51 + static_cast<irr::s32>(23 * (self_lines - 1))).isPointInside(mousepos))
 						mplayer = 0;
-					else if(mainGame->Resize(689, 8, 991, 51 + static_cast<irr::s32>(23 * (oppo.size() - 1))).isPointInside(mousepos))
-						mplayer = 1;
+					else if(mainGame->ResizeHud(689, 8, 991, 51 + static_cast<irr::s32>(23 * (oppo_lines - 1))).isPointInside(mousepos))
+						mplayer = mainGame->dInfo.front_view;
 				}
 			}
 			if(hovered_location == LOCATION_HAND && (mainGame->dInfo.is_shuffling || mainGame->dInfo.curMsg == MSG_SHUFFLE_HAND))
 				mcard = 0;
-			if(mcard == 0 && mplayer > 1)
+			if(mcard == 0 && mplayer == NO_HOVERED_PLAYER)
 				should_show_tip = false;
 			else if(mcard == hovered_card && mplayer == hovered_player) {
 				if(mainGame->stTip->isVisible()) {
@@ -1685,14 +1699,10 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 				hovered_card = mcard;
 			}
 			if(mplayer != hovered_player) {
-				if(mplayer < 2) {
-					std::wstring player_name;
-					auto& self = mainGame->dInfo.isTeam1 ? mainGame->dInfo.selfnames : mainGame->dInfo.opponames;
-					auto& oppo = mainGame->dInfo.isTeam1 ? mainGame->dInfo.opponames : mainGame->dInfo.selfnames;
-					if (mplayer == 0)
-						player_name = self[mainGame->dInfo.current_player[mplayer]];
-					else
-						player_name = oppo[mainGame->dInfo.current_player[mplayer]];
+				if(mplayer != NO_HOVERED_PLAYER) {
+					std::wstring player_name = mainGame->dInfo.GetName(mplayer);
+					if(hovered_side_board)
+						player_name.append(epro::format(L"\n{}", gDataManager->HasSysString(7114) ? gDataManager->GetSysString(7114) : L"Click to show this board at full size"sv));
 					for(const auto& hint : player_desc_hints[mplayer]) {
 						player_name.append(epro::format(L"\n*{}", gDataManager->GetDesc(hint.first, mainGame->dInfo.compat_mode)));
 					}
@@ -2491,6 +2501,9 @@ bool CheckHand(const irr::core::vector2d<irr::s32>& mouse, const std::vector<Cli
 void ClientField::GetHoverField(const irr::core::vector2d<irr::s32>& mouse) {
 	const int three_columns = mainGame->dInfo.HasFieldFlag(DUEL_3_COLUMNS_FIELD);
 	const int not_separate_pzones = !mainGame->dInfo.HasFieldFlag(DUEL_SEPARATE_PZONE);
+	const auto front = mainGame->dInfo.front_view;
+	if(GetHoverSideBoard(mouse))
+		return;
 	if(CheckHand(mouse, hand[0])) {
 		hovered_controler = 0;
 		hovered_location = LOCATION_HAND;
@@ -2501,10 +2514,10 @@ void ClientField::GetHoverField(const irr::core::vector2d<irr::s32>& mouse) {
 			}
 		}
 		hovered_location = 0;
-	} else if(CheckHand(mouse, hand[1])) {
-		hovered_controler = 1;
+	} else if(CheckHand(mouse, hand[front])) {
+		hovered_controler = front;
 		hovered_location = LOCATION_HAND;
-		for(auto it = hand[1].begin(); it != hand[1].end(); it++) {
+		for(auto it = hand[front].begin(); it != hand[front].end(); it++) {
 			if((*it)->hand_collision.isPointInside(mouse)) {
 				hovered_sequence = (*it)->sequence;
 				return;
@@ -2529,17 +2542,17 @@ void ClientField::GetHoverField(const irr::core::vector2d<irr::s32>& mouse) {
 				hovered_location = LOCATION_SZONE;
 				hovered_sequence = 6;
 			} else if(not_separate_pzones && boardy >= matManager.getRemove()[1][2].Pos.Y && boardy <= matManager.getRemove()[1][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_REMOVED;
 			} else if(!not_separate_pzones && boardy >= matManager.getSzone()[1][7][2].Pos.Y && boardy <= matManager.getSzone()[1][7][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_SZONE;
 				hovered_sequence = 7;
 			} else if(boardy >= matManager.getGrave()[1][2].Pos.Y && boardy <= matManager.getGrave()[1][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_GRAVE;
 			} else if(boardy >= matManager.getDeck()[1][2].Pos.Y && boardy <= matManager.getDeck()[1][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_DECK;
 			} else if(not_separate_pzones && boardy >= matManager.getSkill()[0][0].Pos.Y && boardy <= matManager.getSkill()[0][2].Pos.Y) {
 				hovered_controler = 0;
@@ -2547,7 +2560,7 @@ void ClientField::GetHoverField(const irr::core::vector2d<irr::s32>& mouse) {
 			}
 		} else if(!not_separate_pzones && boardx >= matManager.getRemove()[1][1].Pos.X && boardx <= matManager.getRemove()[1][0].Pos.X) {
 			if(boardy >= matManager.getRemove()[1][2].Pos.Y && boardy <= matManager.getRemove()[1][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_REMOVED;
 			} else if(boardy >= matManager.vFieldContiAct[three_columns][0].Y && boardy <= matManager.vFieldContiAct[three_columns][2].Y) {
 				hovered_controler = 0;
@@ -2562,7 +2575,7 @@ void ClientField::GetHoverField(const irr::core::vector2d<irr::s32>& mouse) {
 			hovered_location = LOCATION_SKILL;
 		} else if(not_separate_pzones && boardx >= matManager.getSzone()[1][7][1].Pos.X && boardx <= matManager.getSzone()[1][7][2].Pos.X) {
 			if(boardy >= matManager.getSzone()[1][7][2].Pos.Y && boardy <= matManager.getSzone()[1][7][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_SZONE;
 				hovered_sequence = 7;
 			} else if(boardy >= matManager.vFieldContiAct[three_columns][0].Y && boardy <= matManager.vFieldContiAct[three_columns][2].Y) {
@@ -2577,7 +2590,7 @@ void ClientField::GetHoverField(const irr::core::vector2d<irr::s32>& mouse) {
 				hovered_controler = 0;
 				hovered_location = LOCATION_GRAVE;
 			} else if(!not_separate_pzones && boardy >= matManager.getSzone()[1][6][2].Pos.Y && boardy <= matManager.getSzone()[1][6][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_SZONE;
 				hovered_sequence = 6;
 			} else if(!not_separate_pzones && boardy >= matManager.getSzone()[0][7][0].Pos.Y && boardy <= matManager.getSzone()[0][7][2].Pos.Y) {
@@ -2588,14 +2601,14 @@ void ClientField::GetHoverField(const irr::core::vector2d<irr::s32>& mouse) {
 				hovered_controler = 0;
 				hovered_location = LOCATION_REMOVED;
 			} else if(boardy >= matManager.getSzone()[1][5][2].Pos.Y && boardy <= matManager.getSzone()[1][5][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_SZONE;
 				hovered_sequence = 5;
 			} else if(boardy >= matManager.getExtra()[1][2].Pos.Y && boardy <= matManager.getExtra()[1][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_EXTRA;
 			} else if(not_separate_pzones && boardy >= matManager.getSkill()[1][2].Pos.Y && boardy <= matManager.getSkill()[1][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_SKILL;
 			}
 		} else if(!three_columns && not_separate_pzones && boardx >= matManager.getSzone()[0][7][1].Pos.X && boardx <= matManager.getSzone()[0][7][0].Pos.X) {
@@ -2609,12 +2622,12 @@ void ClientField::GetHoverField(const irr::core::vector2d<irr::s32>& mouse) {
 				hovered_controler = 0;
 				hovered_location = LOCATION_REMOVED;
 			} else if(!not_separate_pzones && boardy >= matManager.getSkill()[1][2].Pos.Y && boardy <= matManager.getSkill()[1][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_SKILL;
 			}
 		} else if(not_separate_pzones && three_columns && boardx >= matManager.getSkill()[1][1].Pos.X && boardx <= matManager.getSkill()[1][0].Pos.X){
 			if(boardy >= matManager.getSkill()[1][2].Pos.Y && boardy <= matManager.getSkill()[1][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_SKILL;
 			}
 		} else if(boardx >= matManager.vFieldMzone[0][0][0].Pos.X && boardx <= matManager.vFieldMzone[0][4][1].Pos.X) {
@@ -2632,38 +2645,43 @@ void ClientField::GetHoverField(const irr::core::vector2d<irr::s32>& mouse) {
 				hovered_location = LOCATION_MZONE;
 				hovered_sequence = sequence;
 			} else if(boardy >= matManager.vFieldMzone[0][5][0].Pos.Y && boardy <= matManager.vFieldMzone[0][5][2].Pos.Y) {
-				if(sequence == 1) {
-					if(!mzone[1][6]) {
+				if((sequence == 1 || sequence == 3) && !mainGame->dInfo.SharesExtraMonsterZones()) {
+					// each player has half of the space
+					hovered_controler = (boardy > 0.f) ? 0 : front;
+					hovered_location = LOCATION_MZONE;
+					hovered_sequence = ((sequence == 1) == (hovered_controler == 0)) ? 5 : 6;
+				} else if(sequence == 1) {
+					if(!mzone[front][6]) {
 						hovered_controler = 0;
 						hovered_location = LOCATION_MZONE;
 						hovered_sequence = 5;
 					} else {
-						hovered_controler = 1;
+						hovered_controler = front;
 						hovered_location = LOCATION_MZONE;
 						hovered_sequence = 6;
 					}
 				} else if(sequence == 3) {
-					if(!mzone[1][5]) {
+					if(!mzone[front][5]) {
 						hovered_controler = 0;
 						hovered_location = LOCATION_MZONE;
 						hovered_sequence = 6;
 					} else {
-						hovered_controler = 1;
+						hovered_controler = front;
 						hovered_location = LOCATION_MZONE;
 						hovered_sequence = 5;
 					}
 				} else if((sequence == 0 || sequence == 4) && HasDeckMasterZone()) {
 					// Domain: the Deck Master Zones at both ends of the row
-					hovered_controler = (sequence == 0) ? 0 : 1;
+					hovered_controler = (sequence == 0) ? 0 : front;
 					hovered_location = LOCATION_DMZ;
 					hovered_sequence = 0;
 				}
 			} else if(boardy >= matManager.vFieldMzone[1][0][2].Pos.Y && boardy <= matManager.vFieldMzone[1][0][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_MZONE;
 				hovered_sequence = 4 - sequence;
 			} else if(boardy >= matManager.getSzone()[1][0][2].Pos.Y && boardy < matManager.getSzone()[1][0][0].Pos.Y) {
-				hovered_controler = 1;
+				hovered_controler = front;
 				hovered_location = LOCATION_SZONE;
 				hovered_sequence = 4 - sequence;
 			}
@@ -2920,7 +2938,7 @@ void ClientField::SetResponseSelectedCards() const {
 	}
 }
 void ClientField::SetResponseSelectedOption() const {
-	if(mainGame->dInfo.curMsg == MSG_SELECT_OPTION) {
+	if(mainGame->dInfo.curMsg == MSG_SELECT_OPTION || mainGame->dInfo.curMsg == MSG_SELECT_OPPONENT) {
 		DuelClient::SetResponseI(static_cast<uint32_t>(selected_option));
 	} else {
 		int index = 0;

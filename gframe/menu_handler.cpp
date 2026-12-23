@@ -1072,6 +1072,10 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					mainGame->LockGenesysZones(false);
 				break;
 			}
+			case COMBOBOX_DOMAIN_PLAYERS: {
+				mainGame->ebBestOf->setEnabled(mainGame->GetDomainPlayers() == 2);
+				break;
+			}
 			case COMBOBOX_HOST_LFLIST: {
 				mainGame->ApplyFormatHostRules();
 				break;

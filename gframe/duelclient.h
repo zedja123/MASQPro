@@ -35,7 +35,7 @@ private:
 	static bool is_closing;
 	static uint64_t select_hint;
 	static std::wstring event_string;
-	static bool is_swapping;
+	static int pending_swaps;
 	static bool stop_threads;
 	static std::deque<std::vector<uint8_t>> to_analyze;
 	static epro::mutex analyzeMutex;

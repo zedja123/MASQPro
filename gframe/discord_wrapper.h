@@ -12,6 +12,8 @@ public:
 		uint32_t game_id;
 		epro::Host host;
 		std::wstring pass;
+		// a room for 3 or 4 players, the server is told that this client knows them
+		bool multiplayer{ false };
 	};
 	enum PresenceType {
 		MENU,

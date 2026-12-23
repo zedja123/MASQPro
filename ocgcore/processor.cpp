@@ -2163,7 +2163,7 @@ bool field::process(Processors::BattleCommand& arg) {
 			raise_event(core.attack_target, EVENT_BE_BATTLE_TARGET, nullptr, 0, 0, battle_seat(infos.turn_player), 0);
 			message->write(core.attack_target->get_info_location());
 		} else {
-			message->write(loc_info{});
+			message->write(direct_attack_info());
 		}
 		core.attack_rollback = false;
 		core.opp_mzone.clear();
@@ -2945,7 +2945,7 @@ bool field::process(Processors::DamageStep& arg) {
 		if(core.attack_target) {
 			message->write(core.attack_target->get_info_location());
 		} else {
-			message->write(loc_info{});
+			message->write(direct_attack_info());
 		}
 		infos.phase = PHASE_DAMAGE;
 		(void)pduel->new_message(MSG_DAMAGE_STEP_START);

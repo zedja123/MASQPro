@@ -1561,7 +1561,7 @@ LUA_STATIC_FUNCTION(ChangeAttackTarget) {
 			message->write(target->get_info_location());
 		} else {
 			pduel->game_field->core.attack_player = TRUE;
-			message->write(loc_info{});
+			message->write(pduel->game_field->direct_attack_info());
 		}
 		lua_pushboolean(L, 1);
 	} else
