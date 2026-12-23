@@ -1319,6 +1319,17 @@ def opponent_declared_when_the_text_only_announces_the_damage():
 
 
 @ground
+def kashtira_big_bang_leaves_every_player_one_monster():
+	"""The script names the players "turn player" and "the other one"; the text says "a player"."""
+	monsters = [(FILLER, s, "mzone", i) for s in (0, 1, 6, 7) for i in range(1 if s == 7 else 3)]
+	d = scene((33925864, 0, "szone", 0, 8), (48626373, 0, "mzone", 4), *monsters)
+	d.start()
+	p = play(d, Play([33925864]))
+	eq(p.asked, [], "asked")
+	eq({s: len(d.cards(s, "mzone")) for s in (0, 1, 6, 7)}, {0: 1, 1: 1, 6: 1, 7: 1}, "monsters left")
+
+
+@ground
 def seventh_emperors_damage_for_the_own_hand():
 	d = scene((83888009, 0, "hand"), *[(FILLER, s, "hand") for s in (1, 6, 6, 7, 7, 7)])
 	d.start()

@@ -67,6 +67,7 @@ EACH = re.compile(r"\b(each player|both players|each of you|all players|each due
                   r"the player\(s\)|either player controls)(?!\w)", re.I)
 THEIRS = re.compile(r"\btheir opponent\b|\bturn player's opponent\b", re.I)
 EITHER = re.compile(r"\beither (field|side)|\b(?:both|each) players?'s? (?:field|side)|\bother player\b|\bcontroller\b", re.I)
+TO_EITHER = re.compile(r"\bSpecial Summon\b[^.]*\bto either (?:field|player's (?:field|side))", re.I)
 EACH_PART = re.compile(r"Duel\.\w+\((?:1-\w+|opp),")
 # "your opponent draws 1 card, ..., then each player ...", "your opponent can ... to negate this effect, otherwise both players"
 THEN_EACH = re.compile(r"\bopponent\b[^.;:●]*(?:;[^.:●]*)?\b(?:then|and if (?:they|he/she) do(?:es)?)\b,? (?:each|both) players?\b(?! that)", re.I)
@@ -200,6 +201,8 @@ def opponent_uses(body, conditions=False):
 
 def turn_player_first(body):
 	"""Scripts that do the same for both players often start with the turn player: same as tp and 1-tp."""
+	for v in set(re.findall(r"local (\w+)\s*=\s*1-Duel\.GetTurnPlayer\(\)", body)):
+		body = re.sub(rf"\b{v}\b", "1-tp", body)
 	for v in set(re.findall(r"local (\w+)\s*=\s*Duel\.GetTurnPlayer\(\)", body)):
 		body = opponent_by_name(re.sub(rf"\b{v}\b", "tp", body))
 	return body
@@ -354,6 +357,8 @@ def classify(card):
 			uses.append("affects")  # "your opponent cannot target ... this turn"
 		# (the announced operation asks nothing: many effects announce "damage to 1-tp" without declaring anyone)
 		choosing = re.sub(r"Duel\.Set(?:Possible)?OperationInfo\([^\n]*", "", re.sub(r"\bif chk==0 then.*?\bend\b", "", target, flags=re.S))
+		# (nor do questions about a card)
+		choosing = re.sub(r"\b\w*:Is\w+|\bCard\.Is\w+", "", choosing)
 		declared = opponent_uses(choosing) or opponent_uses(condition)
 		if "affects" in opponent_uses(card.of(effect, "Cost")) and not opponent_uses(condition):
 			# the cost depends on the opponent, so the opponent is declared before paying
@@ -380,8 +385,11 @@ def classify(card):
 			rule = "activation"
 			if card.text and (THEIRS.search(card.text) or "either player's Deck" in card.text and not YOURS.search(card.text)):
 				rule = None
+			elif "SpecialSummon" in op and TO_EITHER.search(card.text):
+				rule = None  # that opponent is only needed when the monster goes to the other field
 			elif card.text and not YOURS.search(card.text) and not EITHER.search(card.text):
-				rule = "all"
+				# (a monster can't be summoned to several fields)
+				rule = None if re.search(r"SpecialSummon(?:Step)?\([^\n]*\b1-tp\b", op) else "all"
 			elif card.text and not YOURS.search(card.text):
 				notes.append(f"{name}: the script affects the opponent, but the text doesn't mention one")
 		elif each_text and goes_around(op):
