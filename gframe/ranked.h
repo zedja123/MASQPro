@@ -15,9 +15,9 @@
 #include "epro_mutex.h"
 #include "epro_thread.h"
 
-// Address of the accounts service (Multirole/service), without a slash at the end. While it is empty, only a client
-// with "rankedService" in configs.json or user_configs.json shows the ranked matches.
-#define RANKED_SERVICE_URL ""
+// Address of the accounts service (Multirole/service), without a slash at the end. "rankedService" in
+// configs.json or user_configs.json replaces it; without an address the ranked matches are not shown.
+#define RANKED_SERVICE_URL "https://masqpro.zedja.me"
 
 namespace irr {
 struct SEvent;
