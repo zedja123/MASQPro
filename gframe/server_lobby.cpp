@@ -108,7 +108,8 @@ void ServerLobby::FillOnlineRooms() {
 		roomListTable->setCellData(index, 0, room.locked ? (void*)1 : nullptr);
 		roomListTable->setCellData(index, 1, &room);
 		roomListTable->setCellText(index, 1, gDataManager->GetAllowedCardsString(room.info.rule + 1900).data());
-		roomListTable->setCellText(index, 2, room.info.team2 == 0 ? epro::format(L"[{}]", Game::GetPlayersText(room.info.team1)).data() : epro::format(L"[{}vs{}]{}{}", room.info.team1, room.info.team2,
+		roomListTable->setCellText(index, 2, room.info.team2 == 0 ? epro::format(L"[{}]", (room.info.duel_flag_high & static_cast<uint32_t>(DUEL_BOSS >> 32))
+			? Game::GetBossText(room.info.team1 - 1) : Game::GetPlayersText(room.info.team1)).data() : epro::format(L"[{}vs{}]{}{}", room.info.team1, room.info.team2,
 			(room.info.best_of > 1) ? epro::format(L" (best of {})", room.info.best_of) : L"",
 			(room.info.duel_flag_low & DUEL_RELAY) ? L" (Relay)" : L"").data());
 		int rule;

@@ -598,8 +598,8 @@ void Game::DrawMisc() {
 #define	DRAWRECT(rect_pos,what,clip) do { driver->draw2DRectangleClip(rect_pos, RECTCOLOR(what),nullptr,clip); } while(0)
 	if(dInfo.lp[0]) {
 		const auto lpbar_pos = ResizeHud(335, 12, 625, 28);
-		if(dInfo.lp[0] < dInfo.startlp) {
-			auto cliprect = ResizeHud(335, 12, 335 + 290 * (dInfo.lp[0] / static_cast<double>(dInfo.startlp)), 28);
+		if(dInfo.lp[0] < dInfo.StartLP(0)) {
+			auto cliprect = ResizeHud(335, 12, 335 + 290 * (dInfo.lp[0] / static_cast<double>(dInfo.StartLP(0))), 28);
 			DRAWRECT(lpbar_pos, 1, &cliprect);
 		} else {
 			DRAWRECT(lpbar_pos, 1, nullptr);
@@ -607,8 +607,8 @@ void Game::DrawMisc() {
 	}
 	if(dInfo.lp[front] > 0) {
 		const auto lpbar_pos = ResizeHud(696, 12, 986, 28);
-		if(dInfo.lp[front] < dInfo.startlp) {
-			auto cliprect = ResizeHud(986 - 290 * (dInfo.lp[front] / static_cast<double>(dInfo.startlp)), 12, 986, 28);
+		if(dInfo.lp[front] < dInfo.StartLP(front)) {
+			auto cliprect = ResizeHud(986 - 290 * (dInfo.lp[front] / static_cast<double>(dInfo.StartLP(front))), 12, 986, 28);
 			DRAWRECT(lpbar_pos, 2, &cliprect);
 		} else {
 			DRAWRECT(lpbar_pos, 2, nullptr);

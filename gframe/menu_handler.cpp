@@ -803,6 +803,10 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 		}
 		case irr::gui::EGET_CHECKBOX_CHANGED: {
 			switch(id) {
+			case CHECKBOX_BOSS_DUEL: {
+				mainGame->SetBossDuel(mainGame->chkBossDuel->isChecked());
+				break;
+			}
 			case CHECK_SHOW_LOCKED_ROOMS: {
 				ServerLobby::FillOnlineRooms();
 				break;

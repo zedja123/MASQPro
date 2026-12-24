@@ -251,10 +251,10 @@ void Game::DrawSideBoard(int view) {
 
 	const auto lp_line = Line(LP_Y, LP_HEIGHT);
 	driver->draw2DRectangle(0xff202020, lp_line);
-	if(dInfo.lp[view] > 0 && dInfo.startlp > 0) {
+	if(dInfo.lp[view] > 0 && dInfo.StartLP(view) > 0) {
 		auto lp_bar = lp_line;
 		lp_bar.LowerRightCorner.X = lp_bar.UpperLeftCorner.X
-			+ static_cast<irr::s32>(lp_line.getWidth() * std::min(1.0, dInfo.lp[view] / static_cast<double>(dInfo.startlp)));
+			+ static_cast<irr::s32>(lp_line.getWidth() * std::min(1.0, dInfo.lp[view] / static_cast<double>(dInfo.StartLP(view))));
 		driver->draw2DRectangle(lp_bar, skin::LPBAR_2_TOP_LEFT_VAL, skin::LPBAR_2_TOP_RIGHT_VAL, skin::LPBAR_2_BOTTOM_LEFT_VAL, skin::LPBAR_2_BOTTOM_RIGHT_VAL);
 	}
 	driver->draw2DRectangleOutline(lp_line, BOARD_OUTLINE);
