@@ -49,10 +49,10 @@ struct Turn : public Process<false> {
 };
 struct RefreshLoc : public Process<false> {
 	uint8_t dis_count;
-	uint64_t previously_disabled_locations;
+	seat_zones previously_disabled_locations;
 	effect* current_disable_field_effect;
 	RefreshLoc(uint16_t step_) :
-		Process(step_), dis_count(0), previously_disabled_locations(0),
+		Process(step_), dis_count(0), previously_disabled_locations{},
 		current_disable_field_effect(nullptr) {}
 };
 struct Startup : public Process<false> {

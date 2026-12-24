@@ -11,6 +11,7 @@ import collections
 import os
 import random
 import re
+import struct
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -227,6 +228,18 @@ def the_boss_attacks_the_player_it_chooses():
 
 LATER = ("local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE+PHASE_END) e:SetCountLimit(1)"
          " e:SetCondition(function() return Duel.GetTurnCount()==%d end) e:SetOperation(function(e,tp) %s end) Duel.RegisterEffect(e,%d)")
+
+
+@test
+def disabled_zones_of_every_seat():
+	for players in (3, 4):
+		d = table(players)
+		d.lua("".join("local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_DISABLE_FIELD)"
+		              f" e:SetOperation(function() return {1 << i} end) Duel.RegisterEffect(e,{s}) " for i, s in enumerate(d.seats)), "zones.lua")
+		play(d)
+		last = [m.raw for m in d.messages if m.type == 56][-1]
+		eq(struct.unpack(f"<{players + 1}H", last), tuple(1 << i for i in range(players + 1)), "zones")
+		finish(d)
 
 
 @test

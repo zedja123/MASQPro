@@ -102,7 +102,7 @@ struct DuelInfo {
 	uint16_t time_left[MAX_VIEWS];
 	DiscordWrapper::DiscordSecret secret;
 	bool isReplaySwapped;
-	// 3 or 4 players: every view has a seat of the core (0, 1, 6, 7 in turn
+	// 3 or 4 players, or 4 and a boss: every view has a seat of the core (0, 1, 6, 7, 8 in turn
 	// order) and a place in selfnames. isFirst and isTeam1 stay true.
 	bool isMultiplayer = false;
 	int views = 2;
@@ -127,7 +127,7 @@ struct DuelInfo {
 	bool ShowsDomainTexts() const {
 		return isInDuel && isMultiplayer && !IsTeamAgainstBoss();
 	}
-	// 2 or 3 players against a boss, who has the second seat
+	// 2 to 4 players against a boss, who has the second seat
 	bool IsTeamAgainstBoss() const {
 		return isMultiplayer && HasFieldFlag(DUEL_BOSS);
 	}

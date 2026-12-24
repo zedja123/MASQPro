@@ -27,6 +27,7 @@ static constexpr int BOARD_WIDTH = 176;
 static constexpr int BOARD_Y = 8;
 static constexpr int BOARD_HEIGHT = 196;
 static constexpr int BOARD_GAP = 8;
+static constexpr int BOARD_HEIGHT_OF_THREE = 186; // 4 players against a boss: the third board ends above the chat
 static constexpr int BOARD_COLUMNS = 7;
 static constexpr int PADDING = 3;
 static constexpr int NAME_Y = 3;
@@ -58,8 +59,9 @@ bool Game::GetSideBoardRect(int view, irr::core::recti& rect) const {
 		if(!dInfo.IsVisible(i))
 			++place;
 	}
-	const int y = BOARD_Y + place * (BOARD_HEIGHT + BOARD_GAP);
-	rect = Resize(BOARD_X, y, BOARD_X + BOARD_WIDTH, y + BOARD_HEIGHT);
+	const int height = dInfo.views > 4 ? BOARD_HEIGHT_OF_THREE : BOARD_HEIGHT;
+	const int y = BOARD_Y + place * (height + BOARD_GAP);
+	rect = Resize(BOARD_X, y, BOARD_X + BOARD_WIDTH, y + height);
 	return true;
 }
 // The zones have the same order as those of the opponent on the big field.

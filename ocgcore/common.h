@@ -28,6 +28,7 @@
 #undef NDEBUG
 #endif
 
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include "ocgapi_constants.h"
@@ -66,6 +67,9 @@ constexpr uint8_t SEAT_FIFTH = 8;		// only in a boss duel
 constexpr uint8_t SEAT_SLOTS = 9;		// size of the arrays indexed by seat
 constexpr uint8_t SEAT_OPPONENTS = 10;	// every opponent of a player (translation layer only)
 constexpr uint8_t SEAT_UNSET = 11;		// opponent not chosen yet (translation layer only)
+
+// 16 bits for the zones of each seat, in turn order
+using seat_zones = std::array<uint16_t, 5>;
 
 enum ActivityType : uint8_t {
 	ACTIVITY_SUMMON = 1,

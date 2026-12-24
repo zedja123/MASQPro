@@ -1221,7 +1221,7 @@ void Game::PopulateGameHostWindows() {
 		ebTeam2 = env->addEditBox(WStr(gGameConfig->team2count), Scale(200, 65, 230, 90), true, tDuelSettings, EDITBOX_TEAM_COUNT);
 		ebTeam2->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 		cbDomainPlayers = AddComboBox(env, Scale(140, 65, 230, 90), tDuelSettings, COMBOBOX_DOMAIN_PLAYERS);
-		for(int count = 2; count <= MAX_VIEWS; ++count)
+		for(int count = 2; count <= 4; ++count)
 			cbDomainPlayers->addItem(GetPlayersText(count).data());
 		cbDomainPlayers->setVisible(false);
 		cbBossPlayers = AddComboBox(env, Scale(140, 65, 230, 90), tDuelSettings);

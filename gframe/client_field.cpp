@@ -291,7 +291,7 @@ ClientCard* ClientField::TakeFromDeckMasterZone(uint8_t controler) {
 	return pcard;
 }
 bool ClientField::HasDeckMasterZone() const {
-	return (mainGame->dInfo.duel_params & DUEL_DOMAIN) || dmz[0] || dmz[1] || dmz[2] || dmz[3];
+	return (mainGame->dInfo.duel_params & DUEL_DOMAIN) || std::any_of(std::begin(dmz), std::end(dmz), [](auto* card) { return card != nullptr; });
 }
 // Drops the references to a card that is about to be deleted outside of the
 // field lists, and deletes its materials

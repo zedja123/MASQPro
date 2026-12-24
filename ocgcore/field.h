@@ -596,8 +596,8 @@ public:
 	// whether a card script looking from `viewer` at (own locations, opponent locations) sees `seat`
 	bool is_in_view(uint8_t viewer, uint8_t seat, uint32_t own, uint32_t opponent) const;
 	void adjust_control(bool to_owner);
-	uint64_t get_disabled_locations() const;
-	void write_disabled_locations(uint64_t locations) const;
+	seat_zones get_disabled_locations() const;
+	void write_disabled_locations(const seat_zones& locations) const;
 	void add_disabled_locations(effect* peffect, uint32_t value);
 	void mirror_disabled_emz();
 	// the opponent an effect of player p refers to
