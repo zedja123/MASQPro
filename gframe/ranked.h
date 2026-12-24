@@ -42,6 +42,7 @@ namespace ygo {
 // that touches the windows is called by the main thread, with gMutex locked.
 class Ranked {
 public:
+	Ranked();
 	~Ranked();
 	static std::string GetServiceUrl();
 	static bool IsAvailable() { return !GetServiceUrl().empty(); }
@@ -58,6 +59,8 @@ public:
 	// Nothing until the photo is there. Only for the main thread.
 	irr::video::ITexture* GetPhoto(const std::string& key, int size);
 	void DeleteAccount();
+	// The link masqpro://signin of the browser opened the app, on phones.
+	void OnSignInLink(const std::string& link);
 	bool OnButton(int id);
 	// The password of a ranked room is only for this player, Discord must not show it.
 	bool IsTicket(const std::wstring& pass) const { return !joined_ticket.empty() && pass == joined_ticket; }
@@ -87,7 +90,8 @@ private:
 		int allowed{ -1 }; // DuelAllowedCards, -1: not known
 	};
 	struct State {
-		enum Phase { SIGNED_OUT, WAITING_CODE, SIGNED_IN } phase{ SIGNED_OUT };
+		enum Phase { SIGNED_OUT, WAITING_BROWSER, WAITING_CODE, SIGNED_IN } phase{ SIGNED_OUT };
+		bool app_link{ false }; // the page of the code can also open the app
 		bool busy{ false }; // a request that the player waits for
 		bool known{ false }; // the service answered since the sign-in
 		bool offline{ false };
@@ -108,6 +112,7 @@ private:
 		Match match;
 	};
 	struct Answer;
+	class BrowserPort;
 	struct Photo {
 		std::string data;
 		bool wanted{ false }; // by the thread of the requests
@@ -123,7 +128,7 @@ private:
 	void ReadPhoto(const std::string& key);
 	void Poll();
 	void ReadStatus(const nlohmann::json& status);
-	void SignIn();
+	void SignIn(bool type_code);
 	void Finish(std::string code);
 	void Find(std::string version, std::string cards, std::vector<std::string> rankings);
 	void SetToken(std::string new_token);
@@ -151,6 +156,7 @@ private:
 	std::deque<std::string> wanted_photos;
 	// only used by the thread
 	std::string url, attempt_id, attempt_secret;
+	std::unique_ptr<BrowserPort> browser_port; // while waiting for the browser
 
 	// only used by the main thread
 	std::wstring joined_ticket;
