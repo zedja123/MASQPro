@@ -242,12 +242,14 @@ jobs:
         path: MASQPro
         retention-days: 5
         if-no-files-found: error
-  # GitHub often has no free Mac of one kind, so this job doesn't need the same kind as the tests.
+  # GitHub often has no free Mac, so one job packages everything and also starts the macOS package.
   Apple-package:
     needs: [Windows, Apple-program]
     # A failure of iOS must not stop macOS.
     if: ${{ !cancelled() && needs.Windows.result == 'success' }}
-    runs-on: macos-latest
+    runs-on: macos-15-intel
+    outputs:
+      macos: ${{ steps.macos.outputs.done }}
     steps:
     - uses: actions/checkout@v6
     - uses: actions/download-artifact@v4
@@ -263,6 +265,8 @@ jobs:
         name: macos
         path: macos
         if-no-files-found: error
+    - id: macos
+      run: echo done=true >> "$GITHUB_OUTPUT"
     - name: Package for iOS
       if: ${{ !cancelled() }}
       run: |
@@ -274,38 +278,30 @@ jobs:
         name: ios
         path: ios
         if-no-files-found: error
+    - name: Install and start on macOS (Intel)
+      if: ${{ !cancelled() && steps.macos.outputs.done }}
+      run: ./installer/macos/test.sh macos/MASQPro-macos.dmg shots
+    - uses: actions/upload-artifact@v6
+      if: ${{ !cancelled() }}
+      with:
+        name: macos-intel-start
+        path: shots
   macOS-start:
     needs: Apple-package
-    if: ${{ !cancelled() && needs.Apple-package.result != 'cancelled' && needs.Apple-package.result != 'skipped' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    if: ${{ !cancelled() && needs.Apple-package.outputs.macos }}
+    # A Mac with an Apple chip.
+    runs-on: macos-latest
     steps:
+    - uses: actions/checkout@v6
     - uses: actions/download-artifact@v4
       with:
         name: macos
     - name: Install and start
-      run: |
-        mkdir shots
-        hdiutil attach -nobrowse MASQPro-macos.dmg
-        cp -R /Volumes/MASQPro/MASQPro.app /Applications/
-        hdiutil detach /Volumes/MASQPro
-        open --stdout "$PWD/shots/output.txt" --stderr "$PWD/shots/errors.txt" /Applications/MASQPro.app
-        for i in 1 2 3; do
-          sleep 25
-          screencapture -x shots/start-$i.png || true
-        done
-        folder="$HOME/Library/Application Support/MASQPro"
-        ls -la "$folder" "$folder/repositories" || true
-        cp "$folder"/*.log ~/Library/Logs/DiagnosticReports/MASQPro* shots/ 2>/dev/null || true
-        cat shots/*.txt
-        pgrep -l MASQPro
+      run: ./installer/macos/test.sh MASQPro-macos.dmg shots
     - uses: actions/upload-artifact@v6
       if: always()
       with:
-        name: ${{ matrix.os }}-start
+        name: macos-apple-start
         path: shots
   iOS-start:
     needs: [Windows, Apple-program]
