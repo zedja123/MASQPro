@@ -168,6 +168,27 @@ jobs:
           if ((Get-FileHash $file).Hash -ne (Get-FileHash "C:\MASQPro$path").Hash) { throw "The updater did not install $path" }
           "Updated: $path"
         }
+    - name: Update again, with the updater of the new version
+      # Otherwise a fault in it would only show in the release after this one, when players can't update any more.
+      if: ${{ inputs.release && !inputs.installer }}
+      run: |
+        . ./tools.ps1
+        $web = Start-Process python -ArgumentList '-m','http.server','8000','--bind','127.0.0.1','--directory','new' -PassThru
+        Set-Content C:\MASQPro\script\seats.lua 'changed'
+        $before = (Get-Item C:\MASQPro\MASQPro.exe).LastWriteTime
+        Start-Process C:\MASQPro\MASQPro.exe -ArgumentList '-i-want-to-be-admin -u http://127.0.0.1:8000/update.json' -WorkingDirectory C:\MASQPro
+        Start-Sleep 40
+        Shot 'again-1'
+        Click 421 500
+        Start-Sleep 30
+        Shot 'again-2'
+        Get-Process MASQPro -ErrorAction SilentlyContinue | Stop-Process
+        Stop-Process $web
+        foreach ($file in Get-ChildItem expected -Recurse -File) {
+          $path = $file.FullName.Substring((Resolve-Path expected).Path.Length)
+          if ((Get-FileHash $file).Hash -ne (Get-FileHash "C:\MASQPro$path").Hash) { throw "The new updater did not install $path" }
+        }
+        if ((Get-Item C:\MASQPro\MASQPro.exe).LastWriteTime -eq $before) { throw 'The program was not replaced' }
     - name: Start
       run: |
         . ./tools.ps1
