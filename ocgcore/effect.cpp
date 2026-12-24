@@ -144,7 +144,7 @@ int32_t effect::is_available(uint8_t opponent) {
 			return check(opponent);
 		else {
 			for(auto seat : game_field->seats()) {
-				if(seat == self)
+				if(!game_field->are_opponents(self, seat))
 					continue;
 				res = check(seat);
 				if(res || !pduel->lua->last_touched)
@@ -380,8 +380,8 @@ bool effect::is_procedure_for_opponent() const {
 }
 uint32_t effect::activation_opponents(uint8_t playerid, const tevent& e, int32_t neglect_cond, int32_t neglect_cost, int32_t neglect_target, uint8_t& touched) {
 	const auto* game_field = pduel->game_field;
-	const auto all = game_field->opponents_mask(playerid);
 	const auto rule = pduel->lua->seat_rule(operation);
+	const auto all = rule == seat_rule::EVERYONE ? game_field->others_mask(playerid) : game_field->opponents_mask(playerid);
 	uint32_t res = 0;
 	const bool known = !neglect_cond && e.met_effect == this && e.met_player == playerid;
 	touched = known ? e.met_touched : 0;
@@ -509,7 +509,7 @@ uint32_t effect::condition_opponents(effect* reason_effect, uint8_t playerid, co
 		return res;
 	for(auto seat : pduel->game_field->seats()) {
 		uint8_t touched = 0;
-		if(seat != playerid && is_activate_ready_for(reason_effect, playerid, e, FALSE, TRUE, TRUE, seat, touched))
+		if(pduel->game_field->are_opponents(playerid, seat) && is_activate_ready_for(reason_effect, playerid, e, FALSE, TRUE, TRUE, seat, touched))
 			res |= 1u << seat;
 	}
 	return res;
@@ -530,7 +530,7 @@ int32_t effect::is_activate_ready(effect* reason_effect, uint8_t playerid, const
 	// (for what every player does, the opponents that the condition is not about don't have to meet it)
 	const auto about = !neglect_cond && !everyone ? 0 : neglect_cond && known ? e.met_opponents : condition_opponents(reason_effect, playerid, e);
 	for(auto seat : game_field->seats()) {
-		if(seat == playerid)
+		if(seat == playerid || (!everyone && !game_field->are_opponents(playerid, seat)))
 			continue;
 		if(about && !(about >> seat & 1))
 			continue;
@@ -712,9 +712,9 @@ int32_t effect::is_target(card* pcard) {
 			const auto vloc = pcard->dmz_virtual_location();
 			uint16_t trange;
 			if(is_flag(EFFECT_FLAG_ABSOLUTE_TARGET))
-				trange = (pcard->current.controler == absolute_seat) ? s_range : o_range;
+				trange = static_cast<uint16_t>(pduel->game_field->range_of(absolute_seat, pcard->current.controler, s_range, o_range));
 			else
-				trange = (pcard->current.controler == get_handler_player()) ? s_range : o_range;
+				trange = static_cast<uint16_t>(pduel->game_field->range_of(get_handler_player(), pcard->current.controler, s_range, o_range));
 			if(!(trange & vloc))
 				return FALSE;
 		}
@@ -730,7 +730,8 @@ int32_t effect::is_target(card* pcard) {
 				if(!pcard->current.is_location(s_range))
 					return FALSE;
 			} else {
-				if(!pcard->current.is_location(o_range) || !is_opponent_in_range(pcard->current.controler))
+				if(!pcard->current.is_location(pduel->game_field->range_of(absolute_seat, pcard->current.controler, s_range, o_range))
+				   || !is_opponent_in_range(pcard->current.controler))
 					return FALSE;
 			}
 		} else {
@@ -738,7 +739,8 @@ int32_t effect::is_target(card* pcard) {
 				if(!pcard->current.is_location(s_range))
 					return FALSE;
 			} else {
-				if(!pcard->current.is_location(o_range) || !is_opponent_in_range(pcard->current.controler))
+				if(!pcard->current.is_location(pduel->game_field->range_of(get_handler_player(), pcard->current.controler, s_range, o_range))
+				   || !is_opponent_in_range(pcard->current.controler))
 					return FALSE;
 			}
 		}
@@ -762,12 +764,12 @@ int32_t effect::is_target_player(uint8_t playerid) {
 	if(is_flag(EFFECT_FLAG_ABSOLUTE_TARGET)) {
 		if(s_range && playerid == absolute_seat)
 			return TRUE;
-		if(o_range && playerid != absolute_seat && is_opponent_in_range(playerid))
+		if(playerid != absolute_seat && pduel->game_field->range_of(absolute_seat, playerid, s_range, o_range) && is_opponent_in_range(playerid))
 			return TRUE;
 	} else {
 		if(s_range && self == playerid)
 			return TRUE;
-		if(o_range && self != playerid && is_opponent_in_range(playerid))
+		if(self != playerid && pduel->game_field->range_of(self, playerid, s_range, o_range) && is_opponent_in_range(playerid))
 			return TRUE;
 	}
 	return FALSE;
@@ -847,7 +849,7 @@ int32_t effect::reset(uint32_t reset_level, uint32_t reset_type) {
 			return FALSE;
 		uint8_t pid = get_handler_player();
 		uint8_t tp = pduel->game_field->infos.turn_player;
-		if((((reset_flag & RESET_SELF_TURN) && pid == tp) || ((reset_flag & RESET_OPPO_TURN) && pid != tp && (bound_opponent == PLAYER_NONE || bound_opponent == pid || bound_opponent == tp))) 
+		if((((reset_flag & RESET_SELF_TURN) && pid == tp) || ((reset_flag & RESET_OPPO_TURN) && pduel->game_field->are_opponents(pid, tp) && (bound_opponent == PLAYER_NONE || bound_opponent == pid || bound_opponent == tp))) 
 				&& (reset_level & 0x3ff & reset_flag))
 			--reset_count;
 		if(reset_count == 0)

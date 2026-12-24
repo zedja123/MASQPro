@@ -270,11 +270,13 @@ local function merge(name,a,b)
 	return a
 end
 
+-- "Both players ...": everyone does the same (see `everyone`). In a boss duel that includes the allies, who are not opponents.
+local symmetric=setmetatable({},{__mode="k"})
 -- Calls f once for each opponent, who is "my opponent" during the call
 local function each_opponent(name,f,...)
 	local opponent=Seat.Get()
 	local res={n=0}
-	for _,seat in ipairs(Seat.Opponents()) do
+	for _,seat in ipairs(symmetric[Seat.Running()] and Seat.Others() or Seat.Opponents()) do
 		Seat.Set(seat)
 		local cur=pack(f(...))
 		res.n=math.max(cur.n,res.n)
@@ -473,7 +475,7 @@ function Seat.Again(f)
 			if not done[key] then done[key]=pack(action(...)) end
 			return unpack(done[key],1,done[key].n)
 		end
-		for _,seat in ipairs(Seat.Opponents()) do
+		for _,seat in ipairs(Seat.Others()) do
 			count={}
 			Seat.Set(seat)
 			f(e,tp,eg,ep_seat and Seat.Encode(ep_seat),ev,re,r,rp_seat and Seat.Encode(rp_seat),...)
@@ -578,7 +580,7 @@ end
 local function of_each(f,join)
 	return function(call,...)
 		local opponent,res=Seat.Get(),nil
-		for _,seat in ipairs(Seat.Opponents()) do
+		for _,seat in ipairs(fields[Seat.Running()] and Seat.Others() or Seat.Opponents()) do
 			Seat.Set(seat)
 			local cur=f(call,seat,...)
 			if res==nil then res=cur else res=join(res,cur) end
@@ -709,7 +711,7 @@ function Group.AddCard(g,card,...)
 	add_card(g,card,...)
 	if not pool or is_group(card) or not pool:IsContains(card) or card:IsControler(0) then return g end
 	pools[Seat.Running()]=nil
-	for _,seat in ipairs(Seat.Opponents()) do
+	for _,seat in ipairs(Seat.Others()) do
 		if seat~=Seat.Decode(card:GetControler()) then
 			add_card(g,pool:FilterSelect(0,function(c) return Seat.Decode(c:GetControler())==seat end,1,1,nil))
 		end
@@ -726,7 +728,7 @@ function Seat.FieldPairs(f)
 		local theirs={}
 		for card in targets:Iter() do theirs[Seat.Decode(card:GetControler())]=card end
 		local labelled=is_card(label) and targets:IsContains(label)
-		for _,seat in ipairs(Seat.Opponents()) do
+		for _,seat in ipairs(Seat.Others()) do
 			if theirs[seat] then
 				Seat.Set(seat)
 				pair[thread]=Group.FromCards(theirs[seat])
@@ -743,7 +745,6 @@ end
 -- In these effects both players do the same, so it doesn't matter who the turn player is: each run
 -- is about its own player first
 local turn_player=Duel.GetTurnPlayer
-local symmetric=setmetatable({},{__mode="k"})
 function Duel.GetTurnPlayer()
 	return (ring or symmetric[Seat.Running()]) and 0 or turn_player()
 end
@@ -769,7 +770,7 @@ for _,name in ipairs{"Select","FilterSelect","RandomSelect"} do
 		end
 		if count<2 then return f(g,...) end
 		local opponent,res=Seat.Get(),Group.CreateGroup()
-		for _,seat in ipairs(Seat.Opponents()) do
+		for _,seat in ipairs(Seat.Others()) do
 			if seats[seat] then
 				Seat.Set(seat)
 				res:Merge(f(g:Filter(function(c) return Seat.Decode(c:GetControler())==seat end,nil),...))
@@ -854,6 +855,20 @@ end
 --   rp==1-tp, c:GetOwner()==1-tp and the like: Seat.Translate changes them when the script of a card is loaded.
 function Seat.IsPlayer(value,player)
 	return value==player or player==1 and value~=0 and math.type(value)=="integer" and Seat.Self()~=nil and Seat.Get()>=ALL and value>1
+		and (not Seat.TEAM or Seat.Against(value,0))
+end
+-- In a boss duel "it wasn't me" (rp~=tp and the like), which scripts write for "it was my opponent", is not true of an ally
+local function is_player_expression(text)
+	return text=="tp" or text=="ep" or text=="rp" or text:find("^[%w_]+[:.]Get%w*Player%(%)$") or text:find("^[%w_]+:GetOwner%(%)$")
+		or text:find("^[%w_]+:Get%w*Controler%(%)$")
+end
+local function with_allies(source)
+	return (source:gsub("%f[%w_]([%w_:.]+%(?%)?)~=([%w_:.]+%(?%)?)",function(a,b)
+		local rest=""
+		if b:sub(-1)==")" and b:sub(-2)~="()" then b,rest=b:sub(1,-2),")" end
+		if b:sub(-1)=="(" or not is_player_expression(a) or not is_player_expression(b) then return nil end
+		return "Seat.Against("..a..","..b..")"..rest
+	end))
 end
 
 -- Loops over both players visit all of them, each with their own number:
@@ -862,6 +877,7 @@ end
 -- Seat.Translate changes these lines when the script of a card is loaded.
 function Seat.Translate(source)
 	Seat.FindLists(source)
+	if Seat.TEAM then source=with_allies(source) end
 	source=source:gsub("%f[%w_]([er]p)==1%-tp%f[^%w_]","Seat.IsPlayer(%1,1-tp)")
 	for _,name in ipairs{"GetOwner","GetReasonPlayer","GetPreviousControler","GetSummonPlayer"} do
 		source=source:gsub("%f[%w_]([%w_]+:"..name.."%(%))==1%-tp%f[^%w_]","Seat.IsPlayer(%1,1-tp)")
@@ -1401,7 +1417,7 @@ local each_side=setmetatable({},{__mode="k"})
 do
 	local exists,choose,summon,picked=Duel.IsExistingMatchingCard,Duel.SelectMatchingCard,Duel.SpecialSummon,nil
 	function Duel.IsExistingMatchingCard(f,player,mine,theirs,count,...)
-		if each_side[Seat.Running()] then count=count*#Seat.Opponents() end
+		if each_side[Seat.Running()] then count=count*#Seat.Others() end
 		return exists(f,player,mine,theirs,count,...)
 	end
 	function Duel.SelectMatchingCard(...)
@@ -1411,7 +1427,7 @@ do
 	function Duel.SpecialSummon(cards,how,player,to,...)
 		if to~=1 or not each_side[Seat.Running()] or Seat.Get()<ALL then return summon(cards,how,player,to,...) end
 		local opponent,total=Seat.Get(),0
-		for i,seat in ipairs(Seat.Opponents()) do
+		for i,seat in ipairs(Seat.Others()) do
 			Seat.Set(seat)
 			if i>1 then cards=choose(unpack(picked,1,picked.n)) end
 			total=total+summon(cards,how,player,to,...)
@@ -1556,7 +1572,7 @@ function Seat.Every(f)
 		local chk=select(9,...)
 		if not Seat.Self() or chk and chk~=0 then return f(...) end
 		local opponent,res=Seat.Get(),nil
-		for _,seat in ipairs(Seat.Opponents()) do
+		for _,seat in ipairs(Seat.Others()) do
 			Seat.Set(seat)
 			res=f(...)
 			if not res then break end
@@ -1742,6 +1758,12 @@ local function adjust_helpers()
 	helpers_adjusted=true
 	function Card.IsOwner(c,player) return Seat.IsPlayer(c:GetOwner(),player) end
 	function Card.IsReasonPlayer(c,player) return Seat.IsPlayer(c:GetReasonPlayer(),player) end
+	if Seat.TEAM then
+		-- (see with_allies: the same in the helper files)
+		local not_mine=Auxiliary.imval2
+		function Auxiliary.imval2(e,c) return not_mine(e,c) and Seat.Against(c:GetControler(),e:GetHandlerPlayer()) end
+		function Auxiliary.tgoval(e,re,rp) return Seat.Against(rp,e:GetHandlerPlayer()) end
+	end
 	function Auxiliary.SelectUnselectGroup(g,e,tp,minc,maxc,rescon,chk,...)
 		if fields[Seat.Running()] and (maxc==2 or minc~=maxc) then
 			return select_of_each(select_group,g,e,tp,minc,maxc,rescon,chk,...)
@@ -1790,7 +1812,8 @@ local function by_seat(values)
 		elseif key~=1 or Seat.Get()<ALL then
 			set(key,value)
 		else
-			for _,seat in ipairs(Seat.Opponents()) do values[seat]=own_copy(value) end
+			-- (also for the allies: this is how scripts set back the values of both players)
+			for _,seat in ipairs(Seat.Others()) do values[seat]=own_copy(value) end
 		end
 	end
 	return read,write

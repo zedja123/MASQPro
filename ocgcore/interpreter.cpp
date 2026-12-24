@@ -193,7 +193,10 @@ uint16_t interpreter::own_turn_count(uint32_t reset, uint16_t count) {
 	const bool ends_in_mine = !mine;
 	const auto& table = field->table;
 	// whose turn comes after that of a player; the turns of eliminated players are skipped
+	auto last_ally = table.last_ally;
 	auto next = [&](uint8_t p) {
+		if(table.team)
+			return table.next_turn(p, last_ally);
 		const auto& ring = table.ring;
 		uint8_t i = 0;
 		while(ring.seat[i] != p)
@@ -266,7 +269,7 @@ seat_view interpreter::make_view() {
 	if(!field->is_seat(res.self))
 		res.self = 0;
 	auto is_opponent = [&](lua_Integer p) {
-		return p != res.self && p >= 0 && field->is_seat(static_cast<uint32_t>(p));
+		return p >= 0 && field->is_seat(static_cast<uint32_t>(p)) && field->are_opponents(res.self, static_cast<uint8_t>(p));
 	};
 	if(bound != PLAYER_NONE) {
 		res.opponent = bound;
