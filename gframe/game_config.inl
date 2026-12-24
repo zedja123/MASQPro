@@ -88,7 +88,7 @@ OPTION(float, dpi_scale, 1.f)
 OPTION(epro::path_string, skin, EPRO_TEXT("none"))
 OPTION(std::string, override_ssl_certificate_path, "")
 OPTION_ALIASED(epro::path_string, locale, language, EPRO_TEXT("English"))
-OPTION(bool, scale_background, true)
+OPTION(bool, scale_background, false)
 OPTION(bool, dotted_lines, false)
 OPTION(bool, controller_input, false)
 #if EDOPRO_ANDROID || EDOPRO_IOS
