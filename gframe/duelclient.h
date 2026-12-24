@@ -75,6 +75,7 @@ public:
 		return watching;
 	};
 	static void SwapField();
+	static bool IsHost() { return is_host; }
 	static bool IsConnected() {
 		return !!connect_state;
 	};

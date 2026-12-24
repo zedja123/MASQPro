@@ -1877,6 +1877,7 @@ static void GoBack(const irr::SEvent& event) {
 		{ mainGame->wLinkMarks, BUTTON_MARKERS_OK, false },
 		{ gRanked->window, BUTTON_RANKED_BACK, false },
 		{ gRanked->prompt, BUTTON_RANKED_NOT_NOW, false },
+		{ gRanked->bot_window, BUTTON_SERVER_BOTS_CLOSE, false },
 	};
 	// the last child is drawn on top
 	irr::gui::IGUIElement* top = nullptr;

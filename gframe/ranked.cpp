@@ -15,6 +15,7 @@
 #include <IGUIEditBox.h>
 #include <IGUIEnvironment.h>
 #include <IGUIImage.h>
+#include <IGUIListBox.h>
 #include <IGUIStaticText.h>
 #include <IGUIWindow.h>
 #include <ITexture.h>
@@ -613,6 +614,65 @@ void Ranked::Find(std::string version, std::string cards, std::vector<std::strin
 	Fail(answer);
 }
 
+// What to tell the player about an answer of the bots.
+std::wstring Ranked::BotError(const Answer& answer) {
+	if(answer.status == 401) {
+		SetToken("");
+		return std::wstring{ Str(7160, L"You are no longer signed in.") };
+	}
+	const std::string error = TextOf(answer.body, "error");
+	if(error == "bots_off")
+		return std::wstring{ Str(7209, L"This server has no bots at the moment.") };
+	if(error == "bots_full")
+		return std::wstring{ Str(7210, L"All bots are in duels. Try again later.") };
+	if(error == "room_full")
+		return std::wstring{ Str(7211, L"There is no free place in the room.") };
+	if(error == "deck_refused" || error == "no_such_bot")
+		return std::wstring{ Str(7212, L"This bot has no deck for the rules of the room. Choose another one.") };
+	if(error == "no_bots_here" || error == "not_host")
+		return std::wstring{ Str(7213, L"Bots can't come to this room.") };
+	if(error == "server_down")
+		return std::wstring{ Str(7167, L"The game server is not running. Try again later.") };
+	if(error == "too_many_requests")
+		return std::wstring{ Str(7168, L"Too many attempts. Wait a minute.") };
+	return std::wstring{ Str(7161, L"The service does not answer. Try again later.") };
+}
+
+void Ranked::ListBots(uint32_t room) {
+	const auto answer = Request("GET", epro::format("/v1/bots?room={}", room).data());
+	const auto error = answer.ok() ? std::wstring{} : BotError(answer);
+	std::lock_guard<epro::mutex> lock(mutex);
+	if(bots.room != room)
+		return;
+	bots.busy = false;
+	bots.error = error;
+	const auto list = answer.body.find("bots");
+	if(!answer.ok() || list == answer.body.end() || !list->is_array())
+		return;
+	bots.known = true;
+	bots.list.clear();
+	bots.others = 0;
+	for(const auto& bot : *list) {
+		if(FlagOf(bot, "fits"))
+			bots.list.emplace_back(TextOf(bot, "id"), BufferIO::DecodeUTF8(TextOf(bot, "name")));
+		else
+			++bots.others;
+	}
+}
+
+void Ranked::SendBot(uint32_t room, const std::string& bot) {
+	const nlohmann::json body{ { "room", room }, { "bot", bot } };
+	const auto answer = Request("POST", "/v1/bots", &body);
+	const auto error = answer.ok() ? std::wstring{} : BotError(answer);
+	std::lock_guard<epro::mutex> lock(mutex);
+	if(bots.room != room)
+		return;
+	bots.busy = false;
+	bots.error = error;
+	bots.sent = answer.ok();
+	bots.sent_at = Clock::now();
+}
+
 // ---------------------------------------------------------------- windows
 void Ranked::CreateWindows() {
 	url = GetServiceUrl();
@@ -686,9 +746,32 @@ void Ranked::CreateWindows() {
 	thread = epro::thread(&Ranked::Run, this);
 }
 
+// Later than the others: the button is in the window of the room.
+void Ranked::CreateBotWindow() {
+	auto* env = mainGame->env;
+	const auto Scale = [](auto... args) { return mainGame->Scale(args...); };
+	btnBots = env->addButton(Scale(170, 30, 270, 55), mainGame->wHostPrepare, BUTTON_SERVER_BOTS, Str(7214, L"Add a bot").data());
+	btnBots->setVisible(false);
+	bot_window = env->addWindow(Scale(750, 120, 960, 440), false, Str(7214, L"Add a bot").data());
+	bot_window->getCloseButton()->setVisible(false);
+	bot_window->setVisible(false);
+	lstBots = env->addListBox(Scale(10, 30, 200, 170), bot_window, -1, true);
+	stBots = env->addStaticText(L"", Scale(10, 175, 200, 245), false, true, bot_window);
+	btnAddBot = env->addButton(Scale(10, 250, 200, 280), bot_window, BUTTON_SERVER_BOT_ADD, Str(7215, L"Add to the room").data());
+	env->addButton(Scale(10, 285, 200, 312), bot_window, BUTTON_SERVER_BOTS_CLOSE, Str(7216, L"Close").data());
+}
+
 void Ranked::ResizeWindows() {
 	mainGame->SetCentered(window, false);
 	mainGame->SetCentered(prompt, false);
+}
+
+// Beside the window of the room, which has its size of the moment.
+void Ranked::PlaceBots() {
+	const auto& room = mainGame->wHostPrepare->getAbsolutePosition();
+	const irr::core::vector2di position(room.LowerRightCorner.X, room.UpperLeftCorner.Y);
+	if(bot_window->getRelativePosition().UpperLeftCorner != position)
+		bot_window->setRelativePosition(position);
 }
 
 void Ranked::Open() {
@@ -817,6 +900,44 @@ bool Ranked::OnButton(int id) {
 		mainGame->stQMessage->setText(Str(7176, L"Delete your account? Your name and rating are erased and can't be restored.").data());
 		mainGame->SetCentered(mainGame->wQuery);
 		mainGame->PopupElement(mainGame->wQuery);
+		return true;
+	}
+	case BUTTON_SERVER_BOTS_CLOSE: {
+		mainGame->HideElement(bot_window);
+		return true;
+	}
+	case BUTTON_SERVER_BOTS: {
+		if(bot_window->isVisible()) {
+			mainGame->HideElement(bot_window);
+			return true;
+		}
+		const auto room = mainGame->dInfo.secret.game_id;
+		{
+			std::lock_guard<epro::mutex> lock(mutex);
+			bots = Bots{};
+			bots.room = room;
+			bots.busy = true;
+		}
+		Do([this, room] { ListBots(room); });
+		PlaceBots();
+		Refresh();
+		mainGame->ShowElement(bot_window);
+		return true;
+	}
+	case BUTTON_SERVER_BOT_ADD: {
+		const auto selected = lstBots->getSelected();
+		if(selected < 0 || static_cast<size_t>(selected) >= bot_ids.size())
+			return true;
+		uint32_t room;
+		{
+			std::lock_guard<epro::mutex> lock(mutex);
+			room = bots.room;
+			bots.busy = true;
+			bots.sent = false;
+			bots.error.clear();
+		}
+		Do([this, room, bot = bot_ids[selected]] { SendBot(room, bot); });
+		Refresh();
 		return true;
 	}
 	case BUTTON_RANKED_JOIN: {
@@ -1024,6 +1145,62 @@ void Ranked::RefreshAccount(const State& now) {
 	}
 }
 
+// The button in the room of the player, and the window that it opens.
+void Ranked::RefreshBots(const State& now) {
+	const auto& info = mainGame->dInfo;
+	const bool in_room = mainGame->wHostPrepare->isVisible() && !mainGame->IsFading(mainGame->wHostPrepare) && info.isInLobby
+		&& mainGame->isHostingOnline && DuelClient::IsHost() && info.secret.game_id && info.team1 == 1 && info.team2 == 1;
+	const bool here = in_room && now.phase == State::SIGNED_IN && !now.server_name.empty() && now.server == info.secret.host;
+	if(btnBots->isVisible() != here)
+		btnBots->setVisible(here);
+	if(!bot_window->isVisible() || mainGame->IsFading(bot_window))
+		return;
+	Bots list;
+	{
+		std::lock_guard<epro::mutex> lock(mutex);
+		list = bots;
+	}
+	const bool taken = info.player_type < 2 && *mainGame->stHostPrepDuelist[1 - info.player_type]->getText();
+	// The bot is there, or this is another room or a duel.
+	if(!in_room || list.room != info.secret.game_id || (list.sent && taken)) {
+		mainGame->HideElement(bot_window);
+		return;
+	}
+	PlaceBots();
+	std::vector<std::string> ids;
+	for(const auto& bot : list.list)
+		ids.push_back(bot.first);
+	if(ids != bot_ids) {
+		bot_ids = std::move(ids);
+		lstBots->clear();
+		for(const auto& bot : list.list)
+			lstBots->addItem(bot.second.data());
+	}
+	const bool waiting = list.sent && Clock::now() < list.sent_at + 40s;
+	std::wstring text;
+	if(!list.error.empty())
+		text = list.error;
+	else if(list.busy)
+		text = list.known ? Str(7217, L"Calling the bot...") : Str(7218, L"Looking for bots...");
+	else if(waiting)
+		text = Str(7219, L"The bot is on its way...");
+	else if(list.sent)
+		text = Str(7220, L"The bot did not come. Try again.");
+	else if(taken)
+		text = Str(7221, L"The other place is taken. Free it with X to add a bot.");
+	else if(list.known && list.list.empty())
+		text = Str(7222, L"No bot has a deck for the rules of this room.");
+	else if(lstBots->getSelected() < 0)
+		text = Str(7223, L"Choose the deck that the bot plays.");
+	else if(list.others)
+		text = epro::format(Str(7224, L"{} more have no deck for the rules of this room."), list.others);
+	if(text != stBots->getText())
+		stBots->setText(text.data());
+	const bool can_add = here && !list.busy && !waiting && !taken && lstBots->getSelected() >= 0;
+	if(btnAddBot->isEnabled() != can_add)
+		btnAddBot->setEnabled(can_add);
+}
+
 void Ranked::Refresh() {
 	State now;
 	{
@@ -1037,6 +1214,7 @@ void Ranked::Refresh() {
 	const bool signed_in = now.phase == State::SIGNED_IN;
 	RefreshRankings(now);
 	RefreshAccount(now);
+	RefreshBots(now);
 	const bool can_enter = !now.match.id.empty();
 	std::wstring status = now.error;
 	set(window, signed_in ? Str(7170, L"Ranked") : Str(7179, L"Sign in with Discord"));

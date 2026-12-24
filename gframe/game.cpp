@@ -318,6 +318,7 @@ void Game::Initialize() {
 
 	PopulateGameHostWindows();
 	PopulateAIBotWindow();
+	ranked.CreateBotWindow();
 
 	//img
 	wCardImg = env->addStaticText(L"", Scale(1, 1, 1 + CARD_IMG_WRAPPER_WIDTH, 1 + CARD_IMG_WRAPPER_HEIGHT), true, false, 0, -1, true);
