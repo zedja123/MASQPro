@@ -15,6 +15,7 @@
 #include "../sound_manager.h"
 #include "../game_config.h"
 #include "../game.h"
+#include "../ranked.h"
 #include "../epro_mutex.h"
 #include "../epro_thread.h"
 #include "../utils.h"
@@ -136,6 +137,17 @@ extern "C" {
 	JNIEXPORT void JNICALL Java_io_github_edo9300_edopro_EpNativeActivity_errorDialogReturn(
 		JNIEnv* env, jclass thiz) {
 		error_dialog_returned = true;
+	}
+
+	JNIEXPORT void JNICALL Java_io_github_edo9300_edopro_EpNativeActivity_putSignInLink(
+		JNIEnv* env, jclass thiz, jstring link) {
+		if(porting::app_global && porting::app_global->userData && events) {
+			std::lock_guard<epro::mutex> lock(*queued_messages_mutex);
+			events->emplace_back([text = JstringtoCA(env, link)]() {
+				if(ygo::gRanked)
+					ygo::gRanked->OnSignInLink(text);
+			});
+		}
 	}
 }
 

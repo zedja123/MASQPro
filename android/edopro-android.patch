@@ -1,5 +1,5 @@
 diff --git a/build.gradle b/build.gradle
-index 838eaad..b2a5a55 100644
+index 838eaad..289b652 100644
 --- a/build.gradle
 +++ b/build.gradle
 @@ -1,7 +1,8 @@
@@ -100,7 +100,7 @@ index 977d276..16ad6dc 100644
 -rootProject.name = "EDOPro"
 +rootProject.name = "MASQPro"
 diff --git a/src/main/AndroidManifest.xml b/src/main/AndroidManifest.xml
-index 0bd586a..7a20152 100644
+index 0bd586a..fc185c8 100644
 --- a/src/main/AndroidManifest.xml
 +++ b/src/main/AndroidManifest.xml
 @@ -15,6 +15,7 @@
@@ -111,9 +111,24 @@ index 0bd586a..7a20152 100644
  		android:appCategory="game"
  		android:icon="@mipmap/ic_launcher"
  		android:isGame="true"
-@@ -182,6 +183,11 @@
+@@ -181,7 +182,26 @@
+ 			android:enableOnBackInvokedCallback="false"
  			android:screenOrientation="sensorLandscape"
  			android:theme="@style/AppTheme" />
++		<!-- the browser comes back with this link after the sign-in with Discord -->
++		<activity
++			android:name=".SignInActivity"
++			android:exported="true"
++			android:theme="@android:style/Theme.NoDisplay">
++			<intent-filter>
++				<action android:name="android.intent.action.VIEW" />
++				<category android:name="android.intent.category.DEFAULT" />
++				<category android:name="android.intent.category.BROWSABLE" />
++				<data
++					android:host="signin"
++					android:scheme="masqpro" />
++			</intent-filter>
++		</activity>
  
 +		<!-- starts Mono, for WindBot, before any window; MainActivity does it instead -->
 +		<provider
@@ -298,10 +313,45 @@ index 0000000..82d80a6
 +	}
 +}
 diff --git a/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java b/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java
-index 2e80712..835ded9 100644
+index 2e80712..6c8d10f 100644
 --- a/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java
 +++ b/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java
-@@ -152,7 +152,7 @@ public class EpNativeActivity extends NativeActivity {
+@@ -42,6 +42,11 @@ public class EpNativeActivity extends NativeActivity {
+ 
+ 	public static native void errorDialogReturn();
+ 
++	public static native void putSignInLink(String link);
++
++	/** how many are open in this process: the old one can close after the new one opens */
++	static int open;
++
+ 	private boolean use_windbot;
+ 
+ 	private StorageOperations storage;
+@@ -62,6 +67,7 @@ public class EpNativeActivity extends NativeActivity {
+ 	@SuppressWarnings("deprecation")
+ 	public void onCreate(Bundle savedInstanceState) {
+ 		super.onCreate(savedInstanceState);
++		open++;
+ 		final var ex = Objects.requireNonNull(getIntent().getExtras());
+ 		use_windbot = ex.getBoolean("USE_WINDBOT", true);
+ 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+@@ -81,6 +87,14 @@ public class EpNativeActivity extends NativeActivity {
+ 		getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+ 	}
+ 
++	@Override
++	protected void onNewIntent(Intent intent) {
++		super.onNewIntent(intent);
++		final var link = intent.getData();
++		if (link != null)
++			putSignInLink(link.toString());
++	}
++
+ 	@Override
+ 	protected void onResume() {
+ 		super.onResume();
+@@ -152,7 +166,7 @@ public class EpNativeActivity extends NativeActivity {
  				}
  				case "OPEN_SCRIPT": {
  					final var path = Objects.requireNonNull(intent.getStringExtra("args"));
@@ -310,7 +360,7 @@ index 2e80712..835ded9 100644
  					Uri uri;
  					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && path.startsWith("content://")) {
  						uri = Uri.parse(storage.normalizeUri(path));
-@@ -169,7 +169,7 @@ public class EpNativeActivity extends NativeActivity {
+@@ -169,7 +183,7 @@ public class EpNativeActivity extends NativeActivity {
  				case "SHOW_ERROR_WINDOW": {
  					final var message_context = Objects.requireNonNull(intent.getStringExtra("context"));
  					final var message = Objects.requireNonNull(intent.getStringExtra("message"));
@@ -319,7 +369,7 @@ index 2e80712..835ded9 100644
  					new AlertDialog.Builder(EpNativeActivity.this)
  							.setTitle(message_context)
  							.setMessage(message)
-@@ -186,7 +186,7 @@ public class EpNativeActivity extends NativeActivity {
+@@ -186,7 +200,7 @@ public class EpNativeActivity extends NativeActivity {
  					} else {
  						uri = FileProvider.getUriForFile(context, context.getApplicationContext().getPackageName() + ".provider", new File(path));
  					}
@@ -328,7 +378,7 @@ index 2e80712..835ded9 100644
  					var fileIntent = new Intent(Intent.ACTION_SEND);
  					fileIntent.setType("text/plain");
  					fileIntent.putExtra(Intent.EXTRA_STREAM, uri);
-@@ -201,7 +201,7 @@ public class EpNativeActivity extends NativeActivity {
+@@ -201,7 +215,7 @@ public class EpNativeActivity extends NativeActivity {
  							break;
  						final var EXTERNAL_STORAGE_PROVIDER_AUTHORITY = "com.android.externalstorage.documents";
  						final var DOCUMENT_ID_PRIMARY = "primary";
@@ -337,7 +387,7 @@ index 2e80712..835ded9 100644
  						final var TREE_URI_PRIMARY_ANDROID = DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_PROVIDER_AUTHORITY, DOCUMENT_ID_PRIMARY);
  						final var DOCUMENT_URI_ANDROID_DATA = DocumentsContract.buildDocumentUriUsingTree(TREE_URI_PRIMARY_ANDROID, DOCUMENT_ID_PRIMARY_ANDROID_DATA);
  						Intent documentViewerIntent = new Intent(Intent.ACTION_VIEW)
-@@ -267,10 +267,10 @@ public class EpNativeActivity extends NativeActivity {
+@@ -267,10 +281,10 @@ public class EpNativeActivity extends NativeActivity {
  		try {
  			var file = new File(getFilesDir(), "should_copy_update");
  			if (!file.createNewFile()) {
@@ -350,6 +400,14 @@ index 2e80712..835ded9 100644
  		}
  		var intent = new Intent();
  		intent.putExtra("args", path);
+@@ -417,6 +431,7 @@ public class EpNativeActivity extends NativeActivity {
+ 	@SuppressWarnings("deprecation")
+ 	public void onDestroy() {
+ 		super.onDestroy();
++		open--;
+ 		LocalBroadcastManager.getInstance(this).unregisterReceiver(myReceiver);
+ 	}
+ }
 diff --git a/src/main/java/io.github.edo9300.edopro/MainActivity.java b/src/main/java/io.github.edo9300.edopro/MainActivity.java
 index 8f40740..662b794 100644
 --- a/src/main/java/io.github.edo9300.edopro/MainActivity.java
@@ -626,6 +684,35 @@ index 8f40740..662b794 100644
  				}
  			}
  		} catch (IOException e) {
+diff --git a/src/main/java/io.github.edo9300.edopro/SignInActivity.java b/src/main/java/io.github.edo9300.edopro/SignInActivity.java
+new file mode 100644
+index 0000000..6526f2c
+--- /dev/null
++++ b/src/main/java/io.github.edo9300.edopro/SignInActivity.java
+@@ -0,0 +1,23 @@
++package io.github.edo9300.edopro;
++
++import android.app.Activity;
++import android.content.Intent;
++import android.os.Bundle;
++
++/**
++ * Has no window. The browser opens it with masqpro://signin after the sign-in with Discord, and it brings
++ * the game back. The game checks the link: any page or app can open one.
++ */
++public class SignInActivity extends Activity {
++	@Override
++	protected void onCreate(Bundle savedInstanceState) {
++		super.onCreate(savedInstanceState);
++		if (EpNativeActivity.open > 0) {
++			startActivity(new Intent(this, EpNativeActivity.class).setData(getIntent().getData()));
++		} else {
++			// Android closed the game meanwhile, and the sign-in with it
++			startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
++		}
++		finish();
++	}
++}
 diff --git a/src/main/java/io.github.edo9300.edopro/Tombstone.java b/src/main/java/io.github.edo9300.edopro/Tombstone.java
 new file mode 100644
 index 0000000..36a3792

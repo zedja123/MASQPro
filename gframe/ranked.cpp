@@ -1,3 +1,9 @@
+#include "network.h"
+#if EDOPRO_POSIX
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#endif
 #include <algorithm>
 #include <iterator>
 #include <set>
@@ -71,6 +77,116 @@ struct Ranked::Answer {
 	bool ok() const { return status == 200; }
 };
 
+// A value of the query of an address. The ids and codes of the service need no decoding.
+static std::string QueryValue(const std::string& address, const std::string& key) {
+	auto pos = address.find('?');
+	while(pos != std::string::npos) {
+		++pos;
+		const auto end = address.find('&', pos);
+		const auto part = address.substr(pos, end == std::string::npos ? end : end - pos);
+		if(part.rfind(key + "=", 0) == 0)
+			return part.substr(key.size() + 1);
+		pos = end;
+	}
+	return {};
+}
+
+// Where the browser of this computer brings the code of the sign-in, so that nobody types it. Other computers can't
+// connect to it, and pages that don't know the id of the sign-in get nothing.
+class Ranked::BrowserPort {
+public:
+	BrowserPort() {
+		sockaddr_in address{};
+		address.sin_family = AF_INET;
+		address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+		listener = static_cast<evutil_socket_t>(socket(AF_INET, SOCK_STREAM, 0));
+		if(listener == NO_SOCKET)
+			return;
+		ev_socklen_t length = sizeof(address);
+		if(evutil_make_socket_nonblocking(listener) == 0 && evutil_make_socket_closeonexec(listener) == 0
+		   && bind(listener, reinterpret_cast<sockaddr*>(&address), sizeof(address)) == 0 && listen(listener, 8) == 0
+		   && getsockname(listener, reinterpret_cast<sockaddr*>(&address), &length) == 0)
+			port = ntohs(address.sin_port);
+	}
+	~BrowserPort() {
+		for(const auto& connection : connections)
+			evutil_closesocket(connection.socket);
+		if(listener != NO_SOCKET)
+			evutil_closesocket(listener);
+	}
+	BrowserPort(const BrowserPort&) = delete;
+	BrowserPort& operator=(const BrowserPort&) = delete;
+	// 0: it can't be used
+	uint16_t GetPort() const { return port; }
+	// Returns the code once the browser brought it, and sends the browser to the page next. Does not wait.
+	std::string Read(const std::string& id, const std::string& next) {
+		for(;;) {
+			const auto accepted = static_cast<evutil_socket_t>(accept(listener, nullptr, nullptr));
+			if(accepted == NO_SOCKET)
+				break;
+			if(connections.size() >= 16 || evutil_make_socket_nonblocking(accepted) != 0)
+				evutil_closesocket(accepted);
+			else
+				connections.push_back({ accepted, {}, Clock::now() + 10s });
+		}
+		// Browsers can open connections in advance, so none of them can hold up the others.
+		std::string code;
+		for(auto it = connections.begin(); it != connections.end();) {
+			char buffer[2048];
+			const auto received = recv(it->socket, buffer, sizeof(buffer), 0);
+			if(received > 0)
+				it->text.append(buffer, static_cast<size_t>(received));
+			const bool complete = it->text.find("\r\n\r\n") != std::string::npos;
+			if(complete) {
+				const auto found = ReadRequest(it->text, id);
+				if(!found.empty())
+					code = found;
+				const auto answer = epro::format("HTTP/1.1 {}\r\nContent-Length: 0\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n",
+												 found.empty() ? "404 Not Found" : "302 Found\r\nLocation: " + next);
+				send(it->socket, answer.data(), static_cast<int>(answer.size()), 0);
+#ifdef _WIN32
+				shutdown(it->socket, SD_SEND);
+#else
+				shutdown(it->socket, SHUT_WR);
+#endif
+			}
+			const bool closed = received == 0 || (received < 0 && !IsWaiting(it->socket));
+			if(complete || closed || it->text.size() > 32 * 1024 || Clock::now() >= it->ends) {
+				evutil_closesocket(it->socket);
+				it = connections.erase(it);
+			} else
+				++it;
+		}
+		return code;
+	}
+private:
+	// SOCKET of Windows has no sign, but the type of libevent has one.
+	static constexpr auto NO_SOCKET = static_cast<evutil_socket_t>(EVUTIL_INVALID_SOCKET);
+	struct Connection {
+		evutil_socket_t socket;
+		std::string text;
+		Clock::time_point ends;
+	};
+	static bool IsWaiting(evutil_socket_t socket) {
+		const auto error = evutil_socket_geterror(socket);
+#ifdef _WIN32
+		return error == WSAEWOULDBLOCK;
+#else
+		return error == EAGAIN || error == EWOULDBLOCK || error == EINTR;
+#endif
+	}
+	static std::string ReadRequest(const std::string& text, const std::string& id) {
+		const auto line = text.substr(0, text.find("\r\n"));
+		if(id.empty() || line.rfind("GET /?", 0) != 0)
+			return {};
+		const auto address = line.substr(4, line.find(' ', 4) - 4);
+		return QueryValue(address, "id") == id ? QueryValue(address, "code") : std::string{};
+	}
+	evutil_socket_t listener{ NO_SOCKET };
+	uint16_t port{ 0 };
+	std::vector<Connection> connections;
+};
+
 std::string Ranked::GetServiceUrl() {
 	std::string url = RANKED_SERVICE_URL;
 	for(const auto* config : { &gGameConfig->configs, &gGameConfig->user_configs }) {
@@ -82,6 +198,8 @@ std::string Ranked::GetServiceUrl() {
 		url.pop_back();
 	return url;
 }
+
+Ranked::Ranked() = default;
 
 Ranked::~Ranked() {
 	{
@@ -108,6 +226,8 @@ void Ranked::Run() {
 				state.busy = false;
 			continue;
 		}
+		if(state.phase != State::WAITING_BROWSER)
+			browser_port.reset();
 		if(!wanted_photos.empty()) {
 			const auto key = std::move(wanted_photos.front());
 			wanted_photos.pop_front();
@@ -123,6 +243,13 @@ void Ranked::Run() {
 				Poll();
 				lock.lock();
 			}
+		} else if(browser_port) {
+			cv.wait_for(lock, 50ms);
+			lock.unlock();
+			const auto code = browser_port->Read(attempt_id, url + "/signin/done");
+			if(!code.empty())
+				Do([this, code] { Finish(code); });
+			lock.lock();
 		} else
 			cv.wait(lock);
 	}
@@ -414,8 +541,19 @@ void Ranked::ReadStatus(const nlohmann::json& status) {
 	}
 }
 
-void Ranked::SignIn() {
-	const auto body = nlohmann::json::object();
+void Ranked::SignIn(bool type_code) {
+	auto body = nlohmann::json::object();
+	std::unique_ptr<BrowserPort> port;
+#if EDOPRO_ANDROID
+	// The system pauses the game behind the browser, so the browser opens it again with a link.
+	body["app"] = true;
+#elif !EDOPRO_IOS
+	if(!type_code) {
+		port = std::make_unique<BrowserPort>();
+		if(port->GetPort())
+			body["port"] = port->GetPort();
+	}
+#endif
 	const auto answer = Request("POST", "/v1/signin", &body);
 	const std::string page = TextOf(answer.body, "url");
 	// The address goes to the system: only a page of the web.
@@ -425,7 +563,12 @@ void Ranked::SignIn() {
 	attempt_secret = TextOf(answer.body, "secret");
 	{
 		std::lock_guard<epro::mutex> lock(mutex);
-		state.phase = State::WAITING_CODE;
+		// A service from before this only has the page with the code.
+		const bool automatic = FlagOf(answer.body, "automatic");
+		const bool here = automatic && port && port->GetPort();
+		state.phase = here ? State::WAITING_BROWSER : State::WAITING_CODE;
+		state.app_link = automatic && !here;
+		browser_port = here ? std::move(port) : nullptr;
 	}
 	Utils::SystemOpen(Utils::ToPathString(page), Utils::OPEN_URL);
 }
@@ -437,6 +580,21 @@ void Ranked::Finish(std::string code) {
 		return Fail(answer);
 	SetToken(TextOf(answer.body, "token"));
 	Poll();
+}
+
+void Ranked::OnSignInLink(const std::string& link) {
+	if(url.empty() || link.rfind("masqpro://signin?", 0) != 0)
+		return;
+	Do([this, id = QueryValue(link, "id"), code = QueryValue(link, "code")] {
+		{
+			std::lock_guard<epro::mutex> lock(mutex);
+			if(state.phase != State::WAITING_CODE)
+				return;
+		}
+		// Any page or app can open such a link, so another one does not even use up a try.
+		if(!id.empty() && id == attempt_id)
+			Finish(code);
+	});
 }
 
 void Ranked::Find(std::string version, std::string cards, std::vector<std::string> rankings) {
@@ -595,7 +753,9 @@ bool Ranked::OnButton(int id) {
 		lock.unlock();
 		if(phase == State::SIGNED_OUT) {
 			ebCode->setText(L"");
-			Do([this] { SignIn(); });
+			Do([this] { SignIn(false); });
+		} else if(phase == State::WAITING_BROWSER) {
+			Do([this] { SignIn(true); });
 		} else if(phase == State::WAITING_CODE) {
 			Do([this, code = BufferIO::EncodeUTF8(ebCode->getText())] { Finish(code); });
 		} else if(can_enter) {
@@ -637,9 +797,10 @@ bool Ranked::OnButton(int id) {
 	}
 	case BUTTON_RANKED_SIGN_OUT: {
 		std::unique_lock<epro::mutex> lock(mutex);
-		if(state.phase == State::WAITING_CODE) {
+		if(state.phase != State::SIGNED_IN) {
 			state = State{};
 			lock.unlock();
+			cv.notify_all();
 		} else {
 			lock.unlock();
 			Do([this] {
@@ -882,8 +1043,13 @@ void Ranked::Refresh() {
 	if(!signed_in) {
 		set(stText, now.phase == State::SIGNED_OUT
 			? Str(7177, L"Play on the MASQPro server with your Discord name and photo. Sign in opens your browser, where Discord says who you are.\n\nLAN, duels against the computer, replays and the deck editor need no account.")
+			: now.phase == State::WAITING_BROWSER
+			? Str(7206, L"Sign in with Discord in the browser that opened. MASQPro then continues by itself.\n\nIf the browser can't come back here, use a code instead.")
+			: now.app_link
+			? Str(7207, L"Sign in with Discord in the browser that opened, then choose Open MASQPro there. If it does not open, type the code of that page here:")
 			: Str(7178, L"Sign in with Discord in the browser that opened. The page then shows a code. Type it here:"));
-		set(btnMain, now.phase == State::SIGNED_OUT ? Str(7179, L"Sign in with Discord") : Str(7180, L"Confirm code"));
+		set(btnMain, now.phase == State::SIGNED_OUT ? Str(7179, L"Sign in with Discord")
+			: now.phase == State::WAITING_BROWSER ? Str(7208, L"Use a code instead") : Str(7180, L"Confirm code"));
 		set(btnAccount, Str(7181, L"Cancel"));
 	} else {
 		set(stText, now.known ? Str(7185, L"Best of 3. Leaving a match loses it. The ladder shows players with 10 matches.") : epro::wstringview{});
