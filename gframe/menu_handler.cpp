@@ -584,13 +584,14 @@ bool MenuHandler::OnEvent(const irr::SEvent& event) {
 					break;
 				}
 				case ACTION_UPDATE_PROMPT: {
-					gClientUpdater->StartUpdate(Game::UpdateDownloadBar, mainGame);
+					if(!gClientUpdater->StartUpdate(Game::UpdateDownloadBar, mainGame))
+						break;
 					mainGame->HideElement(mainGame->wMainMenu);
 					mainGame->PopupElement(mainGame->updateWindow);
 					break;
 				}
 				case ACTION_SHOW_CHANGELOG: {
-					Utils::SystemOpen(EPRO_TEXT("https://github.com/edo9300/edopro/releases"), Utils::OPEN_URL);
+					Utils::SystemOpen(EPRO_TEXT("https://github.com/zedja123/MASQPro/releases"), Utils::OPEN_URL);
 					break;
 				}
 				case ACTION_ACKNOWLEDGE_HOST: {

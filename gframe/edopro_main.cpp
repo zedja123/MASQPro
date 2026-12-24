@@ -19,6 +19,9 @@
 #include <signal.h>
 #include <sys/wait.h>
 #endif //EDOPRO_POSIX
+#if EDOPRO_MACOS
+#include "bundled_game.h"
+#endif
 
 namespace ygo {
 
@@ -78,6 +81,9 @@ auto ParseArguments(int argc, epro::path_char* argv[]) {
 
 extern "C" int real_main(int argc, epro::path_char** argv) {
 	ygo::main_thread_id = ygo::Utils::GetCurrThreadId();
+#if EDOPRO_MACOS && defined(UPDATE_URL)
+	MASQPRO_StartUpdatedApp(argv);
+#endif
 #if EDOPRO_POSIX
 	setlocale(LC_CTYPE, "UTF-8");
 	struct sigaction sa;
