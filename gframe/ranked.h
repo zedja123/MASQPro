@@ -8,6 +8,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 #include <nlohmann/json_fwd.hpp>
 #include <rect.h>
@@ -28,6 +29,7 @@ class IGUICheckBox;
 class IGUIComboBox;
 class IGUIEditBox;
 class IGUIImage;
+class IGUIListBox;
 class IGUIStaticText;
 class IGUIWindow;
 }
@@ -48,6 +50,7 @@ public:
 	static bool IsAvailable() { return !GetServiceUrl().empty(); }
 
 	void CreateWindows();
+	void CreateBotWindow();
 	void ResizeWindows();
 	void Update();
 	void Open();
@@ -67,6 +70,7 @@ public:
 
 	irr::gui::IGUIWindow* window{ nullptr };
 	irr::gui::IGUIWindow* prompt{ nullptr };
+	irr::gui::IGUIWindow* bot_window{ nullptr };
 private:
 	using Clock = std::chrono::steady_clock;
 	struct Match {
@@ -111,6 +115,17 @@ private:
 		Clock::time_point wait_until;
 		Match match;
 	};
+	// The bots of the server for the room that this player hosts.
+	struct Bots {
+		uint32_t room{ 0 };
+		bool busy{ false };
+		bool sent{ false }; // a bot is on its way
+		Clock::time_point sent_at;
+		std::wstring error;
+		bool known{ false };
+		std::vector<std::pair<std::string, std::wstring>> list; // id and name, only those with a deck for the room
+		int others{ 0 }; // without one
+	};
 	struct Answer;
 	class BrowserPort;
 	struct Photo {
@@ -133,12 +148,17 @@ private:
 	void Find(std::string version, std::string cards, std::vector<std::string> rankings);
 	void SetToken(std::string new_token);
 	void Fail(const Answer& answer);
+	void ListBots(uint32_t room);
+	void SendBot(uint32_t room, const std::string& bot);
+	std::wstring BotError(const Answer& answer);
 
 	void Join();
 	void Refresh();
 	void RefreshRankings(const State& now);
 	void RefreshDecks();
 	void RefreshAccount(const State& now);
+	void RefreshBots(const State& now);
+	void PlaceBots();
 	void SaveChoice();
 	std::wstring CheckDeck(const Ranking& ranking, const std::wstring& deck) const;
 	bool CanJoin() const;
@@ -150,6 +170,7 @@ private:
 	std::atomic_bool stop{ false };
 	std::atomic_bool quiet{ false }; // in a room or a duel: the state is not urgent
 	State state;
+	Bots bots;
 	bool token_changed{ false };
 	std::string token; // written by the thread, with the mutex
 	std::map<std::string, Photo> photos;
@@ -187,6 +208,11 @@ private:
 	irr::gui::IGUIStaticText* stPrompt{ nullptr };
 	irr::gui::IGUIButton* btnJoin{ nullptr };
 	irr::gui::IGUIButton* btnNotNow{ nullptr };
+	std::vector<std::string> bot_ids; // of the lines of the list
+	irr::gui::IGUIButton* btnBots{ nullptr }; // in the window of the room
+	irr::gui::IGUIListBox* lstBots{ nullptr };
+	irr::gui::IGUIStaticText* stBots{ nullptr };
+	irr::gui::IGUIButton* btnAddBot{ nullptr };
 };
 
 extern Ranked* gRanked;
