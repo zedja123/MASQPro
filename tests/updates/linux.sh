@@ -40,8 +40,8 @@ running || fail 'MASQPro did not start'
 cmp -s "$WORK/expected/MASQPro" "$FOLDER/MASQPro" && fail 'The installed program is already the new one'
 import -window root "$SHOTS/1-question.png"
 # "Yes", at a fixed place of the window
-eval "$(xdotool search --name "Masquerena's Club" getwindowgeometry --shell | tail -n 5)"
-xdotool mousemove $((X + 461)) $((Y + 368)) sleep 1 mousedown 1 sleep 0.2 mouseup 1
+window=$(xdotool search --onlyvisible --name "Masquerena's Club" | tail -n 1)
+xdotool mousemove --window "$window" 461 366 sleep 1 mousedown 1 sleep 0.2 mouseup 1
 sleep 20
 import -window root "$SHOTS/2-updated.png"
 running || fail 'MASQPro did not start again'
