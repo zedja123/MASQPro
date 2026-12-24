@@ -1152,11 +1152,17 @@ void Ranked::RefreshAccount(const State& now) {
 // The button in the room of the player, and the window that it opens.
 void Ranked::RefreshBots(const State& now) {
 	const auto& info = mainGame->dInfo;
+	const bool team = info.HasFieldFlag(DUEL_BOSS); // 2 or 3 players, and the last place is for the boss
 	const bool in_room = mainGame->wHostPrepare->isVisible() && !mainGame->IsFading(mainGame->wHostPrepare) && info.isInLobby
-		&& mainGame->isHostingOnline && DuelClient::IsHost() && info.secret.game_id && info.team1 == 1 && info.team2 == 1;
+		&& mainGame->isHostingOnline && DuelClient::IsHost() && info.secret.game_id && (team || (info.team1 == 1 && info.team2 == 1));
 	const bool here = in_room && now.phase == State::SIGNED_IN && !now.server_name.empty() && now.server == info.secret.host;
 	if(btnBots->isVisible() != here)
 		btnBots->setVisible(here);
+	const auto title = team ? Str(7236, L"Choose a boss") : Str(7214, L"Add a bot");
+	for(auto* element : std::initializer_list<irr::gui::IGUIElement*>{ btnBots, bot_window }) {
+		if(title != element->getText())
+			element->setText(title.data());
+	}
 	if(!bot_window->isVisible() || mainGame->IsFading(bot_window))
 		return;
 	Bots list;
@@ -1164,7 +1170,8 @@ void Ranked::RefreshBots(const State& now) {
 		std::lock_guard<epro::mutex> lock(mutex);
 		list = bots;
 	}
-	const bool taken = info.player_type < 2 && *mainGame->stHostPrepDuelist[1 - info.player_type]->getText();
+	const auto place = team ? info.team1 - 1 : 1 - info.player_type;
+	const bool taken = place >= 0 && *mainGame->stHostPrepDuelist[place]->getText();
 	// The bot is there, or this is another room or a duel.
 	if(!in_room || list.room != info.secret.game_id || (list.sent && taken)) {
 		mainGame->HideElement(bot_window);
@@ -1187,18 +1194,20 @@ void Ranked::RefreshBots(const State& now) {
 	else if(list.busy)
 		text = list.known ? Str(7217, L"Calling the bot...") : Str(7218, L"Looking for bots...");
 	else if(waiting)
-		text = Str(7219, L"The bot is on its way...");
+		text = team ? Str(7237, L"The boss is on its way...") : Str(7219, L"The bot is on its way...");
 	else if(list.sent)
 		text = Str(7220, L"The bot did not come. Try again.");
 	else if(taken)
 		text = Str(7221, L"The other place is taken. Free it with X to add a bot.");
+	else if(team && list.known && list.list.empty())
+		text = Str(7238, L"This server has no boss at the moment.");
 	else if(list.known && list.list.empty())
 		text = Str(7222, L"No bot has a deck for the rules of this room.");
 	else if(lstBots->getSelected() < 0)
-		text = list.boss_away ? Str(7227, L"For a boss, the room needs a ban list, only official cards and the usual rules.")
+		text = team ? Str(7239, L"Choose who you duel against. Everyone in the room must be ready to start.") : list.boss_away ? Str(7227, L"For a boss, the room needs a ban list, only official cards and the usual rules.")
 			: Str(7223, L"Choose the deck that the bot plays.");
 	else if(static_cast<size_t>(lstBots->getSelected()) < list.list.size() && list.list[lstBots->getSelected()].boss)
-		text = Str(7226, L"You go first. The rules of the boss are on its Skill card, and the ban list does not limit it.");
+		text = team ? Str(7240, L"A player goes first, and the boss has a turn after each of you. Its rules are on its Skill card. It has 8000 LP for each player.") : Str(7226, L"You go first. The rules of the boss are on its Skill card, and the ban list does not limit it.");
 	else if(list.others)
 		text = epro::format(Str(7224, L"{} more have no deck for the rules of this room."), list.others);
 	if(text != stBots->getText())

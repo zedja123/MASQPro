@@ -52,6 +52,9 @@ LUA_STATIC_FUNCTION(AddCard) {
 		if(location == LOCATION_EXTRA && (position == 0 || (pcard->data.type & TYPE_PENDULUM) == 0))
 			position = POS_FACEDOWN_DEFENSE;
 		pcard->sendto_param.position = position;
+		// puzzles can number the cards of a Deck: 16 is no random place there
+		if(location == LOCATION_DECK && sequence > 1)
+			sequence = 2;
 		bool pzone = false;
 		if(location == LOCATION_PZONE) {
 			location = LOCATION_SZONE;

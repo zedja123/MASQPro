@@ -459,6 +459,7 @@
 #define DUEL_MODE_GENESYS_FORB (TYPE_PENDULUM | TYPE_LINK)
 /* MASQPro Domain: each player has a Deck Master in the Deck Master Zone. */
 #define DUEL_DOMAIN            0x2000000000ULL
+#define DUEL_BOSS              0x8000000000ULL // with 3 or 4 players: all of them against the second one
 #define DUEL_MODE_DOMAIN       (DUEL_MODE_MR5 | DUEL_DOMAIN)
 #define DUEL_MODE_DOMAIN_FORB  0
 

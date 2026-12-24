@@ -275,6 +275,13 @@ catch(...) { what = def; }
 				cscg.info.team2 = 0;
 				cscg.info.best_of = 1;
 			}
+			// Against a boss, who takes the last place of the room
+			if(const auto players = mainGame->GetBossPlayers(); players > 0) {
+				cscg.info.team1 = players > 1 ? players + 1 : 1;
+				cscg.info.team2 = players > 1 ? 0 : 1;
+				if(players > 1)
+					cscg.info.duel_flag_high |= static_cast<uint32_t>((DUEL_MULTIPLAYER | DUEL_BOSS) >> 32);
+			}
 			if(mainGame->btnRelayMode->isPressed())
 				cscg.info.duel_flag_low |= DUEL_RELAY;
 			if(cscg.info.no_shuffle_deck)
@@ -805,7 +812,7 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		if(mainGame->dInfo.compat_mode)
 			str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1227), gDataManager->GetSysString(1244 + pkt.info.mode)));
 		else if(pkt.info.team2 == 0) {
-			str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1227), Game::GetPlayersText(pkt.info.team1)));
+			str.append(epro::format(L"{}{}\n", gDataManager->GetSysString(1227), (params & DUEL_BOSS) ? Game::GetBossText(pkt.info.team1 - 1) : Game::GetPlayersText(pkt.info.team1)));
 		} else {
 			str.append(epro::format(L"{}{} {}{}\n", gDataManager->GetSysString(1227), gDataManager->GetSysString(1381), mainGame->dInfo.best_of, mainGame->dInfo.isRelay ? L" Relay" : L""));
 		}
@@ -927,9 +934,11 @@ void DuelClient::HandleSTOCPacketLanAsync(const std::vector<uint8_t>& data) {
 		for(int i = 0; i < pkt.info.team1; i++) {
 			mainGame->chkHostPrepReady[i]->setVisible(true);
 			mainGame->stHostPrepDuelist[i]->setVisible(true);
-			mainGame->btnHostPrepKick[i]->setRelativePosition(mainGame->Scale<irr::s32>(10, 65 + i * 25, 30, 85 + i * 25));
-			mainGame->stHostPrepDuelist[i]->setRelativePosition(mainGame->Scale<irr::s32>(40, 65 + i * 25, 240, 85 + i * 25));
-			mainGame->chkHostPrepReady[i]->setRelativePosition(mainGame->Scale<irr::s32>(250, 65 + i * 25, 270, 85 + i * 25));
+			// the place of a boss is below those of the players, like the other team
+			const int y = 65 + i * 25 + ((params & DUEL_BOSS) && i == pkt.info.team1 - 1 ? 10 : 0);
+			mainGame->btnHostPrepKick[i]->setRelativePosition(mainGame->Scale<irr::s32>(10, y, 30, y + 20));
+			mainGame->stHostPrepDuelist[i]->setRelativePosition(mainGame->Scale<irr::s32>(40, y, 240, y + 20));
+			mainGame->chkHostPrepReady[i]->setRelativePosition(mainGame->Scale<irr::s32>(250, y, 270, y + 20));
 		}
 		for(int i = pkt.info.team1; i < pkt.info.team1 + pkt.info.team2; i++) {
 			mainGame->chkHostPrepReady[i]->setVisible(true);
@@ -1395,6 +1404,11 @@ static ClientCard* GetCommandCard(uint8_t con, uint8_t loc, uint32_t seq, uint32
 // one for an opponent, who is named if there is more than one.
 template<typename T>
 static std::wstring PlayerString(uint32_t string_id, uint8_t player, T value) {
+	if(mainGame->dInfo.IsAlly(player)) {
+		const auto id = 7230 + (string_id - 1611) / 2;
+		static constexpr epro::wstringview english[]{ L"[{}] drew {} card(s)"sv, L"[{}] took {} damage"sv, L"[{}] gained {} LP"sv };
+		return epro::format(gDataManager->HasSysString(id) ? gDataManager->GetSysString(id) : english[id - 7230], mainGame->dInfo.GetName(player), value);
+	}
 	auto text = epro::sprintf(gDataManager->GetSysString(string_id + (player == 0 ? 0 : 1)), value);
 	if(player == 0 || !mainGame->dInfo.isMultiplayer)
 		return text;
@@ -1434,6 +1448,7 @@ static void StartMultiplayerDuel(const uint8_t* pbuf) {
 		dInfo.seats[view] = player.seat;
 		dInfo.positions[view] = player.position;
 		dInfo.lp[view] = player.lp;
+		dInfo.start_lp[view] = player.lp > 0 ? player.lp : 8000;
 		dInfo.strLP[view] = epro::to_wstring(player.lp);
 	}
 	dInfo.front_view = dInfo.DefaultFrontView();
@@ -1689,7 +1704,10 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		}
 		case HINT_OPSELECTED: {
 			std::wstring text(epro::format(gDataManager->GetSysString(player == 0 ? 1510 : 1512), gDataManager->GetDesc(data, mainGame->dInfo.compat_mode)));
-			if(mainGame->dInfo.isMultiplayer && player != 0)
+			if(mainGame->dInfo.IsAlly(player))
+				text = epro::format(gDataManager->HasSysString(7233) ? gDataManager->GetSysString(7233) : L"[{}] chose: [{}]"sv,
+					mainGame->dInfo.GetName(player), gDataManager->GetDesc(data, mainGame->dInfo.compat_mode));
+			else if(mainGame->dInfo.isMultiplayer && player != 0)
 				text = epro::format(L"[{}] {}", mainGame->dInfo.GetName(player), text);
 			std::unique_lock<epro::mutex> lock(mainGame->gMutex);
 			mainGame->AddLog(text);
@@ -1954,7 +1972,18 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 		mainGame->dInfo.vic_string = L"";
 		mainGame->showcardcode = 3;
 		std::wstring formatted_string = L"";
-		if(mainGame->dInfo.isMultiplayer) {
+		if(mainGame->dInfo.IsTeamAgainstBoss()) {
+			// 0: the players, 1: the boss
+			if(player != PLAYER_NONE) {
+				const bool boss_wins = player == 1;
+				mainGame->showcardcode = boss_wins == mainGame->dInfo.IsBoss(0) ? 1 : 2;
+				if(boss_wins)
+					mainGame->dInfo.vic_string = gDataManager->HasSysString(7235) ? gDataManager->GetSysString(7235) : L"The boss wins the Duel"sv;
+				else
+					mainGame->dInfo.vic_string = gDataManager->HasSysString(7234) ? gDataManager->GetSysString(7234) : L"The boss is defeated"sv;
+				mainGame->AddLog(mainGame->dInfo.vic_string);
+			}
+		} else if(mainGame->dInfo.isMultiplayer) {
 			if(player != PLAYER_NONE) {
 				player = mainGame->LocalPlayer(player);
 				mainGame->showcardcode = player == 0 ? 1 : 2;

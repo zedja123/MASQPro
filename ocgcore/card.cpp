@@ -3121,7 +3121,7 @@ int32_t card::check_unique_code(card* pcard) {
 void card::get_unique_target(card_set* cset, uint8_t controler, card* icard) {
 	cset->clear();
 	for(auto seat : pduel->game_field->seats()) {
-		if(!unique_pos[seat != controler])
+		if(!pduel->game_field->range_of(controler, seat, unique_pos[0], unique_pos[1]))
 			continue;
 		const auto& player = pduel->game_field->player[seat];
 		if(unique_location & LOCATION_MZONE) {
