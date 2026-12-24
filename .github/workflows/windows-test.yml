@@ -104,6 +104,7 @@ jobs:
         sparse-checkout: |
           installer
           tests/domain/client
+          tests/windows
     - uses: actions/download-artifact@v4
       with:
         name: ${{ inputs.release && 'MASQPro-release' || 'MASQPro-test' }}
@@ -225,6 +226,8 @@ jobs:
         Stop-Process $p
     - name: Cards in a Domain duel with 4 players
       run: ./tests/domain/client/windows_cards.ps1
+    - name: Windows for bots and bosses
+      run: ./tests/windows/windows_bots.ps1
     - name: Keep the log
       if: always()
       run: Copy-Item C:\MASQPro\*.log shots -ErrorAction SilentlyContinue
