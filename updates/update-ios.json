@@ -1,4 +1,10 @@
 {
-    "version":  "1.0.18",
-    "files":  []
+    "version": "1.0.20",
+    "files": [
+        {
+            "md5": "0678a352692f5c85301fd84a20277d4a",
+            "url": "https://github.com/zedja123/MASQPro/releases/download/1.0.20/MASQPro-ios.ipa",
+            "name": "MASQPro-ios.ipa"
+        }
+    ]
 }
