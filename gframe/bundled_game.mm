@@ -66,11 +66,6 @@ std::string MASQPRO_GetUpdatedApp() {
 		app = [app stringByStandardizingPath];
 		if(![files isExecutableFileAtPath:[app stringByAppendingString:@UPDATED_APP_PROGRAM]])
 			return {};
-		// If this is already that app, its Info.plist can still name another version than the program. Without this
-		// check it would start itself again without end.
-		NSString* running = [[NSBundle mainBundle] bundlePath];
-		if([[running stringByResolvingSymlinksInPath] isEqualToString:[app stringByResolvingSymlinksInPath]])
-			return {};
 		NSDictionary* info = [NSDictionary dictionaryWithContentsOfFile:[app stringByAppendingPathComponent:@"Contents/Info.plist"]];
 		NSString* version = [info objectForKey:@"CFBundleShortVersionString"];
 		if(version == nil || [version compare:@MASQPRO_VERSION_STRING options:NSNumericSearch] != NSOrderedDescending)
@@ -83,6 +78,14 @@ void MASQPRO_StartUpdatedApp(char* argv[]) {
 	const auto app = MASQPRO_GetUpdatedApp();
 	if(app.empty())
 		return;
+	// If this is already that app, its Info.plist can still name another version than the program. Without this
+	// check it would start itself again without end.
+	@autoreleasepool {
+		NSString* running = [[[NSBundle mainBundle] bundlePath] stringByResolvingSymlinksInPath];
+		NSString* updated = [[NSString stringWithUTF8String:app.data()] stringByResolvingSymlinksInPath];
+		if([running isEqualToString:updated])
+			return;
+	}
 	const auto program = app + UPDATED_APP_PROGRAM;
 	argv[0] = const_cast<char*>(program.data());
 	execv(program.data(), argv);
