@@ -652,9 +652,13 @@ void Ranked::ListBots(uint32_t room) {
 	bots.known = true;
 	bots.list.clear();
 	bots.others = 0;
+	bots.boss_away = false;
 	for(const auto& bot : *list) {
+		const bool boss = FlagOf(bot, "boss");
 		if(FlagOf(bot, "fits"))
-			bots.list.emplace_back(TextOf(bot, "id"), BufferIO::DecodeUTF8(TextOf(bot, "name")));
+			bots.list.push_back({ TextOf(bot, "id"), BufferIO::DecodeUTF8(TextOf(bot, "name")), boss });
+		else if(boss)
+			bots.boss_away = true;
 		else
 			++bots.others;
 	}
@@ -1169,12 +1173,12 @@ void Ranked::RefreshBots(const State& now) {
 	PlaceBots();
 	std::vector<std::string> ids;
 	for(const auto& bot : list.list)
-		ids.push_back(bot.first);
+		ids.push_back(bot.id);
 	if(ids != bot_ids) {
 		bot_ids = std::move(ids);
 		lstBots->clear();
 		for(const auto& bot : list.list)
-			lstBots->addItem(bot.second.data());
+			lstBots->addItem(bot.boss ? epro::format(Str(7225, L"Boss: {}"), bot.name).data() : bot.name.data());
 	}
 	const bool waiting = list.sent && Clock::now() < list.sent_at + 40s;
 	std::wstring text;
@@ -1191,7 +1195,10 @@ void Ranked::RefreshBots(const State& now) {
 	else if(list.known && list.list.empty())
 		text = Str(7222, L"No bot has a deck for the rules of this room.");
 	else if(lstBots->getSelected() < 0)
-		text = Str(7223, L"Choose the deck that the bot plays.");
+		text = list.boss_away ? Str(7227, L"For a boss, the room needs a ban list, only official cards and the usual rules.")
+			: Str(7223, L"Choose the deck that the bot plays.");
+	else if(static_cast<size_t>(lstBots->getSelected()) < list.list.size() && list.list[lstBots->getSelected()].boss)
+		text = Str(7226, L"You go first. The rules of the boss are on its Skill card, and the ban list does not limit it.");
 	else if(list.others)
 		text = epro::format(Str(7224, L"{} more have no deck for the rules of this room."), list.others);
 	if(text != stBots->getText())

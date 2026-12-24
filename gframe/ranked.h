@@ -123,7 +123,13 @@ private:
 		Clock::time_point sent_at;
 		std::wstring error;
 		bool known{ false };
-		std::vector<std::pair<std::string, std::wstring>> list; // id and name, only those with a deck for the room
+		struct Bot {
+			std::string id;
+			std::wstring name;
+			bool boss;
+		};
+		std::vector<Bot> list; // only those with a deck for the room
+		bool boss_away{ false }; // there is a boss, but not for the rules of the room
 		int others{ 0 }; // without one
 	};
 	struct Answer;
