@@ -313,7 +313,7 @@ jobs:
         if-no-files-found: error
     - name: Install and start on macOS (Intel)
       if: ${{ !cancelled() && steps.macos.outputs.done }}
-      run: ./installer/macos/test.sh macos/MASQPro-macos.dmg shots
+      run: ./installer/macos/test.sh macos/MASQPro-macos.dmg macos/MASQPro-macos.zip shots
     - uses: actions/upload-artifact@v6
       if: ${{ !cancelled() }}
       with:
@@ -330,7 +330,7 @@ jobs:
       with:
         name: macos
     - name: Install and start
-      run: ./installer/macos/test.sh MASQPro-macos.dmg shots
+      run: ./installer/macos/test.sh MASQPro-macos.dmg MASQPro-macos.zip shots
     - uses: actions/upload-artifact@v6
       if: always()
       with:
