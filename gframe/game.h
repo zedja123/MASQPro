@@ -4,6 +4,7 @@
 #include <unordered_map>
 #include <vector>
 #include <list>
+#include <array>
 #include <atomic>
 #include "materials.h"
 #include "settings_window.h"
@@ -101,13 +102,14 @@ struct DuelInfo {
 	uint16_t time_left[MAX_VIEWS];
 	DiscordWrapper::DiscordSecret secret;
 	bool isReplaySwapped;
-	// 3 or 4 players: every view has a seat of the core (0, 1, 6, 7 in turn
+	// 3 or 4 players, or 4 and a boss: every view has a seat of the core (0, 1, 6, 7, 8 in turn
 	// order) and a place in selfnames. isFirst and isTeam1 stay true.
 	bool isMultiplayer = false;
 	int views = 2;
 	uint8_t seats[MAX_VIEWS]{};
 	uint8_t positions[MAX_VIEWS]{};
 	bool eliminated[MAX_VIEWS]{};
+	int start_lp[MAX_VIEWS]{};
 	uint8_t front_view = 1;
 	uint8_t turn_view = 0;
 	void ClearSeats() {
@@ -121,14 +123,30 @@ struct DuelInfo {
 			eliminated[i] = false;
 		}
 	}
-	// Only Domain has 3 or 4 players. Cards are then shown with their Domain text.
+	// Domain with 3 or 4 players: cards are shown with their Domain text.
 	bool ShowsDomainTexts() const {
-		return isInDuel && isMultiplayer;
+		return isInDuel && isMultiplayer && !IsTeamAgainstBoss();
+	}
+	// 2 to 4 players against a boss, who has the second seat
+	bool IsTeamAgainstBoss() const {
+		return isMultiplayer && HasFieldFlag(DUEL_BOSS);
+	}
+	bool IsBoss(int view) const {
+		return IsTeamAgainstBoss() && seats[view] == 1;
+	}
+	bool IsAlly(int view) const {
+		return view != 0 && IsTeamAgainstBoss() && !IsBoss(0) && !IsBoss(view);
+	}
+	// what a full bar of life points is
+	int StartLP(int view) const {
+		return isMultiplayer ? start_lp[view] : startlp;
 	}
 	// the player sitting in front of a view, or -1 if the seat is empty
 	int OppositeView(int view) const {
 		if(!isMultiplayer)
 			return 1 - view;
+		if(IsTeamAgainstBoss()) // nobody shares the Extra Monster Zones
+			return -1;
 		for(int i = 0; i < views; ++i) {
 			if(seats[i] == 7 - seats[view])
 				return i;
@@ -136,6 +154,10 @@ struct DuelInfo {
 		return -1;
 	}
 	int DefaultFrontView() const {
+		for(int i = 1; i < views; ++i) {
+			if(IsBoss(i))
+				return i;
+		}
 		const int opposite = OppositeView(0);
 		return opposite < 0 ? 1 : opposite;
 	}
@@ -278,6 +300,9 @@ struct host_creation_panel_elements {
 	irr::gui::IGUIStaticText* stTeamsVersus;
 	// takes the place of the three above with the Domain rule
 	irr::gui::IGUIComboBox* cbDomainPlayers;
+	// a duel against a boss of the server, and its number of players
+	irr::gui::IGUICheckBox* chkBossDuel;
+	irr::gui::IGUIComboBox* cbBossPlayers;
 	irr::gui::IGUIEditBox* ebBestOf;
 	irr::gui::IGUIEditBox* ebOnlineTeam1;
 	irr::gui::IGUIEditBox* ebOnlineTeam2;
@@ -662,9 +687,19 @@ public:
 	// players of the room to host, 2 unless it is an online Domain room for more
 	int GetDomainPlayers() const;
 	static std::wstring GetPlayersText(int count);
+	// players against the boss in the room to host, 0 if it is another room
+	int GetBossPlayers() const;
+	static std::wstring GetBossText(int players);
+	void SetBossDuel(bool boss);
 	void ApplyFormatHostRules(bool rule_changed = false);
 	// "Allowed Cards" as chosen by the player, while a Genesys list fixes it, else -1
 	int allowedBeforeGenesys{ -1 };
+	// the choices of the player that a boss duel fixes, while it does
+	struct {
+		int allowed{ -1 };
+		std::array<std::wstring, 4> numbers;
+		std::array<bool, 4> checks{};
+	} beforeBoss;
 	// WindBot master rule filter; the Genesys rule (index 8) uses the MR5 list,
 	// the Domain rule (index 9) matches no bot.
 	int BotRuleFilter() const;

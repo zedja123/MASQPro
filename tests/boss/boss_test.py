@@ -122,6 +122,16 @@ end""", "place.lua")
 	good &= check(f"{len(places)} cards go to random places of the Deck without a shuffle",
 	              len({x[0] for x in places}) > 10 and all(0 < int(a) < int(n) - 1 and same == "true" for a, n, same in places), places)
 
+	# Hosts and puzzles can number the cards of a Deck: 16 is no random place there.
+	numbered = ALL_MAIN[:30]
+	d = Duel(seed=1)
+	for i, c in enumerate(numbered):
+		d.add(c, 0, "deck", seq=i)
+	d.lua("".join(f"Debug.AddCard({c},1,1,LOCATION_DECK,{i},POS_FACEDOWN_DEFENSE)\n" for i, c in enumerate(numbered)))
+	want = [numbered[1], numbered[0], *numbered[2:]]
+	decks = [[c["code"] for c in sorted(d.state()[p, "deck"], key=lambda c: c["seq"])] for p in (0, 1)]
+	good &= check("cards with numbers keep their order when a duel is set up", decks == [want, want], decks)
+
 	# Draws until there are 5 cards.
 	hands = {}
 	def at(d, turn, first, m):

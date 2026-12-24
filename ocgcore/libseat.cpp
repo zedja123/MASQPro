@@ -27,6 +27,9 @@ uint8_t scriptlib::decode_player(duel* pduel, lua_Integer value) {
 		view.touched |= seat_view::HARD;
 		if(view.bound())
 			return view.opponent;
+		// against a boss there is only one
+		if(field->table.team && view.self != seat_table::BOSS)
+			return seat_table::BOSS;
 		// seats.lua resolves these cases before the function is called
 		lua_Debug ar{};
 		const char* name = "?";
@@ -34,7 +37,7 @@ uint8_t scriptlib::decode_player(duel* pduel, lua_Integer value) {
 			name = ar.name;
 		char buffer[128];
 		pduel->handle_message(interpreter::format_to(buffer, "Seat: %s was called for \"your opponent\" with no opponent chosen", name), OCG_LOG_TYPE_ERROR);
-		return field->next_seat(view.self);
+		return field->next_opponent(view.self);
 	}
 	if(value >= seat_view::SEAT_NUMBER_BASE && field->is_seat(static_cast<uint32_t>(value - seat_view::SEAT_NUMBER_BASE)))
 		return static_cast<uint8_t>(value - seat_view::SEAT_NUMBER_BASE);
@@ -56,7 +59,7 @@ lua_Integer scriptlib::encode_player(duel* pduel, uint32_t seat) {
 }
 
 lua_Integer scriptlib::show_player_value(duel* pduel, lua_Integer value) {
-	const auto player = encode_player(pduel, static_cast<uint32_t>(value) & 7);
+	const auto player = encode_player(pduel, static_cast<uint32_t>(value) & seat_view::PLAYER_SEAT);
 	if(static_cast<uint32_t>(value) & seat_view::PLAYER_MASK)
 		return player == 0 ? 1 : 2;
 	return player;
@@ -84,12 +87,12 @@ namespace LUA_NAMESPACE {
 
 using namespace scriptlib;
 
-int32_t push_seats(lua_State* L, const field* game_field, uint8_t first, bool include_first) {
+int32_t push_seats(lua_State* L, const field* game_field, uint8_t first, bool include_first, bool include_allies) {
 	lua_createtable(L, 4, 0);
 	int32_t n = 0;
 	uint8_t seat = first;
 	for(uint8_t i = 0, count = game_field->seats_from(first); i < count; ++i, seat = game_field->next_seat(seat)) {
-		if(i == 0 && !include_first)
+		if((i == 0 && !include_first) || (!include_allies && game_field->table.are_allies(first, seat)))
 			continue;
 		lua_pushinteger(L, seat);
 		lua_rawseti(L, -2, ++n);
@@ -126,11 +129,30 @@ LUA_STATIC_FUNCTION(Touch) {
 }
 // Seat.Opponents(): the opponents of "me", in turn order
 LUA_STATIC_FUNCTION(Opponents) {
-	return push_seats(L, pduel->game_field, pduel->lua->view.self, false);
+	return push_seats(L, pduel->game_field, pduel->lua->view.self, false, false);
 }
-// Seat.Players(): "me" and the opponents, in turn order
+// Seat.Others(): everyone but "me", in turn order: the opponents, and the allies in a boss duel
+LUA_STATIC_FUNCTION(Others) {
+	return push_seats(L, pduel->game_field, pduel->lua->view.self, false, true);
+}
+// Seat.Against(player, player): whether the two numbers used by a script are those of opponents
+LUA_STATIC_FUNCTION(Against) {
+	const auto* field = pduel->game_field;
+	if(!lua_isinteger(L, 1) || !lua_isinteger(L, 2)) {	// (the owner of an effect is a card)
+		lua_pushboolean(L, !lua_compare(L, 1, 2, LUA_OPEQ));
+		return 1;
+	}
+	const auto first = lua_get<lua_Integer>(L, 1), second = lua_get<lua_Integer>(L, 2);
+	const auto p = decode_player(pduel, first), q = decode_player(pduel, second);
+	if(field->is_seat(p) && field->is_seat(q))
+		lua_pushboolean(L, field->are_opponents(p, q));
+	else
+		lua_pushboolean(L, first != second);
+	return 1;
+}
+// Seat.Players(): "me" and all the others, in turn order
 LUA_STATIC_FUNCTION(Players) {
-	return push_seats(L, pduel->game_field, pduel->lua->view.self, true);
+	return push_seats(L, pduel->game_field, pduel->lua->view.self, true, true);
 }
 // Seat.Lost(): seats that lost by the effect of a card
 LUA_STATIC_FUNCTION(Lost) {
@@ -186,7 +208,7 @@ LUA_STATIC_FUNCTION(Ask) {
 	uint32_t options = 0, narrowed = 0;
 	if(lua_istable(L, 1)) {
 		for(lua_Integer i = 1; lua_rawgeti(L, 1, i) == LUA_TNUMBER; ++i, lua_pop(L, 1))
-			narrowed |= 1u << (lua_tointeger(L, -1) & 0x7);
+			narrowed |= 1u << (lua_tointeger(L, -1) & 0xf);
 		lua_pop(L, 1);
 	}
 	if(const auto* ch = field->chain_of(view.source); ch)
@@ -217,8 +239,10 @@ LUA_STATIC_FUNCTION(AskFor) {
 		return 1;
 	}
 	auto options = field->opponents_mask(seat);
-	if(lua_gettop(L) > 1)
-		options = (options | (1u << seat)) & ~(1u << (lua_get<uint8_t>(L, 2) & 0x7));
+	if(lua_gettop(L) > 1) {
+		const auto other = static_cast<uint8_t>(lua_get<uint8_t>(L, 2) & 0xf);
+		options = field->table.team ? field->opponents_mask(other) : (options | (1u << seat)) & ~(1u << other);
+	}
 	field->emplace_process<Processors::SelectOpponent>(seat, options);
 	return yieldk({
 		lua_pushinteger(L, pduel->game_field->returns.at<uint8_t>(0));
@@ -308,6 +332,8 @@ void scriptlib::push_seat_lib(lua_State* L) {
 	lua_setfield(L, -2, "LAZY");
 	lua_pushinteger(L, seat_view::NOBODY);
 	lua_setfield(L, -2, "NOBODY");
+	lua_pushboolean(L, lua_get<duel*>(L)->game_field->table.team);
+	lua_setfield(L, -2, "TEAM");
 	lua_createtable(L, 0, 0);
 	lua_setfield(L, -2, "ByFunction");
 	lua_setglobal(L, "Seat");

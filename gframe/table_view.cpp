@@ -27,6 +27,7 @@ static constexpr int BOARD_WIDTH = 176;
 static constexpr int BOARD_Y = 8;
 static constexpr int BOARD_HEIGHT = 196;
 static constexpr int BOARD_GAP = 8;
+static constexpr int BOARD_HEIGHT_OF_THREE = 186; // 4 players against a boss: the third board ends above the chat
 static constexpr int BOARD_COLUMNS = 7;
 static constexpr int PADDING = 3;
 static constexpr int NAME_Y = 3;
@@ -58,8 +59,9 @@ bool Game::GetSideBoardRect(int view, irr::core::recti& rect) const {
 		if(!dInfo.IsVisible(i))
 			++place;
 	}
-	const int y = BOARD_Y + place * (BOARD_HEIGHT + BOARD_GAP);
-	rect = Resize(BOARD_X, y, BOARD_X + BOARD_WIDTH, y + BOARD_HEIGHT);
+	const int height = dInfo.views > 4 ? BOARD_HEIGHT_OF_THREE : BOARD_HEIGHT;
+	const int y = BOARD_Y + place * (height + BOARD_GAP);
+	rect = Resize(BOARD_X, y, BOARD_X + BOARD_WIDTH, y + height);
 	return true;
 }
 // The zones have the same order as those of the opponent on the big field.
@@ -251,10 +253,10 @@ void Game::DrawSideBoard(int view) {
 
 	const auto lp_line = Line(LP_Y, LP_HEIGHT);
 	driver->draw2DRectangle(0xff202020, lp_line);
-	if(dInfo.lp[view] > 0 && dInfo.startlp > 0) {
+	if(dInfo.lp[view] > 0 && dInfo.StartLP(view) > 0) {
 		auto lp_bar = lp_line;
 		lp_bar.LowerRightCorner.X = lp_bar.UpperLeftCorner.X
-			+ static_cast<irr::s32>(lp_line.getWidth() * std::min(1.0, dInfo.lp[view] / static_cast<double>(dInfo.startlp)));
+			+ static_cast<irr::s32>(lp_line.getWidth() * std::min(1.0, dInfo.lp[view] / static_cast<double>(dInfo.StartLP(view))));
 		driver->draw2DRectangle(lp_bar, skin::LPBAR_2_TOP_LEFT_VAL, skin::LPBAR_2_TOP_RIGHT_VAL, skin::LPBAR_2_BOTTOM_LEFT_VAL, skin::LPBAR_2_BOTTOM_RIGHT_VAL);
 	}
 	driver->draw2DRectangleOutline(lp_line, BOARD_OUTLINE);

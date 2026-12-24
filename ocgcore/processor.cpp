@@ -344,7 +344,7 @@ bool field::process(Processors::PhaseEvent& arg) {
 			if(!acts_now(pid))
 				continue;
 			uint8_t tp = infos.turn_player;
-			if(!(((peffect->reset_flag & RESET_SELF_TURN) && pid == tp) || ((peffect->reset_flag & RESET_OPPO_TURN) && pid != tp)))
+			if(!(((peffect->reset_flag & RESET_SELF_TURN) && pid == tp) || ((peffect->reset_flag & RESET_OPPO_TURN) && are_opponents(pid, tp))))
 				continue;
 			if(peffect->reset_count != 1)
 				continue;
@@ -3454,7 +3454,7 @@ bool field::process(Processors::Turn& arg) {
 	}
 	case 3: {
 		// Draw, new ruling
-		if(is_flag(DUEL_1ST_TURN_DRAW) || (infos.turn_id > 1) || table.multi) {
+		if(is_flag(DUEL_1ST_TURN_DRAW) || (infos.turn_id > 1) || (table.multi && !table.team)) {
 			int32_t count = get_draw_count(infos.turn_player);
 			if(count > 0 && is_flag(DUEL_DRAW_UNTIL_5)) {
 				count = std::max<int32_t>(static_cast<int32_t>(5 - player[turn_player].list_hand.size()), count);
@@ -3694,8 +3694,11 @@ bool field::process(Processors::Turn& arg) {
 		core.quick_f_chain.clear();
 		core.delayed_quick_tmp.clear();
 		arg.step = Processors::restart;
-		pass_skipped_turns(arg.turn_player, next_seat(arg.turn_player));
-		arg.turn_player = next_seat(arg.turn_player);
+		auto last_ally = table.last_ally;
+		const auto next_player = table.next_turn(arg.turn_player, last_ally);
+		pass_skipped_turns(arg.turn_player, next_player);
+		table.last_ally = last_ally;
+		arg.turn_player = next_player;
 		return FALSE;
 	}
 	}
@@ -3987,7 +3990,7 @@ bool field::process(Processors::AddChain& arg) {
 				core.spsummon_rst = true;
 				set_spsummon_counter(clit.triggering_player, true, true);
 				if(clit.opinfos[0x200].op_player == PLAYER_ALL)
-					set_spsummon_counter(next_seat(clit.triggering_player), true, true);
+					set_spsummon_counter(next_opponent(clit.triggering_player), true, true);
 			}
 			if(is_flag(DUEL_SPSUMMON_ONCE_OLD_NEGATE) && (core.global_flag & GLOBALFLAG_SPSUMMON_ONCE)) {
 				auto& optarget = clit.opinfos[0x200];
@@ -4001,8 +4004,8 @@ bool field::process(Processors::AddChain& arg) {
 						}
 						++opit;
 						if((*opit)->spsummon_code) {
-							++core.spsummon_once_map[next_seat(sumplayer)][(*opit)->spsummon_code];
-							++core.spsummon_once_map_rst[next_seat(sumplayer)][(*opit)->spsummon_code];
+							++core.spsummon_once_map[next_opponent(sumplayer)][(*opit)->spsummon_code];
+							++core.spsummon_once_map_rst[next_opponent(sumplayer)][(*opit)->spsummon_code];
 						}
 					} else {
 						uint32_t sumplayer = clit.triggering_player;
@@ -4010,7 +4013,7 @@ bool field::process(Processors::AddChain& arg) {
 						// in the case of CATEGORY_SPECIAL_SUMMON(with EFFECT_FLAG_CARD_TARGET), op_player=0x10
 						// indecates that it is the opponent that special summons the target monsters
 						if(peffect->is_flag(EFFECT_FLAG_CARD_TARGET) && optarget.op_player == 0x10)
-							sumplayer = next_seat(sumplayer);
+							sumplayer = next_opponent(sumplayer);
 						for(auto& pcard : optarget.op_cards->container) {
 							if(pcard->spsummon_code) {
 								++core.spsummon_once_map[sumplayer][pcard->spsummon_code];
@@ -4355,8 +4358,8 @@ bool field::process(Processors::SolveChain& arg) {
 				if(is_flag(DUEL_CANNOT_SUMMON_OATH_OLD)) {
 					if(core.spsummon_state_count_tmp[cait->triggering_player] == core.spsummon_state_count[cait->triggering_player])
 						set_spsummon_counter(cait->triggering_player);
-					if(cait->opinfos[0x200].op_player == PLAYER_ALL && core.spsummon_state_count_tmp[next_seat(cait->triggering_player)] == core.spsummon_state_count[next_seat(cait->triggering_player)])
-						set_spsummon_counter(next_seat(cait->triggering_player));
+					if(cait->opinfos[0x200].op_player == PLAYER_ALL && core.spsummon_state_count_tmp[next_opponent(cait->triggering_player)] == core.spsummon_state_count[next_opponent(cait->triggering_player)])
+						set_spsummon_counter(next_opponent(cait->triggering_player));
 				}
 				if(is_flag(DUEL_CANNOT_SUMMON_OATH_OLD)) {
 					//sometimes it may add twice, only works for once per turn
@@ -4370,19 +4373,19 @@ bool field::process(Processors::SolveChain& arg) {
 									++core.spsummon_once_map[sumplayer][(*opit)->spsummon_code];
 								++opit;
 								if((*opit)->spsummon_code)
-									++core.spsummon_once_map[next_seat(sumplayer)][(*opit)->spsummon_code];
+									++core.spsummon_once_map[next_opponent(sumplayer)][(*opit)->spsummon_code];
 							}
 							auto opit = optarget.op_cards->container.begin();
 							check_card_counter(*opit, ACTIVITY_SPSUMMON, sumplayer);
 							++opit;
-							check_card_counter(*opit, ACTIVITY_SPSUMMON, next_seat(sumplayer));
+							check_card_counter(*opit, ACTIVITY_SPSUMMON, next_opponent(sumplayer));
 						} else {
 							uint32_t sumplayer = cait->triggering_player;
 							// genarally setting op_player is unnecessary when the effect targets cards
 							// in the case of CATEGORY_SPECIAL_SUMMON(with EFFECT_FLAG_CARD_TARGET), op_player=0x10
 							// indecates that it is the opponent that special summons the target monsters
 							if(cait->triggering_effect->is_flag(EFFECT_FLAG_CARD_TARGET) && optarget.op_player == 0x10)
-								sumplayer = next_seat(sumplayer);
+								sumplayer = next_opponent(sumplayer);
 							for(auto& ptarget : optarget.op_cards->container) {
 								if(is_flag(DUEL_SPSUMMON_ONCE_OLD_NEGATE) && (core.global_flag & GLOBALFLAG_SPSUMMON_ONCE) && ptarget->spsummon_code)
 									++core.spsummon_once_map[sumplayer][ptarget->spsummon_code];

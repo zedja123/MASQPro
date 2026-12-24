@@ -73,8 +73,9 @@ bool tevent::operator< (const tevent& rhs) const {
 }
 field::field(duel* _pduel, const OCG_DuelOptions& options, const OCG_MultiplayerOptions* extra) :pduel(_pduel), 
 	player({ { options.team1, options.team2, options.team1, options.team1, options.team1, options.team1,
-		extra ? extra->team3 : options.team1, extra ? extra->team4 : options.team1 } }),
-	table(extra ? extra->players : 2) {
+		extra ? extra->team3 : options.team1, extra ? extra->team4 : options.team1,
+		extra && extra->players > 4 ? extra->team5 : options.team1 } }),
+	table(extra ? extra->players : 2, (options.flags & DUEL_BOSS) != 0) {
 	core.duel_options = options.flags;
 	nil_event.event_code = 0;
 	nil_event.event_cards = nullptr;
@@ -952,7 +953,7 @@ uint32_t field::get_linked_zone(int32_t playerid, bool free, bool actually_linke
 					zones |= (value >> (16 * playerid)) & 0x7f;
 				else if(playerid == peff->get_handler_player())
 					zones |= value & 0x7f;
-				else if(playerid == opponent_of(playerid == peff->get_handler_player() ? next_seat(playerid) : peff->get_handler_player(), peff))
+				else if(playerid == opponent_of(playerid == peff->get_handler_player() ? next_opponent(playerid) : peff->get_handler_player(), peff))
 					zones |= (value >> 16) & 0x7f;
 			}
 		}
@@ -1484,7 +1485,7 @@ void field::add_effect(effect* peffect, uint8_t owner_player) {
 			effects.rechargeable.insert(peffect);
 		if(peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_flag(EFFECT_FLAG_CLIENT_HINT)) {
 			for(auto p : seats()) {
-				if(!((p == owner_player) ? peffect->s_range : peffect->o_range))
+				if(!range_of(owner_player, p, peffect->s_range, peffect->o_range))
 					continue;
 				auto message = pduel->new_message(MSG_PLAYER_HINT);
 				message->write<uint8_t>(p);
@@ -1536,7 +1537,7 @@ void field::remove_effect(effect* peffect) {
 		core.reseted_effects.insert(peffect);
 		if(peffect->is_flag(EFFECT_FLAG_PLAYER_TARGET) && peffect->is_flag(EFFECT_FLAG_CLIENT_HINT)) {
 			for(auto p : seats()) {
-				if(!((p == peffect->effect_owner) ? peffect->s_range : peffect->o_range))
+				if(!range_of(peffect->effect_owner, p, peffect->s_range, peffect->o_range))
 					continue;
 				auto message = pduel->new_message(MSG_PLAYER_HINT);
 				message->write<uint8_t>(p);
@@ -1658,8 +1659,8 @@ void field::filter_affected_cards(effect* peffect, card_set* cset) {
 			cvec.push_back(&player[self].list_main);
 		if(range & LOCATION_EXTRA)
 			cvec.push_back(&player[self].list_extra);
-		range = peffect->o_range;
 		self = next_seat(self);
+		range = static_cast<uint16_t>(range_of(peffect->get_handler_player(), self, peffect->s_range, peffect->o_range));
 	}
 	for(auto& cvit : cvec) {
 		for(auto& pcard : *cvit) {
@@ -1691,8 +1692,8 @@ void field::filter_inrange_cards(effect* peffect, card_set* cset) {
 			cvec.push_back(&player[self].list_main);
 		if(range & LOCATION_EXTRA)
 			cvec.push_back(&player[self].list_extra);
-		range = peffect->o_range;
 		self = next_seat(self);
+		range = static_cast<uint16_t>(range_of(peffect->get_handler_player(), self, peffect->s_range, peffect->o_range));
 	}
 	for(auto& cvit : cvec) {
 		for(auto& pcard : *cvit) {
@@ -2523,7 +2524,7 @@ void field::set_spsummon_counter(uint8_t playerid, bool add, bool chain) {
 		if(is_flag(DUEL_CANNOT_SUMMON_OATH_OLD)) {
 			if(add) {
 				if(peffect->is_available()) {
-					if(((playerid == pcard->current.controler) && peffect->s_range) || ((playerid != pcard->current.controler) && peffect->o_range)) {
+					if(range_of(pcard->current.controler, playerid, peffect->s_range, peffect->o_range)) {
 						++pcard->spsummon_counter[playerid];
 						if(chain)
 							++pcard->spsummon_counter_rst[playerid];
@@ -2535,7 +2536,7 @@ void field::set_spsummon_counter(uint8_t playerid, bool add, bool chain) {
 			}
 		} else {
 			if(peffect->is_available()) {
-				if(((playerid == pcard->current.controler) && peffect->s_range) || ((playerid != pcard->current.controler) && peffect->o_range)) {
+				if(range_of(pcard->current.controler, playerid, peffect->s_range, peffect->o_range)) {
 					++pcard->spsummon_counter[playerid];
 				}
 			}
@@ -2713,10 +2714,7 @@ int32_t field::get_attack_target(card* pcard, card_vector* v, bool chain_attack,
 	uint32_t mcount = 0;
 	core.direct_attack_seats = 0;
 	if(table.multi) {
-		for(auto seat : seats()) {
-			if(seat != p)
-				core.direct_attack_seats |= 1u << seat;
-		}
+		core.direct_attack_seats = opponents_mask(p);
 	}
 	const auto all_opponents = core.direct_attack_seats;
 	for(auto& atarget : *pv) {
@@ -2905,7 +2903,7 @@ int32_t field::is_player_can_discard_deck_as_cost(uint8_t playerid, uint32_t cou
 				|| (table.multi && p != playerid && is_seat(p) && !is_player_can_action(p, EFFECT_CANNOT_REMOVE)))
 				continue;
 		}
-		if((p == playerid && peff->s_range & LOCATION_DECK) || (p != playerid && peff->o_range & LOCATION_DECK))
+		if(range_of(p, playerid, peff->s_range, peff->o_range) & LOCATION_DECK)
 			return FALSE;
 	}
 	return TRUE;
@@ -3497,7 +3495,13 @@ uint8_t field::battle_seat(uint8_t p) const {
 	// an attack that was moved to a monster of the attacking player is still a battle with the player who was attacked
 	if(p != core.attacked_player && is_seat(core.attacked_player))
 		return core.attacked_player;
-	return next_seat(p);
+	return next_opponent(p);
+}
+uint8_t field::next_opponent(uint8_t p) const {
+	auto seat = next_seat(p);
+	for(uint8_t i = 1; i < seats_from(p) && !are_opponents(p, seat); ++i)
+		seat = next_seat(seat);
+	return seat;
 }
 // The target written in MSG_ATTACK: no location, and with 3 or 4 players the seat that is attacked.
 loc_info field::direct_attack_info() const {
@@ -3516,12 +3520,14 @@ uint8_t field::opponent_of(uint8_t p, effect* peffect) const {
 		if(handler_player != p && is_seat(handler_player))
 			return handler_player;
 	}
-	return next_seat(p);
+	return next_opponent(p);
 }
 card_vector field::opponent_monsters(uint8_t p) const {
 	card_vector res;
-	for(uint8_t i = 1, seat = next_seat(p); i < seats_from(p); ++i, seat = next_seat(seat))
-		res.insert(res.end(), player[seat].list_mzone.begin(), player[seat].list_mzone.end());
+	for(uint8_t i = 1, seat = next_seat(p); i < seats_from(p); ++i, seat = next_seat(seat)) {
+		if(are_opponents(p, seat))
+			res.insert(res.end(), player[seat].list_mzone.begin(), player[seat].list_mzone.end());
+	}
 	return res;
 }
 bool field::dm_any_moved() const {
@@ -3576,25 +3582,31 @@ uint32_t field::find_losses() {
 	}
 	return mask;
 }
-// The duel ends when a single player is left. Otherwise the losers are only taken out of it
+// The duel ends when a single player is left, or in a boss duel the players of one side: the winner is then 0 for the
+// allies, whoever of them is left, and 1 for the boss. Otherwise the losers are only taken out of it
 // when nothing is resolving (`eliminate`).
 void field::check_multi_win(bool eliminate) {
 	const auto losers = find_losses();
 	uint8_t count = 0, survivor = PLAYER_NONE, winner = 5, reason = 1;
+	bool other_side = false;
 	for(auto p : seats()) {
 		if(losers >> p & 1) {
 			++count;
 			reason = core.lost_reason[p];
-		} else
+		} else {
+			other_side = other_side || (survivor != PLAYER_NONE && are_opponents(survivor, p));
 			survivor = p;
+		}
 	}
 	if(core.win_player != 5) {
 		winner = core.win_player;
 		reason = static_cast<uint8_t>(core.win_reason);
 	} else if(count == seats().size())
 		winner = PLAYER_NONE;
-	else if(count == seats().size() - 1)
+	else if(count == seats().size() - 1 || (table.team && !other_side))
 		winner = survivor;
+	if(table.team && winner != 5 && winner != PLAYER_NONE)
+		winner = winner == seat_table::BOSS ? 1 : 0;
 	if(winner == 5) {
 		if(losers && eliminate)
 			emplace_process<Processors::Eliminate>(losers);
@@ -3607,10 +3619,15 @@ void field::check_multi_win(bool eliminate) {
 	core.win_player = 5;
 	core.win_reason = 0;
 }
-// The last player of the first rotation has the first Battle Phase.
+// The last player of the first rotation has the first Battle Phase. In a boss duel that is the last of the allies.
 bool field::before_first_battle() const {
 	if(!table.multi)
 		return infos.turn_id == 1;
+	if(table.team) {
+		return std::any_of(seats().begin(), seats().end(), [&](uint8_t p) {
+			return p != seat_table::BOSS && infos.turn_id_by_player[p] == 0;
+		});
+	}
 	return infos.turn_id_by_player[infos.turn_player] <= 1 && seats().size() && infos.turn_player != seats().seat[seats().size() - 1];
 }
 // An eliminated player's later turns are skipped, but what lasts until one of them still ends then.
@@ -3618,6 +3635,11 @@ void field::pass_skipped_turns(uint8_t from, uint8_t to) {
 	if(!table.multi)
 		return;
 	const auto& ring = table.ring;
+	if(table.team) {
+		if(from != seat_table::BOSS)
+			return;
+		from = table.last_ally;
+	}
 	uint8_t i = 0;
 	while(ring.seat[i] != from)
 		++i;
@@ -3626,6 +3648,8 @@ void field::pass_skipped_turns(uint8_t from, uint8_t to) {
 		const auto seat = ring.seat[(i + k) % ring.size()];
 		if(seat == to)
 			break;
+		if(table.team && seat == seat_table::BOSS)
+			continue;
 		infos.turn_player = seat;
 		for(uint32_t phase : { PHASE_DRAW, PHASE_STANDBY, PHASE_MAIN1, PHASE_BATTLE_START, PHASE_BATTLE_STEP, PHASE_BATTLE, PHASE_MAIN2, PHASE_END })
 			reset_phase(phase);
@@ -3651,21 +3675,22 @@ void field::adjust_control(bool to_owner) {
 	}
 }
 // 16 bits for each seat, in turn order
-uint64_t field::get_disabled_locations() const {
-	uint64_t res = 0;
-	uint8_t shift = 0;
+seat_zones field::get_disabled_locations() const {
+	seat_zones res{};
+	size_t i = 0;
 	for(auto p : table.ring) {
 		if(is_playing(p))
-			res |= static_cast<uint64_t>(player[p].disabled_location & 0xffff) << shift;
-		shift += 16;
+			res[i] = static_cast<uint16_t>(player[p].disabled_location);
+		++i;
 	}
 	return res;
 }
-void field::write_disabled_locations(uint64_t locations) const {
+// 2 seats, 4 in a multiplayer duel, or 5
+void field::write_disabled_locations(const seat_zones& locations) const {
 	auto message = pduel->new_message(MSG_FIELD_DISABLED);
-	message->write<uint32_t>(static_cast<uint32_t>(locations));
-	if(table.multi)
-		message->write<uint32_t>(static_cast<uint32_t>(locations >> 32));
+	const size_t count = table.multi ? std::max<size_t>(table.ring.size(), 4) : 2;
+	for(size_t i = 0; i < count; ++i)
+		message->write<uint16_t>(locations[i]);
 }
 // value: low half and high half are the zones of players 0 and 1, or, in a multiplayer duel, of the
 // effect's player and of their opponent
@@ -3687,6 +3712,8 @@ void field::mirror_disabled_emz() {
 bool field::is_in_view(uint8_t viewer, uint8_t seat, uint32_t own, uint32_t opponent) const {
 	if(viewer == seat || opponent == 0)
 		return false;
+	if(table.are_allies(viewer, seat) && (opponent & ~own))
+		return false;
 	if(!table.multi || own != 0)
 		return true;
 	const auto& view = pduel->lua->view;
@@ -3697,6 +3724,14 @@ bool field::is_in_view(uint8_t viewer, uint8_t seat, uint32_t own, uint32_t oppo
 	return view.self == seat_view::RAW || seat == view.self;
 }
 uint32_t field::opponents_mask(uint8_t p) const {
+	uint32_t res = 0;
+	for(auto seat : seats()) {
+		if(are_opponents(p, seat))
+			res |= 1u << seat;
+	}
+	return res;
+}
+uint32_t field::others_mask(uint8_t p) const {
 	uint32_t res = 0;
 	for(auto seat : seats()) {
 		if(seat != p)
@@ -3733,10 +3768,10 @@ uint8_t field::battled_opponent(uint8_t p, const tevent& e) const {
 	if(p != attacking && p != core.attacked_player && !(core.attack_target && p == fighter(core.attack_target)))
 		return PLAYER_NONE;
 	const auto seat = battle_seat(p);
-	return seat != p && is_playing(seat) ? seat : PLAYER_NONE;
+	return is_playing(seat) && are_opponents(p, seat) ? seat : PLAYER_NONE;
 }
 uint8_t field::acting_opponent(uint8_t p, const tevent& e) const {
-	auto opponent = [&](uint8_t seat) { return is_playing(seat) && seat != p; };
+	auto opponent = [&](uint8_t seat) { return is_playing(seat) && are_opponents(p, seat); };
 	switch(e.event_code) {
 	case EVENT_ATTACK_ANNOUNCE:
 	case EVENT_BE_BATTLE_TARGET:

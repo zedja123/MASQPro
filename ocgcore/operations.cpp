@@ -4849,7 +4849,7 @@ bool field::process(Processors::SendTo& arg) {
 		auto& param = arg.extra_args;
 		card* pcard = *param->cvit;
 		uint8_t oloc = pcard->current.location;
-		uint8_t playerid = pcard->sendto_param.playerid & 0x7;
+		uint8_t playerid = pcard->sendto_param.playerid & 0xf;
 		uint8_t dest = pcard->sendto_param.location;
 		uint8_t seq = pcard->sendto_param.sequence;
 		uint8_t control_player = pcard->overlay_target ? pcard->overlay_target->current.controler : pcard->current.controler;

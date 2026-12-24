@@ -1221,9 +1221,13 @@ void Game::PopulateGameHostWindows() {
 		ebTeam2 = env->addEditBox(WStr(gGameConfig->team2count), Scale(200, 65, 230, 90), true, tDuelSettings, EDITBOX_TEAM_COUNT);
 		ebTeam2->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
 		cbDomainPlayers = AddComboBox(env, Scale(140, 65, 230, 90), tDuelSettings, COMBOBOX_DOMAIN_PLAYERS);
-		for(int count = 2; count <= MAX_VIEWS; ++count)
+		for(int count = 2; count <= 4; ++count)
 			cbDomainPlayers->addItem(GetPlayersText(count).data());
 		cbDomainPlayers->setVisible(false);
+		cbBossPlayers = AddComboBox(env, Scale(140, 65, 230, 90), tDuelSettings);
+		for(int count = 1; count < MAX_VIEWS; ++count)
+			cbBossPlayers->addItem(GetBossText(count).data());
+		cbBossPlayers->setVisible(false);
 		vsstring = env->addStaticText(gDataManager->GetSysString(1381).data(), Scale(235, 65, 280, 90), false, false, tDuelSettings);
 		defaultStrings.emplace_back(vsstring, 1381);
 		vsstring->setTextAlignment(irr::gui::EGUIA_UPPERLEFT, irr::gui::EGUIA_CENTER);
@@ -1236,6 +1240,9 @@ void Game::PopulateGameHostWindows() {
 		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1237).data(), Scale(20, 100, 320, 120), false, false, tDuelSettings), 1237);
 		ebTimeLimit = env->addEditBox(WStr(gGameConfig->timeLimit), Scale(140, 95, 220, 120), true, tDuelSettings, EDITBOX_NUMERIC);
 		ebTimeLimit->setTextAlignment(irr::gui::EGUIA_CENTER, irr::gui::EGUIA_CENTER);
+		chkBossDuel = env->addCheckBox(false, Scale(235, 97, 370, 117), tDuelSettings, CHECKBOX_BOSS_DUEL,
+			gDataManager->HasSysString(7228) ? gDataManager->GetSysString(7228).data() : L"Boss duel");
+		chkBossDuel->setVisible(false);
 		defaultStrings.emplace_back(env->addStaticText(gDataManager->GetSysString(1236).data(), Scale(20, 130, 220, 150), false, false, tDuelSettings), 1236);
 		cbDuelRule = AddComboBox(env, Scale(140, 125, 300, 150), tDuelSettings, COMBOBOX_DUEL_RULE);
 
@@ -3309,6 +3316,65 @@ int Game::GetDomainPlayers() const {
 std::wstring Game::GetPlayersText(int count) {
 	return epro::format(gDataManager->HasSysString(7120) ? gDataManager->GetSysString(7120) : L"{} players"sv, count);
 }
+int Game::GetBossPlayers() const {
+	return isHostingOnline && chkBossDuel->isVisible() && chkBossDuel->isChecked() ? cbBossPlayers->getSelected() + 1 : 0;
+}
+std::wstring Game::GetBossText(int players) {
+	return epro::format(gDataManager->HasSysString(7229) ? gDataManager->GetSysString(7229) : L"{} vs. boss"sv, players);
+}
+static bool SuitsBoss(const LFList* list) {
+	return list && list->hash && !list->genesys && !list->domain;
+}
+// A boss duel has the current rules, and the server refuses others. Its options
+// show them, and get the choices of the player back when it is not one any more.
+void Game::SetBossDuel(bool boss) {
+	irr::gui::IGUIEditBox* const numbers[]{ ebBestOf, ebStartLP, ebStartHand, ebDrawCount };
+	irr::gui::IGUICheckBox* const checks[]{ chkNoShuffleDeck, chkTcgRulings, chkNoCheckDeckContent, chkNoCheckDeckSize };
+	if(boss) {
+		const auto sel = cbHostLFList->getSelected();
+		bool suits = sel >= 0 && SuitsBoss(gdeckManager->GetLFList(cbHostLFList->getItemData(sel)));
+		for(irr::u32 i = 0; !suits && i < cbHostLFList->getItemCount(); ++i) {
+			suits = SuitsBoss(gdeckManager->GetLFList(cbHostLFList->getItemData(i)));
+			if(suits)
+				cbHostLFList->setSelected(i);
+		}
+		if(!suits) {
+			chkBossDuel->setChecked(false);
+			return;
+		}
+		ApplyFormatHostRules(); // leaves Genesys or Domain
+		beforeBoss.allowed = cbRule->getSelected();
+		for(size_t i = 0; i < sizeofarr(numbers); ++i)
+			beforeBoss.numbers[i] = numbers[i]->getText();
+		for(size_t i = 0; i < sizeofarr(checks); ++i)
+			beforeBoss.checks[i] = checks[i]->isChecked();
+		cbDuelRule->setSelected(4);
+		irr::SEvent event{};
+		event.EventType = irr::EET_GUI_EVENT;
+		event.GUIEvent.Caller = cbDuelRule;
+		event.GUIEvent.Element = nullptr;
+		event.GUIEvent.EventType = irr::gui::EGET_COMBO_BOX_CHANGED;
+		menuHandler.OnEvent(event);
+		cbRule->setSelected(static_cast<int>(DuelAllowedCards::ALLOWED_CARDS_OCG_TCG));
+		static constexpr const wchar_t* fixed[]{ L"1", L"8000", L"5", L"1" };
+		for(size_t i = 0; i < sizeofarr(numbers); ++i)
+			numbers[i]->setText(fixed[i]);
+		for(auto* chk : checks)
+			chk->setChecked(false);
+		btnRelayMode->setPressed(false);
+	} else if(beforeBoss.allowed >= 0) {
+		cbRule->setSelected(std::exchange(beforeBoss.allowed, -1));
+		for(size_t i = 0; i < sizeofarr(numbers); ++i)
+			numbers[i]->setText(beforeBoss.numbers[i].data());
+		for(size_t i = 0; i < sizeofarr(checks); ++i)
+			checks[i]->setChecked(beforeBoss.checks[i]);
+	}
+	for(auto* eb : { ebStartLP, ebStartHand, ebDrawCount })
+		eb->setEnabled(!boss);
+	for(auto* chk : checks)
+		chk->setEnabled(!boss);
+	ApplyFormatHostRules();
+}
 // A Genesys banlist forces the Genesys rule (original field layout without
 // Pendulum Zones or Extra Monster Zones) and a Domain banlist the Domain rule.
 // The rule selector and the options fixed by the rule are locked while such a
@@ -3331,6 +3397,14 @@ void Game::ApplyFormatHostRules(bool rule_changed) {
 		}
 	}
 	const auto* list = FindList();
+	// Bosses are on the server of the accounts, for players who are signed in.
+	chkBossDuel->setVisible(isHostingOnline && stAccountOnline->isVisible());
+	if(chkBossDuel->isChecked() && !(chkBossDuel->isVisible() && SuitsBoss(list))) {
+		chkBossDuel->setChecked(false);
+		SetBossDuel(false);
+		return;
+	}
+	const bool boss = chkBossDuel->isChecked();
 	const bool genesys = list && list->genesys;
 	const bool domain = list && list->domain;
 	int rule = -1;
@@ -3349,7 +3423,7 @@ void Game::ApplyFormatHostRules(bool rule_changed) {
 		event.GUIEvent.EventType = irr::gui::EGET_COMBO_BOX_CHANGED;
 		menuHandler.OnEvent(event);
 	}
-	cbDuelRule->setEnabled(!genesys && !domain);
+	cbDuelRule->setEnabled(!genesys && !domain && !boss);
 	// Genesys: cards of the TCG or of the OCG only. Another list gives the
 	// player's choice back.
 	if(genesys) {
@@ -3360,25 +3434,27 @@ void Game::ApplyFormatHostRules(bool rule_changed) {
 		cbRule->setSelected(allowedBeforeGenesys);
 		allowedBeforeGenesys = -1;
 	}
-	cbRule->setEnabled(!genesys);
+	cbRule->setEnabled(!genesys && !boss);
 	// Domain: 2 players, or 3 and 4 in the rooms of an online server.
 	for(auto* elem : std::initializer_list<irr::gui::IGUIElement*>{ ebTeam1, stTeamsVersus, ebTeam2 })
-		elem->setVisible(!domain);
+		elem->setVisible(!domain && !boss);
+	cbBossPlayers->setVisible(boss);
 	cbDomainPlayers->setVisible(domain);
 	cbDomainPlayers->setEnabled(isHostingOnline);
 	if(!isHostingOnline)
 		cbDomainPlayers->setSelected(0);
-	ebBestOf->setEnabled(GetDomainPlayers() == 2);
-	btnRelayMode->setEnabled(!domain);
-	// Domain: the field, card types and deck sizes are those of the rule.
+	ebBestOf->setEnabled(GetDomainPlayers() == 2 && !boss);
+	const bool fixed = domain || boss;
+	btnRelayMode->setEnabled(!fixed);
+	// Domain and boss: the field, card types and deck sizes are those of the rule.
 	for(auto* chk : chkCustomRules)
-		chk->setEnabled(!domain);
+		chk->setEnabled(!fixed);
 	for(auto* chk : chkTypeLimit)
-		chk->setEnabled(!domain);
+		chk->setEnabled(!fixed);
 	for(auto* eb : { ebMainMin, ebMainMax, ebExtraMin, ebExtraMax, ebSideMin, ebSideMax })
-		eb->setEnabled(!domain);
-	// Domain: no extra rules (the host clears them too).
-	if(domain) {
+		eb->setEnabled(!fixed);
+	// Domain and boss: no extra rules (the host clears them too).
+	if(fixed) {
 		for(auto* chk : chkRules) {
 			chk->setChecked(false);
 			chk->setEnabled(false);
@@ -3388,7 +3464,7 @@ void Game::ApplyFormatHostRules(bool rule_changed) {
 		// unlocked after a Domain list
 		UpdateExtraRules();
 	}
-	if(!domain)
+	if(!fixed)
 		LockGenesysZones(genesys || cbDuelRule->getSelected() == 8);
 }
 int Game::BotRuleFilter() const {
@@ -3452,6 +3528,7 @@ void Game::UpdateExtraRules(bool set) {
 int Game::GetMasterRule(uint64_t param, uint32_t forbidden, int* truerule) {
 	if(truerule)
 		*truerule = 0;
+	param &= ~(DUEL_MULTIPLAYER | DUEL_BOSS);
 #define CHECK(MR) case DUEL_MODE_MR##MR:{ if (truerule && forbidden == DUEL_MODE_MR##MR##_FORB) *truerule = MR; break; }
 	switch(param) {
 		CHECK(1)

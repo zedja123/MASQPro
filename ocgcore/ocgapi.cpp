@@ -27,7 +27,7 @@ int OCG_CreateDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr) {
 int OCG_CreateMultiplayerDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr, const OCG_MultiplayerOptions* extra) {
 	if(out_ocg_duel == nullptr)
 		return OCG_DUEL_CREATION_NO_OUTPUT;
-	if(extra != nullptr && (extra->players < 2 || extra->players > 4)) {
+	if(extra != nullptr && (extra->players < 2 || extra->players > ((options_ptr->flags & DUEL_BOSS) ? 5u : 4u))) {
 		*out_ocg_duel = nullptr;
 		return OCG_DUEL_CREATION_NOT_CREATED;
 	}
@@ -101,7 +101,9 @@ void OCG_DuelNewCard(OCG_Duel ocg_duel, const OCG_NewCardInfo* info_ptr) {
 		if(game_field.is_location_useable(info.con, info.loc, info.seq)) {
 			card* pcard = pduel->new_card(info.code);
 			pcard->owner = info.team;
-			game_field.add_card(info.con, pcard, (uint8_t)info.loc, (uint8_t)info.seq);
+			// hosts can number the cards of a Deck while they add them: 16 is no random place yet
+			const auto seq = static_cast<uint8_t>(info.loc == LOCATION_DECK && info.seq > 1 ? 2 : info.seq);
+			game_field.add_card(info.con, pcard, (uint8_t)info.loc, seq);
 			pcard->current.position = info.pos;
 			if(!(info.loc & LOCATION_ONFIELD) || (info.pos & POS_FACEUP)) {
 				pcard->enable_field_effect(true);

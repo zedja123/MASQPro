@@ -90,7 +90,7 @@ struct chain {
 // The seats of the duel, in turn order. With 3 players the fourth seat stays empty: nobody is in
 // front of the first player.
 struct seat_list {
-	uint8_t seat[4]{};
+	uint8_t seat[5]{};
 	uint8_t count{ 0 };
 	const uint8_t* begin() const { return seat; }
 	const uint8_t* end() const { return seat + count; }
@@ -104,11 +104,16 @@ struct seat_list {
 	}
 };
 struct seat_table {
+	static constexpr uint8_t NO_SEAT = 5;
 	seat_list all;	// players still in the duel
 	seat_list ring;	// every seat that had a player: an eliminated one keeps its number and its place
 	bool multi{ false };
-	explicit seat_table(uint32_t players) : multi(players > 2) {
-		constexpr uint8_t order[4] = { 0, 1, SEAT_THIRD, SEAT_FOURTH };
+	// a boss duel: the others are allies against the player in the second seat, who has a turn after each of them
+	static constexpr uint8_t BOSS = 1;
+	bool team{ false };
+	uint8_t last_ally{ 0 };	// the one who had the last turn
+	explicit seat_table(uint32_t players, bool boss = false) : multi(players > 2), team(boss && multi) {
+		constexpr uint8_t order[] = { 0, 1, SEAT_THIRD, SEAT_FOURTH, SEAT_FIFTH };
 		all.count = static_cast<uint8_t>(players);
 		for(uint8_t i = 0; i < all.count; ++i)
 			all.seat[i] = order[i];
@@ -122,7 +127,13 @@ struct seat_table {
 		}
 		all.count = n;
 	}
-	// next player in turn order
+	bool are_allies(uint8_t p, uint8_t q) const {
+		return team && p != q && p != BOSS && q != BOSS;
+	}
+	bool are_opponents(uint8_t p, uint8_t q) const {
+		return p != q && !are_allies(p, q);
+	}
+	// next player around the table: the order of the turns, except in a boss duel
 	uint8_t next(uint8_t p) const {
 		if(!multi)
 			return 1 - p;
@@ -137,8 +148,25 @@ struct seat_table {
 		}
 		return all.seat[0];
 	}
+	// who has the turn after p, the allies being at `last` in their own order
+	uint8_t next_turn(uint8_t p, uint8_t& last) const {
+		if(!team)
+			return next(p);
+		if(p != BOSS) {
+			last = p;
+			if(all.has(BOSS))
+				return BOSS;
+		}
+		do
+			last = next(last);
+		while(last == BOSS && all.count > 1);
+		return last;
+	}
 	// seat in front of p: it shares the Extra Monster Zones, the columns and the Link Arrows
+	// (in a boss duel nobody: that is a seat without a player)
 	uint8_t facing(uint8_t p) const {
+		if(team)
+			return NO_SEAT;
 		return multi ? static_cast<uint8_t>(SEAT_FOURTH - p) : static_cast<uint8_t>(1 - p);
 	}
 	uint8_t at_offset(uint8_t p, uint8_t offset) const {
@@ -551,6 +579,16 @@ public:
 	void take_out_of_duel(card* pcard);
 	uint8_t next_seat(uint8_t p) const { return table.next(p); }
 	uint8_t facing_seat(uint8_t p) const { return table.facing(p); }
+	// the next one who is an opponent of p
+	uint8_t next_opponent(uint8_t p) const;
+	bool are_opponents(uint8_t p, uint8_t q) const { return table.are_opponents(p, q); }
+	// the part of (own locations, opponent locations) that is about `seat`, for player p. What covers both sides
+	// ("on the field") covers those of the allies too; what is about the opponents doesn't.
+	uint32_t range_of(uint8_t p, uint8_t seat, uint32_t own, uint32_t opponent) const {
+		if(p == seat)
+			return own;
+		return table.are_allies(p, seat) && (opponent & ~own) ? 0 : opponent;
+	}
 	uint8_t battle_seat(uint8_t p) const;
 	uint8_t battled_opponent(uint8_t p, const tevent& e) const;
 	loc_info direct_attack_info() const;
@@ -558,13 +596,15 @@ public:
 	// whether a card script looking from `viewer` at (own locations, opponent locations) sees `seat`
 	bool is_in_view(uint8_t viewer, uint8_t seat, uint32_t own, uint32_t opponent) const;
 	void adjust_control(bool to_owner);
-	uint64_t get_disabled_locations() const;
-	void write_disabled_locations(uint64_t locations) const;
+	seat_zones get_disabled_locations() const;
+	void write_disabled_locations(const seat_zones& locations) const;
 	void add_disabled_locations(effect* peffect, uint32_t value);
 	void mirror_disabled_emz();
 	// the opponent an effect of player p refers to
 	uint8_t opponent_of(uint8_t p, effect* peffect = nullptr) const;
 	uint32_t opponents_mask(uint8_t p) const;
+	// everyone but p, allies too
+	uint32_t others_mask(uint8_t p) const;
 	// "your opponent" when an effect answers something an opponent did
 	uint8_t acting_opponent(uint8_t p, const tevent& e) const;
 	bool declare_opponent(chain& clit);
