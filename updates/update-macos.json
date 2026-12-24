@@ -1,4 +1,10 @@
 {
-    "version":  "1.0.18",
-    "files":  []
+    "version": "1.0.20",
+    "files": [
+        {
+            "md5": "d05935039a3c9f13046d9478e4fe3706",
+            "url": "https://github.com/zedja123/MASQPro/releases/download/1.0.20/MASQPro-macos.zip",
+            "name": "MASQPro-macos.zip"
+        }
+    ]
 }

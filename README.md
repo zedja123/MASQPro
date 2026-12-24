@@ -9,12 +9,13 @@ Duel simulator with custom cards, the Domain format (2 to 4 players), Genesys an
 | Windows | [MASQProSetup.exe](https://github.com/zedja123/MASQPro/releases/latest/download/MASQProSetup.exe) | 64-bit Windows. Updates itself. |
 | Linux | [MASQPro-linux.deb](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.deb) | Debian, Ubuntu, Mint and others based on them. Updates itself. |
 | Linux, other distributions | [MASQPro-linux.AppImage](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.AppImage) | Make the file executable and open it. Updates itself. The computer opponent needs Mono. |
+| macOS | [MASQPro-macos.dmg](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-macos.dmg) | Experimental. Intel and Apple chips. Open the file and drag MASQPro to Applications. The first start is blocked, because Apple does not know the program: open System Settings > Privacy & Security and choose "Open Anyway". Offers its updates. The computer opponent needs Mono. |
 | Android | [MASQPro.apk](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro.apk) | Experimental, tested on one phone with Android 16. Allow your browser to install apps when Android asks. |
 
 `MASQPro.zip` on the [release page](https://github.com/zedja123/MASQPro/releases/latest) only updates a MASQPro for Windows that is already installed.
 The game offers a new version when it starts. Decks and settings stay.
 
-macOS and iOS are being tested and are not offered yet.
+iOS is being tested and is not offered yet.
 
 ## About [Project Ignis](https://github.com/ProjectIgnis): EDOPro
 
