@@ -204,19 +204,19 @@ void ClientField::AddCard(ClientCard* pcard, uint8_t controler, uint8_t location
 	float z_increase = gGameConfig->topdown_view ? 0.0f : 0.01f;
 	switch(location) {
 	case LOCATION_DECK: {
-		if (sequence != 0 || deck[controler].empty()) {
+		if (sequence >= deck[controler].size()) {
 			deck[controler].push_back(pcard);
 			pcard->sequence = static_cast<uint32_t>(deck[controler].size() - 1);
 		} else {
 			deck[controler].push_back(0);
-			for(auto i = deck[controler].size() - 1; i > 0; --i) {
+			for(auto i = deck[controler].size() - 1; i > sequence; --i) {
 				deck[controler][i] = deck[controler][i - 1];
 				deck[controler][i]->sequence++;
 				deck[controler][i]->curPos.Z += z_increase;
 				deck[controler][i]->mTransform.setTranslation(deck[controler][i]->curPos);
 			}
-			deck[controler][0] = pcard;
-			pcard->sequence = 0;
+			deck[controler][sequence] = pcard;
+			pcard->sequence = sequence;
 		}
 		pcard->is_reversed = false;
 		break;
