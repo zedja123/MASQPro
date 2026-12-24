@@ -6,6 +6,7 @@
 #include <SExposedVideoData.h>
 #include "../epro_mutex.h"
 #include <array>
+#include <cmath>
 #include <string>
 #include "../bufferio.h"
 #include "../game.h"
@@ -331,6 +332,23 @@ void dispatchQueuedMessages() {
 
 extern "C" int edopro_main(int argc, char* argv[]);
 
+// The menus have a fixed size in pixels, too small to tap on these screens. Until the player has a setting for it,
+// they get the largest size at which the 640 units of the game's height still fit.
+static void setDefaultScale(const std::string& settings_file) {
+	@autoreleasepool {
+		NSString* path = [NSString stringWithUTF8String:settings_file.data()];
+		NSString* settings = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+		if(settings == nil || [settings containsString:@"dpi_scale"])
+			return;
+		const CGSize size = [[UIScreen mainScreen] nativeBounds].size;
+		const double scale = floor(MIN(size.width, size.height) / 640.0 * 10.0) / 10.0;
+		if(scale <= 1.0)
+			return;
+		settings = [settings stringByAppendingFormat:@"\ndpi_scale = %.1f\n", scale];
+		[settings writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
+	}
+}
+
 void irrlicht_main(){
 	epro::mutex _queued_messages_mutex;
 	queued_messages_mutex = &_queued_messages_mutex;
@@ -339,6 +357,7 @@ void irrlicht_main(){
 
 	const auto workdir = porting::getWorkDir() + "/";
 	MASQPRO_InstallBundledGame(porting::getWorkDir());
+	setDefaultScale(workdir + "config/system.conf");
 
 	std::array<const char*, 3> args{ {"", "-C", workdir.data()} };
 
