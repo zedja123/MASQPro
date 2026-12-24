@@ -1,4 +1,9 @@
 #include "network.h"
+#if EDOPRO_POSIX
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#endif
 #include <algorithm>
 #include <iterator>
 #include <set>
