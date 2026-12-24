@@ -67,6 +67,9 @@ jobs:
         $config = Get-Content gframe/config.h -Raw
         $version = ('MAJOR', 'MINOR', 'PATCH' | ForEach-Object { [regex]::Match($config, "EDOPRO_VERSION_$_ (\d+)").Groups[1].Value }) -join '.'
         "VERSION=$version" >> $env:GITHUB_ENV
+        # The settings of the first installer have a UI scale of 200% and fit the background to the window.
+        $settings = (Get-Content C:\base\config\system.conf -Raw) -replace '(?m)^dpi_scale = [\d.]+', 'dpi_scale = 1.000000' -replace '(?m)^scale_background = 1', 'scale_background = 0'
+        [IO.File]::WriteAllText('C:\base\config\system.conf', $settings)
         # The other systems need neither the Windows programs nor the screen settings of a Windows computer.
         Copy-Item C:\base game -Recurse
         Remove-Item game/MASQPro.exe, game/ocgcore.dll
@@ -117,6 +120,9 @@ jobs:
         # The folder that the installer chooses by itself, as a new player does.
         Start-Process new/MASQProSetup.exe -ArgumentList $quiet -Wait
         $game = "$env:SystemDrive\MASQPro"
+        foreach ($default in '^dpi_scale = 1\.0+$', '^scale_background = 0$') {
+          if (-not (Select-String $game\config\system.conf -Pattern $default)) { throw "Not a default setting: $default" }
+        }
         "$((Get-ChildItem $game\script -Recurse -Filter c*.lua).Count) card scripts"
         $p = Start-Process "$game\MASQPro.exe" -ArgumentList '-i-want-to-be-admin' -WorkingDirectory $game -PassThru
         foreach ($i in 1..3) {

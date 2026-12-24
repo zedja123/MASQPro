@@ -61,3 +61,27 @@ running || fail 'MASQPro did not start the next time'
 check 'The next start changed this file'
 [ ! -e "$FOLDER/MASQPro.old" ] || fail 'The old program was not deleted'
 echo 'Still updated after the next start'
+
+# New defaults replace the settings of an earlier version once. What the player chooses afterwards stays.
+SETTINGS=$FOLDER/config/system.conf
+restart() { # Starts the game and closes it as a player does, so that it saves the settings.
+	"$START" >> "$WORK/output.txt" 2>&1 &
+	sleep 15
+	import -window root "$SHOTS/$1.png"
+	xdotool windowactivate --sync "$(xdotool search --onlyvisible --name "Masquerena's Club" | tail -n 1)" key alt+F4
+	for _ in $(seq 20); do running || return 0; sleep 1; done
+	fail 'MASQPro did not close'
+}
+setting() { grep -q "^$1 = $2" "$SETTINGS" || fail "$3: $(grep "^$1" "$SETTINGS")"; }
+pkill -f "^$FOLDER/MASQPro"
+sleep 2
+sed -i '/^settingsVersion/d; /^dpi_scale/d; s/^scale_background.*/scale_background = 1/' "$SETTINGS"
+echo 'dpi_scale = 2.000000' >> "$SETTINGS"
+restart 4-new-defaults
+setting dpi_scale 1.0 'The update did not change the UI scale'
+setting scale_background 0 'The update did not change the background'
+sed -i 's/^dpi_scale.*/dpi_scale = 1.500000/; s/^scale_background.*/scale_background = 1/' "$SETTINGS"
+restart 5-own-choice
+setting dpi_scale 1.5 'The UI scale of the player was lost'
+setting scale_background 1 'The background of the player was lost'
+echo 'New defaults only once'

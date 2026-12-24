@@ -1,3 +1,4 @@
+OPTION(uint32_t, settingsVersion, 0) // See GameConfig::ApplyNewDefaults
 OPTION(irr::video::E_DRIVER_TYPE, driver_type, irr::video::EDT_COUNT)
 #if (IRRLICHT_VERSION_MAJOR==1 && IRRLICHT_VERSION_MINOR==9)
 #if EDOPRO_LINUX
@@ -88,7 +89,7 @@ OPTION(float, dpi_scale, 1.f)
 OPTION(epro::path_string, skin, EPRO_TEXT("none"))
 OPTION(std::string, override_ssl_certificate_path, "")
 OPTION_ALIASED(epro::path_string, locale, language, EPRO_TEXT("English"))
-OPTION(bool, scale_background, true)
+OPTION(bool, scale_background, false)
 OPTION(bool, dotted_lines, false)
 OPTION(bool, controller_input, false)
 #if EDOPRO_ANDROID || EDOPRO_IOS
