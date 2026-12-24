@@ -18,7 +18,7 @@ import duelsim  # noqa: E402
 from duelsim import (DUEL_MODE_MR5, DUEL_PSEUDO_SHUFFLE, LOC, MSG, MSG_NAME, PROMPTS, Duel, Msg, Player, Policy,  # noqa: E402,F401
                      RandomPolicy, i32, lib, resp_cards, resp_idle)
 
-SEATS = {2: (0, 1), 3: (0, 1, 6), 4: (0, 1, 6, 7)}
+SEATS = {2: (0, 1), 3: (0, 1, 6), 4: (0, 1, 6, 7), 5: (0, 1, 6, 7, 8)}  # 5: only against a boss
 SEATS_LUA = Path(__file__).resolve().parents[2] / "ocgcore/seats.lua"
 DUEL_DOMAIN = 0x2000000000
 QUERY_CODE, QUERY_POSITION, QUERY_OWNER = 0x1, 0x2, 0x40000
@@ -32,7 +32,7 @@ MSG_NAME[MSG_ELIMINATED] = "ELIMINATED"
 
 
 class MultiplayerOptions(C.Structure):
-	_fields_ = [("players", C.c_uint32), ("team3", Player), ("team4", Player)]
+	_fields_ = [("players", C.c_uint32), ("team3", Player), ("team4", Player), ("team5", Player)]
 
 
 class QueryInfo(C.Structure):
@@ -80,7 +80,7 @@ class SeatDuel(Duel):
 		_opponent.clear()
 		self.seats = SEATS[players]
 		self.log = []
-		extra = MultiplayerOptions(players, Player(lp, 0, 1), Player(lp, 0, 1))
+		extra = MultiplayerOptions(players, *[Player(lp, 0, 1)] * 3)
 		plain = lib.OCG_CreateDuel
 		try:
 			lib.OCG_CreateDuel = lambda out, opts: lib.OCG_CreateMultiplayerDuel(out, opts, C.byref(extra))

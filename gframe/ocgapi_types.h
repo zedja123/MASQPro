@@ -78,9 +78,10 @@ typedef struct OCG_DuelOptions {
 }OCG_DuelOptions;
 
 typedef struct OCG_MultiplayerOptions {
-	uint32_t players; /* 2 to 4 */
+	uint32_t players; /* 2 to 4, or 5 with DUEL_BOSS */
 	OCG_Player team3;
 	OCG_Player team4;
+	OCG_Player team5; /* only read with 5 players */
 }OCG_MultiplayerOptions;
 
 typedef struct OCG_NewCardInfo {

@@ -90,7 +90,7 @@ struct chain {
 // The seats of the duel, in turn order. With 3 players the fourth seat stays empty: nobody is in
 // front of the first player.
 struct seat_list {
-	uint8_t seat[4]{};
+	uint8_t seat[5]{};
 	uint8_t count{ 0 };
 	const uint8_t* begin() const { return seat; }
 	const uint8_t* end() const { return seat + count; }
@@ -113,7 +113,7 @@ struct seat_table {
 	bool team{ false };
 	uint8_t last_ally{ 0 };	// the one who had the last turn
 	explicit seat_table(uint32_t players, bool boss = false) : multi(players > 2), team(boss && multi) {
-		constexpr uint8_t order[4] = { 0, 1, SEAT_THIRD, SEAT_FOURTH };
+		constexpr uint8_t order[] = { 0, 1, SEAT_THIRD, SEAT_FOURTH, SEAT_FIFTH };
 		all.count = static_cast<uint8_t>(players);
 		for(uint8_t i = 0; i < all.count; ++i)
 			all.seat[i] = order[i];

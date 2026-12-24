@@ -59,7 +59,7 @@ lua_Integer scriptlib::encode_player(duel* pduel, uint32_t seat) {
 }
 
 lua_Integer scriptlib::show_player_value(duel* pduel, lua_Integer value) {
-	const auto player = encode_player(pduel, static_cast<uint32_t>(value) & 7);
+	const auto player = encode_player(pduel, static_cast<uint32_t>(value) & seat_view::PLAYER_SEAT);
 	if(static_cast<uint32_t>(value) & seat_view::PLAYER_MASK)
 		return player == 0 ? 1 : 2;
 	return player;
@@ -208,7 +208,7 @@ LUA_STATIC_FUNCTION(Ask) {
 	uint32_t options = 0, narrowed = 0;
 	if(lua_istable(L, 1)) {
 		for(lua_Integer i = 1; lua_rawgeti(L, 1, i) == LUA_TNUMBER; ++i, lua_pop(L, 1))
-			narrowed |= 1u << (lua_tointeger(L, -1) & 0x7);
+			narrowed |= 1u << (lua_tointeger(L, -1) & 0xf);
 		lua_pop(L, 1);
 	}
 	if(const auto* ch = field->chain_of(view.source); ch)
@@ -240,7 +240,7 @@ LUA_STATIC_FUNCTION(AskFor) {
 	}
 	auto options = field->opponents_mask(seat);
 	if(lua_gettop(L) > 1) {
-		const auto other = static_cast<uint8_t>(lua_get<uint8_t>(L, 2) & 0x7);
+		const auto other = static_cast<uint8_t>(lua_get<uint8_t>(L, 2) & 0xf);
 		options = field->table.team ? field->opponents_mask(other) : (options | (1u << seat)) & ~(1u << other);
 	}
 	field->emplace_process<Processors::SelectOpponent>(seat, options);

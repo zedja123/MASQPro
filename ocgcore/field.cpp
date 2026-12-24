@@ -73,7 +73,8 @@ bool tevent::operator< (const tevent& rhs) const {
 }
 field::field(duel* _pduel, const OCG_DuelOptions& options, const OCG_MultiplayerOptions* extra) :pduel(_pduel), 
 	player({ { options.team1, options.team2, options.team1, options.team1, options.team1, options.team1,
-		extra ? extra->team3 : options.team1, extra ? extra->team4 : options.team1 } }),
+		extra ? extra->team3 : options.team1, extra ? extra->team4 : options.team1,
+		extra && extra->players > 4 ? extra->team5 : options.team1 } }),
 	table(extra ? extra->players : 2, (options.flags & DUEL_BOSS) != 0) {
 	core.duel_options = options.flags;
 	nil_event.event_code = 0;

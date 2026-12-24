@@ -27,7 +27,7 @@ int OCG_CreateDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr) {
 int OCG_CreateMultiplayerDuel(OCG_Duel* out_ocg_duel, const OCG_DuelOptions* options_ptr, const OCG_MultiplayerOptions* extra) {
 	if(out_ocg_duel == nullptr)
 		return OCG_DUEL_CREATION_NO_OUTPUT;
-	if(extra != nullptr && (extra->players < 2 || extra->players > 4)) {
+	if(extra != nullptr && (extra->players < 2 || extra->players > ((options_ptr->flags & DUEL_BOSS) ? 5u : 4u))) {
 		*out_ocg_duel = nullptr;
 		return OCG_DUEL_CREATION_NOT_CREATED;
 	}
