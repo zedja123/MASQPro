@@ -1,3 +1,4 @@
+OPTION(uint32_t, settingsVersion, 0) // See GameConfig::ApplyNewDefaults
 OPTION(irr::video::E_DRIVER_TYPE, driver_type, irr::video::EDT_COUNT)
 #if (IRRLICHT_VERSION_MAJOR==1 && IRRLICHT_VERSION_MINOR==9)
 #if EDOPRO_LINUX

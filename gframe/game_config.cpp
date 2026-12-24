@@ -16,6 +16,7 @@ GameConfig::GameConfig() {
 	Load(epro::format("{}/system.conf", porting::internal_storage));
 #endif
 	Load(EPRO_TEXT("./config/system.conf"));
+	ApplyNewDefaults();
 	if(configs.empty()) {
 		{
 			FileStream conf_file{ EPRO_TEXT("./config/configs.json"), FileStream::in };
@@ -277,6 +278,18 @@ bool GameConfig::Load(const epro::path_stringview filename) {
 		catch (...) {}
 	}
 	return true;
+}
+
+// An update keeps the settings of the player. When a default changes for everyone, this sets it once in the settings
+// saved by an earlier version; what the player chooses afterwards stays.
+void GameConfig::ApplyNewDefaults() {
+	if(settingsVersion < 1) {
+#if !EDOPRO_ANDROID && !EDOPRO_IOS
+		dpi_scale = 1.f;
+#endif
+		scale_background = false;
+		settingsVersion = 1;
+	}
 }
 
 bool GameConfig::Save(const epro::path_stringview filename) {
