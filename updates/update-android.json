@@ -1,4 +1,10 @@
 {
-    "version":  "1.0.18",
-    "files":  []
+    "version": "1.0.19",
+    "files": [
+        {
+            "md5": "ee661a563835b0e977f46d469bf6b19c",
+            "url": "https://github.com/zedja123/MASQPro/releases/download/1.0.19/MASQPro.apk",
+            "name": "MASQPro"
+        }
+    ]
 }

@@ -1,4 +1,10 @@
 {
-    "version":  "1.0.18",
-    "files":  []
+    "version": "1.0.19",
+    "files": [
+        {
+            "md5": "03708dae1f4cee2db64a9d82c1d5c5a5",
+            "url": "https://github.com/zedja123/MASQPro/releases/download/1.0.19/MASQPro-linux.zip",
+            "name": "MASQPro-linux.zip"
+        }
+    ]
 }
