@@ -1,5 +1,5 @@
 diff --git a/build.gradle b/build.gradle
-index 838eaad..c4bc662 100644
+index 838eaad..b2a5a55 100644
 --- a/build.gradle
 +++ b/build.gradle
 @@ -1,7 +1,8 @@
@@ -23,7 +23,7 @@ index 838eaad..c4bc662 100644
  	}
  }
  
-@@ -30,11 +32,11 @@ android {
+@@ -30,11 +32,12 @@ android {
  	compileSdk = 36
  
  	defaultConfig {
@@ -32,8 +32,10 @@ index 838eaad..c4bc662 100644
 +		versionCode MASQPRO_VERSION_CODE
 +		versionName "MASQPRO_VERSION_NAME"
  		minSdkVersion 16
- 		targetSdkVersion 36
+-		targetSdkVersion 36
 -		applicationId "io.github.edo9300.edopro"
++		// Mono in libWindbot.aar is from 2018 and fails under the rules for newer targets
++		targetSdkVersion 28
 +		applicationId "me.zedja.masqpro"
  		manifestPlaceholders = [project: project.name]
  		ndk {
@@ -97,6 +99,204 @@ index 977d276..16ad6dc 100644
 @@ -1 +1 @@
 -rootProject.name = "EDOPro"
 +rootProject.name = "MASQPro"
+diff --git a/src/main/AndroidManifest.xml b/src/main/AndroidManifest.xml
+index 0bd586a..7a20152 100644
+--- a/src/main/AndroidManifest.xml
++++ b/src/main/AndroidManifest.xml
+@@ -15,6 +15,7 @@
+ 
+ 	<application
+ 		android:allowBackup="false"
++		android:allowNativeHeapPointerTagging="false"
+ 		android:appCategory="game"
+ 		android:icon="@mipmap/ic_launcher"
+ 		android:isGame="true"
+@@ -182,6 +183,11 @@
+ 			android:screenOrientation="sensorLandscape"
+ 			android:theme="@style/AppTheme" />
+ 
++		<!-- starts Mono, for WindBot, before any window; MainActivity does it instead -->
++		<provider
++			android:name="mono.embeddinator.AndroidRuntimeProvider"
++			android:authorities="${applicationId}.mono.embeddinator.AndroidRuntimeProvider.__mono_init__"
++			tools:node="remove" />
+ 		<provider
+ 			android:name=".GenericFileProvider"
+ 			android:authorities="${applicationId}.provider"
+diff --git a/src/main/java/io.github.edo9300.edopro/CrashReport.java b/src/main/java/io.github.edo9300.edopro/CrashReport.java
+new file mode 100644
+index 0000000..82d80a6
+--- /dev/null
++++ b/src/main/java/io.github.edo9300.edopro/CrashReport.java
+@@ -0,0 +1,168 @@
++package io.github.edo9300.edopro;
++
++import android.app.Activity;
++import android.app.ActivityManager;
++import android.app.AlertDialog;
++import android.app.ApplicationExitInfo;
++import android.content.ClipData;
++import android.content.ClipboardManager;
++import android.content.Context;
++import android.content.Intent;
++import android.os.Build;
++import android.system.Os;
++import android.system.OsConstants;
++import android.util.Log;
++
++import androidx.annotation.RequiresApi;
++
++import java.io.BufferedReader;
++import java.io.ByteArrayOutputStream;
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileWriter;
++import java.io.InputStream;
++import java.io.InputStreamReader;
++import java.nio.charset.StandardCharsets;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Date;
++
++/**
++ * When the game closed by itself the last time, shows why and lets the player share it.
++ * Nothing is sent without the player choosing to.
++ */
++final class CrashReport {
++	private static final String SEEN = "crash_report_seen";
++
++	private CrashReport() {
++	}
++
++	/**
++	 * Calls proceed at once if there is nothing to report, or after the player has closed the report.
++	 */
++	static void show(Activity activity, Runnable proceed) {
++		String report = null;
++		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++			try {
++				report = collect(activity);
++			} catch (Exception e) {
++				Log.e("MASQPro", "crash report failed: " + e);
++			}
++		}
++		if (report == null) {
++			proceed.run();
++			return;
++		}
++		final var text = report;
++		new AlertDialog.Builder(activity)
++				.setTitle(R.string.crash_title)
++				.setMessage(activity.getString(R.string.crash_message) + "\n\n" + text)
++				.setCancelable(false)
++				.setPositiveButton(R.string.crash_share, (dialog, id) -> {
++					var intent = new Intent(Intent.ACTION_SEND)
++							.setType("text/plain")
++							.putExtra(Intent.EXTRA_SUBJECT, "MASQPro " + BuildConfig.VERSION_NAME)
++							.putExtra(Intent.EXTRA_TEXT, text);
++					activity.startActivity(Intent.createChooser(intent, null));
++					activity.finish();
++				})
++				.setNeutralButton(R.string.crash_copy, (dialog, id) -> {
++					((ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE))
++							.setPrimaryClip(ClipData.newPlainText("MASQPro", text));
++					proceed.run();
++				})
++				.setNegativeButton(R.string.crash_continue, (dialog, id) -> proceed.run())
++				.show();
++	}
++
++	@RequiresApi(Build.VERSION_CODES.R)
++	private static String collect(Activity activity) throws Exception {
++		var manager = (ActivityManager) activity.getSystemService(Context.ACTIVITY_SERVICE);
++		var exits = manager.getHistoricalProcessExitReasons(null, 0, 1);
++		if (exits.isEmpty())
++			return null;
++		final var exit = exits.get(0);
++		final var reason = exit.getReason();
++		final var failed = reason == ApplicationExitInfo.REASON_CRASH
++				|| reason == ApplicationExitInfo.REASON_CRASH_NATIVE
++				|| reason == ApplicationExitInfo.REASON_ANR
++				|| reason == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
++				|| (reason == ApplicationExitInfo.REASON_SIGNALED && exit.getStatus() != OsConstants.SIGKILL)
++				|| (reason == ApplicationExitInfo.REASON_EXIT_SELF && exit.getStatus() != 0);
++		var preferences = activity.getSharedPreferences(SEEN, Context.MODE_PRIVATE);
++		if (!failed || preferences.getLong(SEEN, 0) == exit.getTimestamp())
++			return null;
++		preferences.edit().putLong(SEEN, exit.getTimestamp()).apply();
++
++		var out = new StringBuilder();
++		out.append("MASQPro ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
++				.append(Build.MANUFACTURER).append(' ').append(Build.MODEL).append(", Android ").append(Build.VERSION.RELEASE)
++				.append(", ").append(Arrays.toString(Build.SUPPORTED_ABIS))
++				.append(", page ").append(Os.sysconf(OsConstants._SC_PAGESIZE)).append('\n')
++				.append(new Date(exit.getTimestamp())).append('\n')
++				.append("reason ").append(reason).append(", status ").append(exit.getStatus())
++				.append(", ").append(exit.getDescription()).append('\n');
++		// Android 11 has no trace for faults in native code, newer versions do
++		try (var trace = exit.getTraceInputStream()) {
++			if (trace != null) {
++				var bytes = readAll(trace);
++				if (reason == ApplicationExitInfo.REASON_CRASH_NATIVE)
++					new Tombstone(bytes, out).print();
++				else
++					out.append(new String(bytes, 0, Math.min(bytes.length, 4000), StandardCharsets.UTF_8));
++			}
++		} catch (Exception e) {
++			out.append("trace: ").append(e).append('\n');
++		}
++		appendLog(out, exit.getPid());
++		appendErrorLog(out, activity);
++		var report = out.toString();
++		try (var writer = new FileWriter(new File(activity.getExternalFilesDir(null), "crash-report.txt"))) {
++			writer.write(report);
++		}
++		return report;
++	}
++
++	/** the last lines that the closed process wrote; an app can only read its own */
++	private static void appendLog(StringBuilder out, int pid) {
++		out.append("\n-- log --\n");
++		try {
++			var process = new ProcessBuilder("logcat", "-d", "-t", "3000", "-v", "threadtime").redirectErrorStream(true).start();
++			var lines = new ArrayList<String>();
++			try (var reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
++				String line;
++				while ((line = reader.readLine()) != null) {
++					if (line.contains(" " + pid + " ") && !line.contains("AssetCopy") || line.contains(" F DEBUG"))
++						lines.add(line);
++				}
++			}
++			for (var line : lines.subList(Math.max(0, lines.size() - 80), lines.size()))
++				out.append(line, 0, Math.min(line.length(), 300)).append('\n');
++		} catch (Exception e) {
++			out.append(e).append('\n');
++		}
++	}
++
++	private static void appendErrorLog(StringBuilder out, Activity activity) {
++		var file = new File(activity.getExternalFilesDir("MASQPro"), "error.log");
++		if (!file.exists())
++			return;
++		out.append("\n-- error.log --\n");
++		try (var stream = new FileInputStream(file)) {
++			var bytes = readAll(stream);
++			var start = Math.max(0, bytes.length - 2000);
++			out.append(new String(bytes, start, bytes.length - start, StandardCharsets.UTF_8));
++		} catch (Exception e) {
++			out.append(e).append('\n');
++		}
++	}
++
++	private static byte[] readAll(InputStream stream) throws java.io.IOException {
++		var out = new ByteArrayOutputStream();
++		var buffer = new byte[8192];
++		int length;
++		while ((length = stream.read(buffer)) > 0)
++			out.write(buffer, 0, length);
++		return out.toByteArray();
++	}
++}
 diff --git a/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java b/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java
 index 2e80712..835ded9 100644
 --- a/src/main/java/io.github.edo9300.edopro/EpNativeActivity.java
@@ -151,10 +351,26 @@ index 2e80712..835ded9 100644
  		var intent = new Intent();
  		intent.putExtra("args", path);
 diff --git a/src/main/java/io.github.edo9300.edopro/MainActivity.java b/src/main/java/io.github.edo9300.edopro/MainActivity.java
-index 8f40740..9f30c76 100644
+index 8f40740..662b794 100644
 --- a/src/main/java/io.github.edo9300.edopro/MainActivity.java
 +++ b/src/main/java/io.github.edo9300.edopro/MainActivity.java
-@@ -56,12 +56,12 @@ public class MainActivity extends Activity {
+@@ -36,6 +36,7 @@ import java.util.List;
+ import java.util.Objects;
+ 
+ import libwindbot.windbot.WindBot;
++import mono.embeddinator.AndroidRuntimeProvider;
+ 
+ public class MainActivity extends Activity {
+ 	private final static boolean wantsScopedStorage = Build.VERSION.SDK_INT > Build.VERSION_CODES.Q;
+@@ -45,6 +46,7 @@ public class MainActivity extends Activity {
+ 	private static String working_directory;
+ 	private static String data_directory;
+ 	private static boolean changelog;
++	private static boolean windbotStarted;
+ 	private static ArrayList<String> parameter;
+ 
+ 	final int COPY_ASSETS = 1;
+@@ -56,12 +58,12 @@ public class MainActivity extends Activity {
  	private void showFileManager() {
  		final var EXTERNAL_STORAGE_PROVIDER_AUTHORITY = "com.android.externalstorage.documents";
  		final var DOCUMENT_ID_PRIMARY = "primary";
@@ -169,7 +385,18 @@ index 8f40740..9f30c76 100644
  		final var EDOPRO_TREE_URI_PRIMARY_ANDROID = DocumentsContract.buildTreeDocumentUri(EDOPRO_PROVIDER_AUTHORITY, filePath);
  		final var EDOPRO_DOCUMENT_URI_ANDROID_DATA = DocumentsContract.buildDocumentUriUsingTree(EDOPRO_TREE_URI_PRIMARY_ANDROID, filePath);
  		final var intents = Arrays.asList(new Intent()
-@@ -228,7 +228,7 @@ public class MainActivity extends Activity {
+@@ -142,6 +144,10 @@ public class MainActivity extends Activity {
+ 				}
+ 			}
+ 		}
++		CrashReport.show(this, this::start);
++	}
++
++	private void start() {
+ 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+ 			if (wantsScopedStorage) {
+ 				// we skip the permissions check as we need none
+@@ -228,7 +234,7 @@ public class MainActivity extends Activity {
  						}
  					}
  				} catch (Exception e) {
@@ -178,7 +405,7 @@ index 8f40740..9f30c76 100644
  				}
  				next();
  				break;
-@@ -241,26 +241,26 @@ public class MainActivity extends Activity {
+@@ -241,26 +247,26 @@ public class MainActivity extends Activity {
  					return;
  				}
  				var uri = data.getData();
@@ -211,7 +438,7 @@ index 8f40740..9f30c76 100644
  								dest_dir = paths[i].getAbsolutePath();
  								if (!paths[i].exists()) {
  									paths[i].mkdirs();
-@@ -284,7 +284,7 @@ public class MainActivity extends Activity {
+@@ -284,7 +290,7 @@ public class MainActivity extends Activity {
  								.create().show();
  					} else {
  						Toast.makeText(this, getResources().getString(R.string.no_matching), Toast.LENGTH_LONG).show();
@@ -220,7 +447,7 @@ index 8f40740..9f30c76 100644
  						finish();
  					}
  				}
-@@ -306,8 +306,8 @@ public class MainActivity extends Activity {
+@@ -306,29 +312,47 @@ public class MainActivity extends Activity {
  						Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
  				);
  
@@ -231,7 +458,59 @@ index 8f40740..9f30c76 100644
  				setWorkingDir(working_directory, DocumentFile.fromTreeUri(this, uri).getUri().toString());
  				break;
  			}
-@@ -362,7 +362,7 @@ public class MainActivity extends Activity {
+ 		}
+ 	}
+ 
+-	public void next() {
+-		var use_windbot = true;
+-		if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.ICE_CREAM_SANDWICH_MR1) {
+-			use_windbot = false;
+-		} else {
+-			try {
+-				/*
+-				 * windbot loading might fail, for whatever reason,
+-				 * disable it if that's the case
+-				 */
+-				WindBot.initAndroid(working_directory + "/WindBot");
+-			} catch (Exception e) {
+-				use_windbot = false;
++	/**
++	 * Starts Mono and WindBot. If the app closed twice in a row while doing it, leaves the computer
++	 * opponents out, so that the rest of the game still works. A new version of the app tries again.
++	 */
++	private boolean startWindBot() {
++		if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.ICE_CREAM_SANDWICH_MR1)
++			return false;
++		var starting = new File(getFilesDir(), "windbot_starting_" + BuildConfig.VERSION_CODE);
++		try {
++			if (!windbotStarted) {
++				// one byte for each start that did not finish
++				if (starting.length() >= 2) {
++					Log.e("MASQPro", "WindBot closed the app twice, continuing without it");
++					return false;
++				}
++				try (var out = new FileOutputStream(starting, true)) {
++					out.write('1');
++				}
++				new AndroidRuntimeProvider().attachInfo(getApplicationContext(), null);
++				windbotStarted = true;
+ 			}
++			WindBot.initAndroid(working_directory + "/WindBot");
++			starting.delete();
++			return true;
++		} catch (Exception | LinkageError e) {
++			Log.e("MASQPro", "WindBot failed to start: " + e);
++			starting.delete();
++			return false;
+ 		}
++	}
++
++	public void next() {
++		var use_windbot = startWindBot();
+ 		/*
+ 			pass the working directory via parameters, rather than making
+ 			the app read the working_dir file
+@@ -362,7 +386,7 @@ public class MainActivity extends Activity {
  				working_directory = br.readLine();
  				br.close();
  			} catch (IOException e) {
@@ -240,7 +519,7 @@ index 8f40740..9f30c76 100644
  			}
  		}
  		file = new File(getFilesDir(), "data_dir");
-@@ -372,7 +372,7 @@ public class MainActivity extends Activity {
+@@ -372,7 +396,7 @@ public class MainActivity extends Activity {
  				data_directory = br.readLine();
  				br.close();
  			} catch (IOException e) {
@@ -249,7 +528,7 @@ index 8f40740..9f30c76 100644
  			}
  		}
  
-@@ -394,9 +394,9 @@ public class MainActivity extends Activity {
+@@ -394,9 +418,9 @@ public class MainActivity extends Activity {
  	public void getDefaultPath() {
  		final File path;
  		if (wantsScopedStorage) {
@@ -261,7 +540,7 @@ index 8f40740..9f30c76 100644
  		}
  		final String dest_dir = path.getAbsolutePath();
  		if (!dest_dir.isEmpty()) {
-@@ -443,8 +443,8 @@ public class MainActivity extends Activity {
+@@ -443,8 +467,8 @@ public class MainActivity extends Activity {
  	public void chooseWorkingDir() {
  		var i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
  		if (android.os.Build.VERSION.SDK_INT >= 26) {
@@ -272,7 +551,7 @@ index 8f40740..9f30c76 100644
  			i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(suggestedPath));
  		}
  		i.addCategory(Intent.CATEGORY_DEFAULT);
-@@ -458,8 +458,8 @@ public class MainActivity extends Activity {
+@@ -458,8 +482,8 @@ public class MainActivity extends Activity {
  	@RequiresApi(Build.VERSION_CODES.R)
  	public void chooseDataDir(String base_dir) {
  		var i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
@@ -283,7 +562,7 @@ index 8f40740..9f30c76 100644
  		i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(suggestedPath));
  		i.addCategory(Intent.CATEGORY_DEFAULT);
  		i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-@@ -477,8 +477,8 @@ public class MainActivity extends Activity {
+@@ -477,8 +501,8 @@ public class MainActivity extends Activity {
  				.setCancelable(false)
  				.setPositiveButton("OK", (dialog, id) -> {
  					var i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
@@ -294,7 +573,7 @@ index 8f40740..9f30c76 100644
  					i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, Uri.parse(data_directory));
  					i.addCategory(Intent.CATEGORY_DEFAULT);
  					i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-@@ -501,7 +501,7 @@ public class MainActivity extends Activity {
+@@ -501,7 +525,7 @@ public class MainActivity extends Activity {
  				new OutputStreamWriter(fOut).append(dest_dir).close();
  				fOut.close();
  			} catch (Exception e) {
@@ -303,7 +582,7 @@ index 8f40740..9f30c76 100644
  				finish();
  				return;
  			}
-@@ -514,7 +514,7 @@ public class MainActivity extends Activity {
+@@ -514,7 +538,7 @@ public class MainActivity extends Activity {
  				new OutputStreamWriter(fOut).append(data_dir).close();
  				fOut.close();
  			} catch (Exception e) {
@@ -312,7 +591,7 @@ index 8f40740..9f30c76 100644
  				finish();
  				return;
  			}
-@@ -556,14 +556,14 @@ public class MainActivity extends Activity {
+@@ -556,14 +580,14 @@ public class MainActivity extends Activity {
  					try {
  						var file1 = new File(getFilesDir(), "assets_copied");
  						if (!file1.createNewFile()) {
@@ -329,7 +608,7 @@ index 8f40740..9f30c76 100644
  					}
  					next();
  				})
-@@ -576,7 +576,7 @@ public class MainActivity extends Activity {
+@@ -576,7 +600,7 @@ public class MainActivity extends Activity {
  		try {
  			var certout = new File(getFilesDir(), "cacert.pem");
  			if (certout.exists()) {
@@ -338,7 +617,7 @@ index 8f40740..9f30c76 100644
  			} else {
  				var certin = getAssets().open("cacert.pem");
  				try {
-@@ -588,7 +588,7 @@ public class MainActivity extends Activity {
+@@ -588,7 +612,7 @@ public class MainActivity extends Activity {
  					}
  					fOut.close();
  				} catch (Exception e) {
@@ -347,8 +626,151 @@ index 8f40740..9f30c76 100644
  				}
  			}
  		} catch (IOException e) {
+diff --git a/src/main/java/io.github.edo9300.edopro/Tombstone.java b/src/main/java/io.github.edo9300.edopro/Tombstone.java
+new file mode 100644
+index 0000000..36a3792
+--- /dev/null
++++ b/src/main/java/io.github.edo9300.edopro/Tombstone.java
+@@ -0,0 +1,137 @@
++package io.github.edo9300.edopro;
++
++import java.nio.charset.StandardCharsets;
++
++/**
++ * Prints the signal, the message and the call stack of a native crash, as Android 12 and newer store them.
++ * The format is system/core/debuggerd/proto/tombstone.proto of Android; only the fields used here are named.
++ */
++final class Tombstone {
++	private static final int MAX_FRAMES = 40;
++
++	private interface Field {
++		void accept(int number, long value, int start, int end);
++	}
++
++	private final byte[] data;
++	private final StringBuilder out;
++	private long tid;
++	private int frames;
++
++	Tombstone(byte[] data, StringBuilder out) {
++		this.data = data;
++		this.out = out;
++	}
++
++	void print() {
++		each(0, data.length, (number, value, start, end) -> {
++			if (number == 6)
++				tid = value;
++			else if (number == 10)
++				signal(start, end);
++			else if (number == 14)
++				out.append("abort: ").append(text(start, end)).append('\n');
++			else if (number == 15)
++				each(start, end, (n, v, s, e) -> {
++					if (n == 1)
++						out.append("cause: ").append(text(s, e)).append('\n');
++				});
++		});
++		each(0, data.length, (number, value, start, end) -> {
++			if (number == 16)
++				thread(start, end);
++		});
++	}
++
++	private void signal(int start, int end) {
++		out.append("signal:");
++		each(start, end, (number, value, s, e) -> {
++			if (number == 2 || number == 4)
++				out.append(' ').append(text(s, e));
++			else if (number == 9)
++				out.append(" address 0x").append(Long.toHexString(value));
++		});
++		out.append('\n');
++	}
++
++	/** an entry of the map from thread id to thread */
++	private void thread(int start, int end) {
++		final var key = new long[1];
++		each(start, end, (number, value, s, e) -> {
++			if (number == 1)
++				key[0] = value;
++			else if (number == 2 && key[0] == tid)
++				each(s, e, (n, v, from, to) -> {
++					if (n == 2)
++						out.append("thread: ").append(text(from, to)).append('\n');
++					else if (n == 4 && frames < MAX_FRAMES)
++						frame(from, to);
++				});
++		});
++	}
++
++	private void frame(int start, int end) {
++		final var pc = new long[2];
++		final var names = new String[]{"", ""};
++		each(start, end, (number, value, s, e) -> {
++			if (number == 1)
++				pc[0] = value;
++			else if (number == 4)
++				names[0] = text(s, e);
++			else if (number == 5)
++				pc[1] = value;
++			else if (number == 6)
++				names[1] = text(s, e);
++		});
++		out.append('#').append(frames++).append(' ').append(Long.toHexString(pc[0])).append(' ')
++				.append(names[1].substring(names[1].lastIndexOf('/') + 1));
++		if (!names[0].isEmpty())
++			out.append(" (").append(names[0]).append('+').append(pc[1]).append(')');
++		out.append('\n');
++	}
++
++	private String text(int start, int end) {
++		return new String(data, start, end - start, StandardCharsets.UTF_8);
++	}
++
++	private void each(int start, int end, Field field) {
++		final var position = new int[]{start};
++		while (position[0] < end) {
++			final var tag = varint(position);
++			final var number = (int) (tag >>> 3);
++			switch ((int) (tag & 7)) {
++				case 0:
++					field.accept(number, varint(position), 0, 0);
++					break;
++				case 1:
++					position[0] += 8;
++					break;
++				case 2: {
++					final var length = (int) varint(position);
++					final var from = position[0];
++					if (length < 0 || length > end - from)
++						return;
++					position[0] = from + length;
++					field.accept(number, 0, from, from + length);
++					break;
++				}
++				case 5:
++					position[0] += 4;
++					break;
++				default:
++					return;
++			}
++		}
++	}
++
++	private long varint(int[] position) {
++		long value = 0;
++		for (int shift = 0; shift < 64 && position[0] < data.length; shift += 7) {
++			final var b = data[position[0]++];
++			value |= (long) (b & 0x7f) << shift;
++			if (b >= 0)
++				break;
++		}
++		return value;
++	}
++}
 diff --git a/src/main/res/values-es/strings.xml b/src/main/res/values-es/strings.xml
-index e1478e8..255319e 100644
+index e1478e8..76aca45 100644
 --- a/src/main/res/values-es/strings.xml
 +++ b/src/main/res/values-es/strings.xml
 @@ -1,7 +1,7 @@
@@ -360,8 +782,18 @@ index e1478e8..255319e 100644
  	<string name="default_path">Elejiste un directorio en el almacenaje externo, debido a una limitación de Android, la dirección de los archivos del juego será: %s</string>
  	<string name="default_dir">Usando %s como directorio de trabajo</string>
  	<string name="default_dir_changeable">Usando %s como directorio de trabajo. ¿Deseas cambiarlo?</string>
+@@ -13,4 +13,9 @@
+ 	<string name="assets_prompt">¿Copiar archivos internos?</string>
+ 	<string name="copying_update">Copiando archivos de la actualización</string>
+ 	<string name="no_matching">No se pudo encontrar almacenaje seleccionado</string>
++	<string name="crash_title">El juego se cerró solo</string>
++	<string name="crash_message">Esto es lo que registró el teléfono. Compártelo para poder encontrar el fallo.</string>
++	<string name="crash_share">Compartir</string>
++	<string name="crash_copy">Copiar</string>
++	<string name="crash_continue">Continuar</string>
+ </resources>
 diff --git a/src/main/res/values-fr/strings.xml b/src/main/res/values-fr/strings.xml
-index d4bdca8..dd41252 100644
+index d4bdca8..fe9f246 100644
 --- a/src/main/res/values-fr/strings.xml
 +++ b/src/main/res/values-fr/strings.xml
 @@ -1,7 +1,7 @@
@@ -373,8 +805,19 @@ index d4bdca8..dd41252 100644
  	<string name="default_path">Vous avez choisi un dossier sur un espace de stockage extern, dû à des limitations d\'Android, le répertoire du jeu sera: %s</string>
  	<string name="default_dir">Utilise %s comme répertoire de travail.</string>
  	<string name="default_dir_changeable">Utilise %s comme répertoire de travail. Voulez-vous changer?</string>
+@@ -13,4 +13,9 @@
+ 	<string name="assets_prompt">Copier les ressources internes?</string>
+ 	<string name="copying_update">Copie les ressources à jour</string>
+ 	<string name="no_matching">N\'a pu trouver l\'espace correspondant</string>
++	<string name="crash_title">Le jeu s\'est fermé tout seul</string>
++	<string name="crash_message">Voici ce que le téléphone a enregistré. Partagez-le pour aider à trouver la panne.</string>
++	<string name="crash_share">Partager</string>
++	<string name="crash_copy">Copier</string>
++	<string name="crash_continue">Continuer</string>
+ </resources>
+\ No newline at end of file
 diff --git a/src/main/res/values-it/strings.xml b/src/main/res/values-it/strings.xml
-index 8272b7c..1830b11 100644
+index 8272b7c..05247d2 100644
 --- a/src/main/res/values-it/strings.xml
 +++ b/src/main/res/values-it/strings.xml
 @@ -1,7 +1,7 @@
@@ -386,8 +829,18 @@ index 8272b7c..1830b11 100644
  	<string name="default_path">Hai scelto una cartella nella memoria esterna, a causa di alcune limitazioni in android, la cartella di lavoro utilizzata sarà: %s</string>
  	<string name="default_dir">Usando %s come cartella di lavoro</string>
  	<string name="default_dir_changeable">%s verrà utilizzata come cartella di lavoro. Vuoi cambiarla?</string>
+@@ -13,4 +13,9 @@
+ 	<string name="assets_prompt">Copiare gli asset interni?</string>
+ 	<string name="copying_update">Copiando gli assett dell\'aggiornamento</string>
+ 	<string name="no_matching">Impossibile trovare la memoria appropriata</string>
++	<string name="crash_title">Il gioco si è chiuso da solo</string>
++	<string name="crash_message">Questo è ciò che il telefono ha registrato. Condividilo per aiutare a trovare il guasto.</string>
++	<string name="crash_share">Condividi</string>
++	<string name="crash_copy">Copia</string>
++	<string name="crash_continue">Continua</string>
+ </resources>
 diff --git a/src/main/res/values/strings.xml b/src/main/res/values/strings.xml
-index c55ffe3..12f358c 100644
+index c55ffe3..1a09889 100644
 --- a/src/main/res/values/strings.xml
 +++ b/src/main/res/values/strings.xml
 @@ -1,7 +1,7 @@
@@ -399,3 +852,13 @@ index c55ffe3..12f358c 100644
  	<string name="default_path">You chose a folder in an external storage, due to some android limitations, the game path will be set to: %s</string>
  	<string name="default_dir">Using %s as working directory</string>
  	<string name="default_dir_changeable">Using %s as working directory. Do you want to change it?</string>
+@@ -13,4 +13,9 @@
+ 	<string name="assets_prompt">Copy internal assets?</string>
+ 	<string name="copying_update">Copying update assets</string>
+ 	<string name="no_matching">Couldn\'t find matching storage</string>
++	<string name="crash_title">The game closed by itself</string>
++	<string name="crash_message">This is what the phone recorded. Please share it so that the fault can be found.</string>
++	<string name="crash_share">Share</string>
++	<string name="crash_copy">Copy</string>
++	<string name="crash_continue">Continue</string>
+ </resources>
