@@ -123,6 +123,9 @@ std::shared_ptr<irr::IrrlichtDevice> GUIUtils::CreateDevice(GameConfig* configs)
 		params.DriverType = getDefaultDriver(params.DeviceType);
 	else
 		params.DriverType = configs->driver_type;
+#if EDOPRO_MACOS
+	EDOPRO_KeepIrrlichtDelegate();
+#endif
 	irr::IrrlichtDevice* device = irr::createDeviceEx(params);
 	if(!device)
 		throw std::runtime_error("Failed to create Irrlicht Engine device!");

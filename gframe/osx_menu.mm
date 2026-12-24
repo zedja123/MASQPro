@@ -1,6 +1,7 @@
 #include "osx_menu.h"
 #include <AvailabilityMacros.h>
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 
 #if !defined(MAC_OS_X_VERSION_10_12) || MAC_OS_X_VERSION_MIN_REQUIRED < MAC_OS_X_VERSION_10_12
 #define NSEventModifierFlagControl NSControlKeyMask
@@ -32,6 +33,35 @@ void (*toggleFullScreenCallback)(void) = NULL;
 @end
 
 EdoproHandler* handler;
+
+static id (*originalInitWithDevice)(id, SEL, void*) = NULL;
+
+static id InitWithDeviceAndKeep(id self, SEL command, void* device) {
+	id delegate = originalInitWithDevice(self, command, device);
+	if(delegate == nil)
+		return nil;
+	Ivar dockMenu = class_getInstanceVariable(object_getClass(delegate), "_dockMenu");
+	if(dockMenu != NULL)
+		[object_getIvar(delegate, dockMenu) retain];
+	return [delegate retain];
+}
+
+// Irrlicht autoreleases its application delegate and the Dock menu in it, and
+// keeps no reference. Once AppKit drains its pool, the delegate returns a menu
+// that no longer exists, and both EDOPRO_SetupMenuBar and a click on the Dock
+// icon crash. One reference to each is kept here, for the whole program.
+void EDOPRO_KeepIrrlichtDelegate() {
+	if(originalInitWithDevice != NULL)
+		return;
+	Class delegateClass = objc_getClass("CIrrDelegateOSX");
+	if(delegateClass == Nil)
+		return;
+	Method method = class_getInstanceMethod(delegateClass, sel_registerName("initWithDevice:"));
+	if(method == NULL)
+		return;
+	originalInitWithDevice = (id (*)(id, SEL, void*))method_getImplementation(method);
+	method_setImplementation(method, (IMP)InitWithDeviceAndKeep);
+}
 
 void EDOPRO_SetupMenuBar(void (*callback)(void)) {
 	toggleFullScreenCallback = callback;
