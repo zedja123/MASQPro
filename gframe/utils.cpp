@@ -50,6 +50,7 @@ using Stat = struct stat;
 #include <CoreFoundation/CoreFoundation.h>
 #include <mach-o/dyld.h>
 #include <CoreServices/CoreServices.h>
+#include "bundled_game.h"
 #endif //EDOPRO_MACOS
 #include <copyfile.h>
 #endif //EDOPRO_APPLE
@@ -844,6 +845,9 @@ namespace ygo {
 				return porting::shareFile(arg);
 			return porting::shareFile(epro::format("{}/{}", GetWorkingDirectory(), arg));
 		}
+#elif EDOPRO_IOS
+		if(type == OPEN_URL)
+			porting::openUrl(arg);
 #endif
 	}
 
@@ -868,11 +872,21 @@ namespace ygo {
 			[[maybe_unused]] const auto* path_cstr = path.data();
 			const auto& workdir = GetWorkingDirectory();
 			const auto* workdir_cstr = workdir.data();
+#if EDOPRO_MACOS && defined(UPDATE_URL)
+			const auto updated_app = MASQPRO_GetUpdatedApp();
+			const auto* app_cstr = updated_app.empty() ? nullptr : updated_app.data();
+#endif
 			auto pid = vfork();
 			if(pid == 0) {
 #if EDOPRO_LINUX
 				execl(path_cstr, path_cstr, "-C", workdir_cstr, "-l", nullptr);
 #else
+#ifdef UPDATE_URL
+				// By its path, because the app in /Applications has the same identifier, and as a new one (-n), because this
+				// one is still open.
+				if(app_cstr)
+					execlp("open", "open", "-n", app_cstr, "--args", "-C", workdir_cstr, "-l", nullptr);
+#endif
 				execlp("open", "open", "-b", "io.github.zedja123.masqpro", "--args", "-C", workdir_cstr, "-l", nullptr);
 #endif
 				_exit(EXIT_FAILURE);

@@ -2296,7 +2296,11 @@ bool Game::MainLoop() {
 				|| wCreateHost->isVisible() || wHostPrepare->isVisible())) {
 				std::lock_guard<epro::mutex> lock(gMutex);
 				menuHandler.prev_operation = ACTION_UPDATE_PROMPT;
+#if EDOPRO_IOS
+				stQMessage->setText(gDataManager->GetSysString(1460).data()); // it overwrites nothing, it opens the download
+#else
 				stQMessage->setText(epro::format(L"{}\n{}", gDataManager->GetSysString(1460), gDataManager->GetSysString(1461)).data());
+#endif
 				SetCentered(wQuery);
 				PopupElement(wQuery);
 				update_prompted = true;

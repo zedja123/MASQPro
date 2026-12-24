@@ -1,5 +1,5 @@
 #include "client_updater.h"
-#if defined(UPDATE_URL) && !EDOPRO_IOS
+#if defined(UPDATE_URL)
 #include "config.h"
 #if EDOPRO_WINDOWS
 #define WIN32_LEAN_AND_MEAN
@@ -21,6 +21,9 @@
 #include "game_config.h"
 #include "fmt.h"
 #include "curl.h"
+#if EDOPRO_MACOS
+#include "bundled_game.h"
+#endif
 
 #define LOCKFILE EPRO_TEXT("./.edopro_lock")
 #define UPDATES_FOLDER EPRO_TEXT("./updates/{}")
@@ -171,6 +174,10 @@ void ClientUpdater::CheckUpdates() {
 bool ClientUpdater::StartUpdate(update_callback callback, void* payload) {
 	if(!Lock.acquired() || !has_update || downloading)
 		return false;
+#if EDOPRO_IOS
+	Utils::SystemOpen(Utils::ToPathString(update_urls.front().url), Utils::OPEN_URL);
+	return false;
+#endif
 	epro::thread(&ClientUpdater::DownloadUpdate, this, payload, callback).detach();
 	return true;
 }
@@ -178,7 +185,13 @@ void ClientUpdater::Unzip(void* payload, unzip_callback callback) {
 	Utils::SetThreadName("Unzip");
 #if EDOPRO_WINDOWS || EDOPRO_LINUX
 	const auto& path = ygo::Utils::GetExePath();
-	Utils::FileMove(path, epro::format(EPRO_TEXT("{}.old"), path));
+#elif EDOPRO_MACOS
+	// The app in /Applications stays as it is. The update is a second app in the folder of the game, see bundled_game.h
+	const epro::path_string path = UPDATED_APP;
+#endif
+#if EDOPRO_WINDOWS || EDOPRO_LINUX || EDOPRO_MACOS
+	const auto old_path = epro::format(EPRO_TEXT("{}.old"), path);
+	Utils::FileMove(path, old_path);
 #endif
 #if EDOPRO_WINDOWS
 	const auto& corepath = ygo::Utils::GetCorePath();
@@ -201,6 +214,17 @@ void ClientUpdater::Unzip(void* payload, unzip_callback callback) {
 	if(!Utils::FileExists(corepath)) {
 		Utils::FileMove(epro::format(EPRO_TEXT("{}.old"), corepath), corepath);
 	}
+#endif
+#if EDOPRO_WINDOWS || EDOPRO_LINUX
+	// An archive that can't be read must not leave the player without a program.
+	if(!Utils::FileExists(path))
+		Utils::FileMove(old_path, path);
+#elif EDOPRO_MACOS
+	const auto program = epro::format("{}" UPDATED_APP_PROGRAM, path);
+	if(Utils::FileExists(program))
+		chmod(program.data(), 0755); // the archive is extracted without permissions
+	else
+		Utils::FileMove(old_path, path);
 #endif
 	Utils::Reboot();
 }
@@ -334,6 +358,10 @@ static inline void DeleteOld() {
 
 #if EDOPRO_WINDOWS
     ygo::Utils::FileDelete(epro::format(EPRO_TEXT("{}.old"), ygo::Utils::GetCorePath()));
+#endif
+
+#if EDOPRO_MACOS
+    ygo::Utils::DeleteDirectory(UPDATED_APP ".old/");
 #endif
 
     // Utils::DeleteDirectory instead of std::filesystem: the latter is

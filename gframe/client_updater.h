@@ -2,7 +2,7 @@
 #define CLIENT_UPDATER_H
 
 #include "config.h"
-#if defined(UPDATE_URL) && !EDOPRO_IOS
+#if defined(UPDATE_URL)
 #include <vector>
 #include <atomic>
 #endif
@@ -18,11 +18,12 @@ struct UnzipperPayload {
 using update_callback = void(*)(int percentage, int cur, int tot, const char* filename, bool is_new, void* payload);
 
 namespace ygo {
-#if defined(UPDATE_URL) && !EDOPRO_IOS
+#if defined(UPDATE_URL)
 class ClientUpdater {
 public:
 	ClientUpdater(epro::path_stringview override_url);
 	~ClientUpdater() = default;
+	// False if nothing is downloaded. An app for iOS can't replace itself: there it opens the address of the update.
 	bool StartUpdate(update_callback callback, void* payload);
 	void StartUnzipper(unzip_callback callback, void* payload);
 	void CheckUpdates();
@@ -37,7 +38,7 @@ public:
 	}
 private:
 	class FileLock {
-#if EDOPRO_ANDROID
+#if EDOPRO_ANDROID || EDOPRO_IOS
 	public:
 		constexpr bool acquired() { return true; }
 #elif EDOPRO_WINDOWS || EDOPRO_LINUX || EDOPRO_MACOS

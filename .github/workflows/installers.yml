@@ -2,11 +2,13 @@ name: Installers
 # Makes the files that a new player downloads. Publishing them is a separate step: they are added by hand to the
 # release on GitHub, next to MASQPro.zip, which only updates a MASQPro for Windows that is already there.
 #   MASQProSetup.exe, MASQPro-linux.deb, MASQPro-linux.AppImage, MASQPro-macos.dmg, MASQPro-ios.ipa
+# and the files of the automatic updates: MASQPro-linux.zip, MASQPro-macos.zip. Players receive an update only when the
+# list of their system in updates/ names it: run tools/updates.py after the release is published.
 # Windows takes the program from MASQPro.zip, so the installer brings the same program as the update. The other
-# systems are compiled here, from this commit. Only Windows has automatic updates.
+# systems are compiled here, from this commit.
 on:
   push:
-    paths: ['.github/workflows/installers.yml', 'installer/**', '!installer/Output/**', 'travis/build.sh', 'ocgcore/premake5.lua', 'gframe/bundled_game.mm', 'gframe/iOS/**']
+    paths: ['.github/workflows/installers.yml', 'installer/**', '!installer/Output/**', 'travis/build.sh', 'ocgcore/premake5.lua', 'gframe/bundled_game.*', 'gframe/client_updater.*', 'tests/updates/**', 'gframe/iOS/**']
   workflow_dispatch:
     inputs:
       windows_run:
@@ -149,7 +151,6 @@ jobs:
         ARCH: x64
         PREMAKE_VERSION: 5.0.0-beta1
         VCPKG_ROOT: /src/vcpkg
-        # It offers no update yet. MASQPro.zip of update.json is only for Windows.
         UPDATE_URL: https://zedja123.github.io/MASQPro/updates/update-linux.json
       run: |
         docker run --rm -v "$PWD:/src" -w /src -e VCPKG_CACHE_7Z_URL=$DEPENDENCIES_BASE_URL/installed_x64-linux.7z \
@@ -195,6 +196,39 @@ jobs:
         name: linux
         path: out
         if-no-files-found: error
+  Linux-update:
+    # As a player: installs the published package, accepts the update to the new files and starts the game again.
+    needs: Linux
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [MASQPro-linux.deb, MASQPro-linux.AppImage]
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/download-artifact@v4
+      with:
+        name: linux
+        path: new
+    - name: Update
+      run: |
+        sudo apt-get update -q > /dev/null
+        sudo apt-get install -qy xvfb openbox xdotool imagemagick libgl1 libgl1-mesa-dri > /dev/null
+        curl -fsSL --retry 5 -o "$PWD/${{ matrix.package }}" https://github.com/zedja123/MASQPro/releases/latest/download/${{ matrix.package }}
+        if [[ ${{ matrix.package }} == *.deb ]]; then
+          sudo apt-get install -qy --no-install-recommends "$PWD/${{ matrix.package }}" > /dev/null
+          start=/usr/games/masqpro
+        else
+          chmod +x ${{ matrix.package }}
+          ./${{ matrix.package }} --appimage-extract > /dev/null
+          start=$PWD/squashfs-root/AppRun
+        fi
+        xvfb-run -a -s '-screen 0 1280x800x24' ./tests/updates/linux.sh "$start" new/MASQPro-linux.zip shots
+    - uses: actions/upload-artifact@v6
+      if: always()
+      with:
+        name: update-${{ matrix.package }}
+        path: shots
   Apple-program:
     strategy:
       fail-fast: false
@@ -217,8 +251,7 @@ jobs:
       RANLIB: /opt/cctools/bin/${{ matrix.tools }}-apple-darwin11-ranlib
       VCPKG_DEFAULT_TRIPLET: ${{ matrix.triplet }}
       LDFLAGS: /opt/cctools/darwin/libclang_rt.${{ matrix.rt }}.a
-      # The updater can't replace an app.
-      NO_UPDATES: 1
+      UPDATE_URL: https://zedja123.github.io/MASQPro/updates/update-${{ matrix.os == 'ios' && 'ios' || 'macos' }}.json
     steps:
     - uses: actions/checkout@v6
     - name: Download cctools
