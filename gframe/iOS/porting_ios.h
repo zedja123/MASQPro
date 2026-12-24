@@ -18,6 +18,8 @@ extern const irr::video::SExposedVideoData* exposed_data;
 
 void showErrorDialog(epro::stringview context, epro::stringview message);
 
+void openUrl(epro::path_stringview url);
+
 void showComboBox(const std::vector<std::string>& parameters, int selected);
 
 epro::path_string getWorkDir();

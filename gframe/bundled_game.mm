@@ -1,5 +1,9 @@
 #include "bundled_game.h"
 #import <Foundation/Foundation.h>
+#include <TargetConditionals.h>
+#include <unistd.h>
+#include "config.h"
+#include "text_types.h"
 
 std::string MASQPRO_GetApplicationSupportFolder() {
 	@autoreleasepool {
@@ -50,3 +54,32 @@ bool MASQPRO_InstallBundledGame(const std::string& folder) {
 		return [version writeToFile:installed_file atomically:YES];
 	}
 }
+
+#if !TARGET_OS_IPHONE
+std::string MASQPRO_GetUpdatedApp() {
+	@autoreleasepool {
+		const auto folder = MASQPRO_GetApplicationSupportFolder();
+		if(folder.empty())
+			return {};
+		NSFileManager* files = [NSFileManager defaultManager];
+		NSString* app = [[files stringWithFileSystemRepresentation:folder.data() length:folder.size()] stringByAppendingPathComponent:@UPDATED_APP];
+		app = [app stringByStandardizingPath];
+		if(![files isExecutableFileAtPath:[app stringByAppendingString:@UPDATED_APP_PROGRAM]])
+			return {};
+		NSDictionary* info = [NSDictionary dictionaryWithContentsOfFile:[app stringByAppendingPathComponent:@"Contents/Info.plist"]];
+		NSString* version = [info objectForKey:@"CFBundleShortVersionString"];
+		if(version == nil || [version compare:@MASQPRO_VERSION_STRING options:NSNumericSearch] != NSOrderedDescending)
+			return {};
+		return [app fileSystemRepresentation];
+	}
+}
+
+void MASQPRO_StartUpdatedApp(char* argv[]) {
+	const auto app = MASQPRO_GetUpdatedApp();
+	if(app.empty())
+		return;
+	const auto program = app + UPDATED_APP_PROGRAM;
+	argv[0] = const_cast<char*>(program.data());
+	execv(program.data(), argv);
+}
+#endif

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # package.sh <folder with the files of the game> <universal MASQPro program> <output folder>    (runs on macOS)
-# Makes MASQPro-macos.dmg. The app is signed "ad hoc", without a certificate of Apple: macOS asks before the first start.
+# Makes MASQPro-macos.dmg, and MASQPro-macos.zip for the automatic update (see gframe/bundled_game.h). The app is signed "ad hoc", without a certificate of Apple: macOS asks before the first start.
 set -euo pipefail
 GAME=$1 PROGRAM=$2 OUT=$3
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -30,5 +30,18 @@ plutil -lint "$APP/Info.plist"
 
 codesign --force --sign - "$WORK/dmg/MASQPro.app"
 codesign --verify --strict --verbose=2 "$WORK/dmg/MASQPro.app"
+
+# The update: the same app without the files of the game, and the files that change with the program.
+UPDATE=$WORK/update
+mkdir -p "$UPDATE/MASQPro.app/Contents/Resources" "$UPDATE/script" "$UPDATE/lflists"
+cp -R "$APP/MacOS" "$APP/Info.plist" "$UPDATE/MASQPro.app/Contents/"
+cp "$APP/Resources/masqpro.icns" "$APP/Resources/COPYING" "$APP/Resources/LICENSE" "$UPDATE/MASQPro.app/Contents/Resources/"
+codesign --force --sign - "$UPDATE/MASQPro.app"
+codesign --verify --strict --verbose=2 "$UPDATE/MASQPro.app"
+cp "$ROOT/ocgcore/seats.lua" "$ROOT/ocgcore/seat_rules.lua" "$UPDATE/script/"
+cp "$ROOT/lflists/Domain.lflist.conf" "$UPDATE/lflists/"
+rm -f "$OUT/MASQPro-macos.zip"
+(cd "$UPDATE" && zip -qrX - .) > "$OUT/MASQPro-macos.zip"
+
 ln -s /Applications "$WORK/dmg/Applications"
 hdiutil create -volname MASQPro -srcfolder "$WORK/dmg" -fs HFS+ -format UDZO -ov "$OUT/MASQPro-macos.dmg"

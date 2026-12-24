@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # package.sh <folder with the files of the game> <MASQPro program> <output folder>
-# Makes MASQPro-linux.deb and MASQPro-linux.AppImage. APPIMAGETOOL is the path of appimagetool.
+# Makes MASQPro-linux.deb and MASQPro-linux.AppImage, and MASQPro-linux.zip, which the automatic update extracts over
+# the folder of the game. APPIMAGETOOL is the path of appimagetool.
 set -euo pipefail
 GAME=$1 PROGRAM=$2 OUT=$3
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -23,6 +24,15 @@ fill() { # <root of the package>
 	find "$1" -type d -exec chmod 755 {} +
 	find "$1" -type f ! -perm -u+x -exec chmod 644 {} +
 }
+
+# version.txt must stay out of the update: the launcher of 1.0.18 would put its own, older program back.
+mkdir -p "$WORK/update/script" "$WORK/update/lflists"
+install -m 755 "$PROGRAM" "$WORK/update/MASQPro"
+cp "$ROOT/ocgcore/seats.lua" "$ROOT/ocgcore/seat_rules.lua" "$WORK/update/script/"
+cp "$ROOT/lflists/Domain.lflist.conf" "$WORK/update/lflists/"
+echo "${VERSION%%-*}" > "$WORK/update/updated.txt"
+rm -f "$OUT/MASQPro-linux.zip"
+(cd "$WORK/update" && zip -qr - .) > "$OUT/MASQPro-linux.zip"
 
 fill "$WORK/deb"
 mkdir -p "$WORK/deb/usr/games" "$WORK/deb/DEBIAN"

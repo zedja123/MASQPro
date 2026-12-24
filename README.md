@@ -7,11 +7,11 @@ Duel simulator with custom cards, the Domain format (2 to 4 players), Genesys an
 | System | Installer | Notes |
 | --- | --- | --- |
 | Windows | [MASQProSetup.exe](https://github.com/zedja123/MASQPro/releases/latest/download/MASQProSetup.exe) | 64-bit Windows. Updates itself. |
-| Linux | [MASQPro-linux.deb](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.deb) | Debian, Ubuntu, Mint and others based on them. |
-| Linux, other distributions | [MASQPro-linux.AppImage](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.AppImage) | Make the file executable and open it. The computer opponent needs Mono. |
+| Linux | [MASQPro-linux.deb](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.deb) | Debian, Ubuntu, Mint and others based on them. Updates itself. |
+| Linux, other distributions | [MASQPro-linux.AppImage](https://github.com/zedja123/MASQPro/releases/latest/download/MASQPro-linux.AppImage) | Make the file executable and open it. Updates itself. The computer opponent needs Mono. |
 
 `MASQPro.zip` on the [release page](https://github.com/zedja123/MASQPro/releases/latest) only updates a MASQPro for Windows that is already installed.
-On Linux, install the new version over the old one. Decks and settings stay.
+The game offers a new version when it starts. Decks and settings stay.
 
 macOS, Android and iOS are being tested and are not offered yet.
 

@@ -180,6 +180,18 @@ void showErrorDialog(epro::stringview context, epro::stringview message){
 	}
 }
 
+void openUrl(epro::path_stringview url) {
+	@autoreleasepool {
+		NSURL* address = [NSURL URLWithString:[NSString stringWithUTF8String:epro::path_string{ url }.data()]];
+		UIApplication* application = [UIApplication sharedApplication];
+		// iOS 18 ignores the old method, and iOS 9 doesn't have the new one.
+		if([application respondsToSelector:@selector(openURL:options:completionHandler:)])
+			[application openURL:address options:@{} completionHandler:nil];
+		else
+			[application openURL:address];
+	}
+}
+
 void showComboBox(const std::vector<std::string>& parameters, int selected) {
 	if(parameters.empty())
 		return;
