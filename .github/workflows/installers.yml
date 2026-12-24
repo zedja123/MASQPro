@@ -8,7 +8,7 @@ name: Installers
 # systems are compiled here, from this commit.
 on:
   push:
-    paths: ['.github/workflows/installers.yml', 'installer/**', '!installer/Output/**', 'travis/build.sh', 'ocgcore/premake5.lua', 'gframe/bundled_game.*', 'gframe/client_updater.*', 'tests/updates/**', 'gframe/iOS/**']
+    paths: ['.github/workflows/installers.yml', 'installer/**', '!installer/Output/**', 'travis/build.sh', 'ocgcore/premake5.lua', 'gframe/bundled_game.*', 'gframe/client_updater.*', 'tests/updates/**', 'gframe/iOS/**', 'gframe/osx_menu.*']
   workflow_dispatch:
     inputs:
       windows_run:
