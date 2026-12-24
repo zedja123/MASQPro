@@ -1,0 +1,29 @@
+name: Mac probe
+# Temporary: tests the macOS package of a finished run without building it again.
+on:
+  push:
+    paths: ['.github/workflows/mac-probe.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/download-artifact@v4
+      with:
+        name: macos
+        path: macos
+        run-id: 51512772686
+        github-token: ${{ github.token }}
+    - run: ./installer/macos/test.sh macos/MASQPro-macos.dmg macos/MASQPro-macos.zip shots
+    - uses: actions/upload-artifact@v6
+      if: always()
+      with:
+        name: ${{ matrix.os }}-probe
+        path: shots

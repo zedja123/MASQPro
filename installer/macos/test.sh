@@ -21,6 +21,19 @@ check() {
 		exit 1
 	fi
 }
+# The library writes one line for each window that the game opens.
+opened() {
+	for i in $(seq 24); do
+		[ "$(grep -c -e '-> found' "$SHOTS/output.txt")" -ge "$1" ] && return
+		sleep 5
+		if [ "$i" = 5 ] || [ "$i" = 24 ]; then
+			echo "No window after $((i * 5)) seconds"
+			screencapture -x "$SHOTS/no-window-$1-$i.png" || true
+			sample MASQPro 3 -file "$SHOTS/no-window-$1-$i.sample" > /dev/null || true
+		fi
+	done
+	exit 1
+}
 collect() {
 	ls -la "$folder" "$folder/repositories" || true
 	cp "$folder"/*.log ~/Library/Logs/DiagnosticReports/MASQPro* "$SHOTS/" 2>/dev/null || true
@@ -36,6 +49,7 @@ for i in 1 2 3; do
 	sleep 25
 	screencapture -x "$SHOTS/start-$i.png" || true
 done
+opened 1
 check
 
 pkill -x MASQPro
@@ -44,7 +58,8 @@ unzip -qo "$ZIP" -d "$folder"
 plutil -replace CFBundleShortVersionString -string 999.0.0 "$folder/MASQPro.app/Contents/Info.plist"
 codesign --force --sign - "$folder/MASQPro.app"
 start
-sleep 25
+opened 2
+sleep 15
 screencapture -x "$SHOTS/updated.png" || true
 check
 pgrep -f "Application Support/MASQPro/MASQPro.app/Contents/MacOS/MASQPro"
