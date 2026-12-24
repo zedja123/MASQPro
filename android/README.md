@@ -15,6 +15,15 @@
   separate file, and with those two the engine of EDOPro would replace the one of MASQPro.
 - `icons.py`: the launcher icons, from `installer/masqpro.ico`.
 
+## Differences from edopro-android at start-up
+
+- `targetSdkVersion` is 28, as in the released EDOPro app, and pointer tagging is off: `libWindbot.aar` has a Mono
+  from 2018, and the app closed at the start on Android 16 with target 36.
+- Mono starts in `MainActivity.startWindBot`, not in a content provider before the first window. If the app closes twice
+  in a row while Mono starts, the game goes on without the computer opponents until the next version.
+- `CrashReport.java`: when the game closed by itself, the next start shows the reason (Android 11 and newer), to share
+  or copy. Nothing is sent by itself.
+
 A new `.cpp` file in `gframe/` must also be added to the list in `edopro-android.patch` (`jni/Android.mk`),
 otherwise linking fails.
 

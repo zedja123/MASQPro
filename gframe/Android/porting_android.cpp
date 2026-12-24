@@ -432,28 +432,29 @@ bool transformEvent(const irr::SEvent& event, bool& stopPropagation) {
 
 std::vector<epro::Address> getLocalIP() {
 	std::vector<epro::Address> addresses;
-	jmethodID getIP = jnienv->GetMethodID(nativeActivity, "getLocalIpAddresses", JPARAMS()JARRAY(JARRAY(JBYTE)));
+	JniAttacher jni;
+	jmethodID getIP = jni.env->GetMethodID(nativeActivity, "getLocalIpAddresses", JPARAMS()JARRAY(JARRAY(JBYTE)));
 	if(getIP == 0) {
 		assert("porting::getLocalIP unable to find java getLocalIpAddresses method" == 0);
 	}
-	jobjectArray ipArray = (jobjectArray)jnienv->CallObjectMethod(app_global->activity->clazz, getIP);
-	int size = jnienv->GetArrayLength(ipArray);
+	jobjectArray ipArray = (jobjectArray)jni.env->CallObjectMethod(app_global->activity->clazz, getIP);
+	int size = jni.env->GetArrayLength(ipArray);
 
 	for(int i = 0; i < size; ++i) {
-		jbyteArray ipBuffer = static_cast<jbyteArray>(jnienv->GetObjectArrayElement(ipArray, i));
-		int ipBufferSize = jnienv->GetArrayLength(ipBuffer);
+		jbyteArray ipBuffer = static_cast<jbyteArray>(jni.env->GetObjectArrayElement(ipArray, i));
+		int ipBufferSize = jni.env->GetArrayLength(ipBuffer);
 		(void)ipBufferSize;
-		jbyte* ipJava = jnienv->GetByteArrayElements(ipBuffer, nullptr);
+		jbyte* ipJava = jni.env->GetByteArrayElements(ipBuffer, nullptr);
 		if(ipBufferSize == 4) {
 			addresses.emplace_back(ipJava, epro::Address::INET);
 		} else {
 			addresses.emplace_back(ipJava, epro::Address::INET6);
 		}
-		jnienv->ReleaseByteArrayElements(ipBuffer, ipJava, JNI_ABORT);
-		jnienv->DeleteLocalRef(ipBuffer);
+		jni.env->ReleaseByteArrayElements(ipBuffer, ipJava, JNI_ABORT);
+		jni.env->DeleteLocalRef(ipBuffer);
 	}
 
-	jnienv->DeleteLocalRef(ipArray);
+	jni.env->DeleteLocalRef(ipArray);
 	return addresses;
 }
 
@@ -509,13 +510,20 @@ std::vector<epro::path_string> listFilesInFolder(epro::path_stringview folderUri
 	return ret;
 }
 
+// These can be called from any thread (the sign-in opens the browser from its own one),
+// and a JNIEnv is only valid in the thread it belongs to.
 #define JAVAVOIDSTRINGMETHOD(name)\
 void name(epro::path_stringview arg) {\
-jmethodID name = jnienv->GetMethodID(nativeActivity, #name, JPARAMS(JSTRING)JVOID);\
+JniAttacher jni;\
+jmethodID name = jni.env->GetMethodID(nativeActivity, #name, JPARAMS(JSTRING)JVOID);\
 if(name == 0) assert("porting::" #name " unable to find java " #name " method" == 0);\
-jstring jargs = NewJavaString(jnienv, arg);\
-jnienv->CallVoidMethod(app_global->activity->clazz, name, jargs);\
-jnienv->DeleteLocalRef(jargs);\
+jstring jargs = NewJavaString(jni.env, arg);\
+jni.env->CallVoidMethod(app_global->activity->clazz, name, jargs);\
+if(jni.env->ExceptionCheck()) {\
+	jni.env->ExceptionDescribe();\
+	jni.env->ExceptionClear();\
+}\
+jni.env->DeleteLocalRef(jargs);\
 }
 
 JAVAVOIDSTRINGMETHOD(launchWindbot)
