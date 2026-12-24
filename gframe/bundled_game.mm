@@ -78,6 +78,14 @@ void MASQPRO_StartUpdatedApp(char* argv[]) {
 	const auto app = MASQPRO_GetUpdatedApp();
 	if(app.empty())
 		return;
+	// If this is already that app, its Info.plist can still name another version than the program. Without this
+	// check it would start itself again without end.
+	@autoreleasepool {
+		NSString* running = [[[NSBundle mainBundle] bundlePath] stringByResolvingSymlinksInPath];
+		NSString* updated = [[NSString stringWithUTF8String:app.data()] stringByResolvingSymlinksInPath];
+		if([running isEqualToString:updated])
+			return;
+	}
 	const auto program = app + UPDATED_APP_PROGRAM;
 	argv[0] = const_cast<char*>(program.data());
 	execv(program.data(), argv);

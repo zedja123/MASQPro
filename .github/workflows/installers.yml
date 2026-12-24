@@ -8,7 +8,7 @@ name: Installers
 # systems are compiled here, from this commit.
 on:
   push:
-    paths: ['.github/workflows/installers.yml', 'installer/**', '!installer/Output/**', 'travis/build.sh', 'ocgcore/premake5.lua', 'gframe/bundled_game.*', 'gframe/client_updater.*', 'tests/updates/**', 'gframe/iOS/**']
+    paths: ['.github/workflows/installers.yml', 'installer/**', '!installer/Output/**', 'travis/build.sh', 'ocgcore/premake5.lua', 'gframe/bundled_game.*', 'gframe/client_updater.*', 'tests/updates/**', 'gframe/iOS/**', 'gframe/osx_menu.*']
   workflow_dispatch:
     inputs:
       windows_run:
@@ -213,7 +213,7 @@ jobs:
     - name: Update
       run: |
         sudo apt-get update -q > /dev/null
-        sudo apt-get install -qy xvfb openbox xdotool imagemagick libgl1 libgl1-mesa-dri > /dev/null
+        sudo apt-get install -qy xvfb openbox xdotool imagemagick zip libgl1 libgl1-mesa-dri > /dev/null
         curl -fsSL --retry 5 -o "$PWD/${{ matrix.package }}" https://github.com/zedja123/MASQPro/releases/latest/download/${{ matrix.package }}
         if [[ ${{ matrix.package }} == *.deb ]]; then
           sudo apt-get install -qy --no-install-recommends "$PWD/${{ matrix.package }}" > /dev/null
