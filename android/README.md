@@ -24,6 +24,12 @@
 - `CrashReport.java`: when the game closed by itself, the next start shows the reason (Android 11 and newer), to share
   or copy. Nothing is sent by itself.
 
+## Signing in with Discord
+
+Android pauses the game behind the browser, so the page after the sign-in has a link `masqpro://signin?id=…&code=…`.
+`SignInActivity` takes it and hands it to the game, or starts the game if Android closed it meanwhile (then the player
+signs in again). The game accepts only the id of its own sign-in. The code can also be typed.
+
 A new `.cpp` file in `gframe/` must also be added to the list in `edopro-android.patch` (`jni/Android.mk`),
 otherwise linking fails.
 
