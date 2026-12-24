@@ -73,7 +73,8 @@ bool tevent::operator< (const tevent& rhs) const {
 }
 field::field(duel* _pduel, const OCG_DuelOptions& options, const OCG_MultiplayerOptions* extra) :pduel(_pduel), 
 	player({ { options.team1, options.team2, options.team1, options.team1, options.team1, options.team1,
-		extra ? extra->team3 : options.team1, extra ? extra->team4 : options.team1 } }),
+		extra ? extra->team3 : options.team1, extra ? extra->team4 : options.team1,
+		extra && extra->players > 4 ? extra->team5 : options.team1 } }),
 	table(extra ? extra->players : 2, (options.flags & DUEL_BOSS) != 0) {
 	core.duel_options = options.flags;
 	nil_event.event_code = 0;
@@ -3674,21 +3675,22 @@ void field::adjust_control(bool to_owner) {
 	}
 }
 // 16 bits for each seat, in turn order
-uint64_t field::get_disabled_locations() const {
-	uint64_t res = 0;
-	uint8_t shift = 0;
+seat_zones field::get_disabled_locations() const {
+	seat_zones res{};
+	size_t i = 0;
 	for(auto p : table.ring) {
 		if(is_playing(p))
-			res |= static_cast<uint64_t>(player[p].disabled_location & 0xffff) << shift;
-		shift += 16;
+			res[i] = static_cast<uint16_t>(player[p].disabled_location);
+		++i;
 	}
 	return res;
 }
-void field::write_disabled_locations(uint64_t locations) const {
+// 2 seats, 4 in a multiplayer duel, or 5
+void field::write_disabled_locations(const seat_zones& locations) const {
 	auto message = pduel->new_message(MSG_FIELD_DISABLED);
-	message->write<uint32_t>(static_cast<uint32_t>(locations));
-	if(table.multi)
-		message->write<uint32_t>(static_cast<uint32_t>(locations >> 32));
+	const size_t count = table.multi ? std::max<size_t>(table.ring.size(), 4) : 2;
+	for(size_t i = 0; i < count; ++i)
+		message->write<uint16_t>(locations[i]);
 }
 // value: low half and high half are the zones of players 0 and 1, or, in a multiplayer duel, of the
 // effect's player and of their opponent

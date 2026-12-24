@@ -16,7 +16,7 @@ class ClientCard;
 
 // Player numbers of the client ("views"): 0 is the player at the bottom of the
 // screen. With 3 or 4 players the others follow in turn order.
-constexpr int MAX_VIEWS = 4;
+constexpr int MAX_VIEWS = 5;
 // The side of the big field a view is drawn on.
 constexpr uint8_t NO_HOVERED_PLAYER = 0xff;
 constexpr int Side(int view) { return view == 0 ? 0 : 1; }

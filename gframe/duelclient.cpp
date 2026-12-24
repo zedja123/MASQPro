@@ -3723,8 +3723,10 @@ int DuelClient::ClientAnalyze(const uint8_t* msg, uint32_t len) {
 	case MSG_FIELD_DISABLED: {
 		auto& disabled_zones = mainGame->dField.disabled_zones;
 		if(mainGame->dInfo.isMultiplayer) {
-			// 16 bits for each seat of the table
-			for(const uint8_t seat : { 0, 1, 6, 7 }) {
+			// 16 bits for each seat of the table, the fifth one only if there is one
+			for(const uint8_t seat : { 0, 1, 6, 7, 8 }) {
+				if(seat == 8 && mainGame->dInfo.views < 5)
+					break;
 				const auto disabled = BufferIO::Read<uint16_t>(pbuf);
 				for(int view = 0; view < mainGame->dInfo.views; ++view) {
 					if(mainGame->dInfo.seats[view] == seat)

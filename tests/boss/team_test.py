@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""2 and 3 players against a boss: turns, allies, who wins, the skill card, and random duels.
+"""2, 3 and 4 players against a boss: turns, allies, who wins, the skill card, and random duels.
 
   team_test.py [--only TEXT]                                   scripted cases
-  team_test.py --random SEEDS [--players 2|3] [--lp 8000]      SEEDS is a range like 1-40
+  team_test.py --random SEEDS [--players 2|3|4] [--lp 8000]      SEEDS is a range like 1-40
 
-Settings as in tests/boss/boss_test.py. The boss is seat 1, and the players are seats 0, 6 and 7.
+Settings as in tests/boss/boss_test.py. The boss is seat 1, and the players are seats 0, 6, 7 and 8.
 """
 import argparse
 import collections
 import os
 import random
 import re
+import struct
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -92,6 +93,11 @@ def turns_3_players():
 	turns(3, 5, [0, 1, 6, 1, 7, 1, 0, 1, 6, 1, 7])
 
 
+@test
+def turns_4_players():
+	turns(4, 7, [0, 1, 6, 1, 7, 1, 8, 1, 0, 1, 6, 1, 7, 1, 8])
+
+
 def spell(code, players=3, who=0, **kw):
 	"""Everyone has a monster; `who` activates the card."""
 	d = table(players)
@@ -139,6 +145,16 @@ def the_boss_looks_at_one_player():
 @test
 def damage_to_the_opponent():
 	eq(spell(OOKAZI)[0].lp(), {0: 8000, 1: 23200, 6: 8000, 7: 8000}, "LP")
+
+
+@test
+def the_fourth_player():
+	d, p = spell(RAIGEKI, players=4, who=BOSS, select_opponent=lambda duel, m: i32(m.data["seats"].index(8)))
+	eq(monsters(d), {0: 1, 1: 1, 6: 1, 7: 1, 8: 0}, "monsters left")
+	d, p = spell(RAIGEKI, players=4, who=8)
+	eq(monsters(d), {0: 1, 1: 0, 6: 1, 7: 1, 8: 1}, "monsters left")
+	eq(spell(OOKAZI, players=4, who=8)[0].lp(), {0: 8000, 1: 31200, 6: 8000, 7: 8000, 8: 8000}, "LP")
+	eq(monsters(spell(DARK_HOLE, players=4, who=8)[0]), {0: 0, 1: 0, 6: 0, 7: 0, 8: 0}, "monsters left")
 
 
 @test
@@ -212,6 +228,18 @@ def the_boss_attacks_the_player_it_chooses():
 
 LATER = ("local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS) e:SetCode(EVENT_PHASE+PHASE_END) e:SetCountLimit(1)"
          " e:SetCondition(function() return Duel.GetTurnCount()==%d end) e:SetOperation(function(e,tp) %s end) Duel.RegisterEffect(e,%d)")
+
+
+@test
+def disabled_zones_of_every_seat():
+	for players in (3, 4):
+		d = table(players)
+		d.lua("".join("local e=Effect.GlobalEffect() e:SetType(EFFECT_TYPE_FIELD) e:SetCode(EFFECT_DISABLE_FIELD)"
+		              f" e:SetOperation(function() return {1 << i} end) Duel.RegisterEffect(e,{s}) " for i, s in enumerate(d.seats)), "zones.lua")
+		play(d)
+		last = [m.raw for m in d.messages if m.type == 56][-1]
+		eq(struct.unpack(f"<{players + 1}H", last), tuple(1 << i for i in range(players + 1)), "zones")
+		finish(d)
 
 
 @test

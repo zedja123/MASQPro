@@ -28,6 +28,7 @@
 #undef NDEBUG
 #endif
 
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include "ocgapi_constants.h"
@@ -58,13 +59,17 @@
 //Players
 #define PLAYER_SELFDES  5
 
-// Seats. A duel has 2 seats (0 and 1), or 3-4 in a multiplayer duel (0, 1, 6 and 7). Seats 6 and 7
+// Seats. A duel has 2 seats (0 and 1), or 3-5 in a multiplayer duel (0, 1, 6, 7 and 8). Seats 6 to 8
 // skip the values 2-5, which already mean "no player", "all players", etc.
 constexpr uint8_t SEAT_THIRD = 6;
 constexpr uint8_t SEAT_FOURTH = 7;
-constexpr uint8_t SEAT_SLOTS = 8;		// size of the arrays indexed by seat
-constexpr uint8_t SEAT_OPPONENTS = 8;	// every opponent of a player (translation layer only)
-constexpr uint8_t SEAT_UNSET = 9;		// opponent not chosen yet (translation layer only)
+constexpr uint8_t SEAT_FIFTH = 8;		// only in a boss duel
+constexpr uint8_t SEAT_SLOTS = 9;		// size of the arrays indexed by seat
+constexpr uint8_t SEAT_OPPONENTS = 10;	// every opponent of a player (translation layer only)
+constexpr uint8_t SEAT_UNSET = 11;		// opponent not chosen yet (translation layer only)
+
+// 16 bits for the zones of each seat, in turn order
+using seat_zones = std::array<uint16_t, 5>;
 
 enum ActivityType : uint8_t {
 	ACTIVITY_SUMMON = 1,

@@ -280,8 +280,8 @@ seat_view interpreter::make_view() {
 		return res;
 	}
 	for(auto cur = it; cur != params.end(); ++cur) {
-		if(cur->second == LuaParam::INT && seat_view::is_player_value(cur->first.integer) && is_opponent(cur->first.integer & 7)) {
-			res.opponent = static_cast<uint8_t>(cur->first.integer & 7);
+		if(cur->second == LuaParam::INT && seat_view::is_player_value(cur->first.integer) && is_opponent(cur->first.integer & seat_view::PLAYER_SEAT)) {
+			res.opponent = static_cast<uint8_t>(cur->first.integer & seat_view::PLAYER_SEAT);
 			return res;
 		}
 	}

@@ -54,8 +54,9 @@ struct seat_view {
 	// a label or event value that is a player, for the cards marked in seat_rules.lua: kept as this plus
 	// the seat, and shown to scripts as a player number
 	static constexpr uint32_t PLAYER_VALUE = 0x5ea70000;
+	static constexpr uint32_t PLAYER_SEAT = 0xf;
 	static constexpr uint32_t PLAYER_MASK = 0x10;	// kept as a bit: 1 "me", 2 "my opponent"
-	static bool is_player_value(lua_Integer v) { return v >= 0 && (static_cast<uint64_t>(v) & ~uint64_t(7 | PLAYER_MASK)) == PLAYER_VALUE; }
+	static bool is_player_value(lua_Integer v) { return v >= 0 && (static_cast<uint64_t>(v) & ~uint64_t(PLAYER_SEAT | PLAYER_MASK)) == PLAYER_VALUE; }
 	uint8_t self{ RAW };
 	uint8_t opponent{ ALL };
 	uint8_t touched{ 0 };

@@ -382,7 +382,7 @@ local function wrap(name,f,spec)
 		end
 		for i=1,count do
 			local value=select(spec[i],...)
-			if math.type(value)=="integer" and value<=-31 and value>=-38 and not quiet[name] and Seat.CanAsk() then
+			if math.type(value)=="integer" and value<=-31 and value>=-39 and not quiet[name] and Seat.CanAsk() then
 				local args=pack(...)
 				args[spec[i]]=their_opponent(value)
 				return _G[name:match("^%a+")][name:match("%a+$")](unpack(args,1,args.n))
@@ -1198,7 +1198,7 @@ end
 -- Scripts keep values by player in their own table (s[0], s[tp], s[1-tp]). The same number is a
 -- different player from one effect to the next, so the values are kept by seat.
 local function is_player(key)
-	return math.type(key)=="integer" and (key==0 or key==1 or (key>=32 and key<40) or (key<0 and key>=-40))
+	return math.type(key)=="integer" and (key==0 or key==1 or (key>=32 and key<=40) or (key<0 and key>=-40))
 end
 -- Rules of the cards whose script doesn't show how they work with more players: seat_rules.lua
 -- {[passcode]={function name=rule}}. The engine reads the ones in Seat.ByFunction.
@@ -1808,7 +1808,7 @@ local function by_seat(values)
 		if not Seat.Self() then
 			-- while the script loads, s[0] and s[1] stand for all the players
 			if key==0 then values[0]=value return end
-			for seat=1,7 do values[seat]=own_copy(value) end
+			for seat=1,8 do values[seat]=own_copy(value) end
 		elseif key~=1 or Seat.Get()<ALL then
 			set(key,value)
 		else
