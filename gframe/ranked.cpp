@@ -1195,7 +1195,7 @@ void Ranked::RefreshBots(const State& now) {
 	else if(list.known && list.list.empty())
 		text = Str(7222, L"No bot has a deck for the rules of this room.");
 	else if(lstBots->getSelected() < 0)
-		text = list.boss_away ? Str(7227, L"Choose the deck that the bot plays. For a boss, the room needs a ban list, official cards only and the usual rules.")
+		text = list.boss_away ? Str(7227, L"For a boss, the room needs a ban list, only official cards and the usual rules.")
 			: Str(7223, L"Choose the deck that the bot plays.");
 	else if(static_cast<size_t>(lstBots->getSelected()) < list.list.size() && list.list[lstBots->getSelected()].boss)
 		text = Str(7226, L"You go first. The rules of the boss are on its Skill card, and the ban list does not limit it.");
