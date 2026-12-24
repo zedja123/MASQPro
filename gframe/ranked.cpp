@@ -94,8 +94,8 @@ public:
 		sockaddr_in address{};
 		address.sin_family = AF_INET;
 		address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-		listener = socket(AF_INET, SOCK_STREAM, 0);
-		if(listener == EVUTIL_INVALID_SOCKET)
+		listener = static_cast<evutil_socket_t>(socket(AF_INET, SOCK_STREAM, 0));
+		if(listener == NO_SOCKET)
 			return;
 		ev_socklen_t length = sizeof(address);
 		if(evutil_make_socket_nonblocking(listener) == 0 && evutil_make_socket_closeonexec(listener) == 0
@@ -106,7 +106,7 @@ public:
 	~BrowserPort() {
 		for(const auto& connection : connections)
 			evutil_closesocket(connection.socket);
-		if(listener != EVUTIL_INVALID_SOCKET)
+		if(listener != NO_SOCKET)
 			evutil_closesocket(listener);
 	}
 	BrowserPort(const BrowserPort&) = delete;
@@ -116,8 +116,8 @@ public:
 	// Returns the code once the browser brought it, and sends the browser to the page next. Does not wait.
 	std::string Read(const std::string& id, const std::string& next) {
 		for(;;) {
-			const auto accepted = accept(listener, nullptr, nullptr);
-			if(accepted == EVUTIL_INVALID_SOCKET)
+			const auto accepted = static_cast<evutil_socket_t>(accept(listener, nullptr, nullptr));
+			if(accepted == NO_SOCKET)
 				break;
 			if(connections.size() >= 16 || evutil_make_socket_nonblocking(accepted) != 0)
 				evutil_closesocket(accepted);
@@ -155,6 +155,8 @@ public:
 		return code;
 	}
 private:
+	// SOCKET of Windows has no sign, but the type of libevent has one.
+	static constexpr auto NO_SOCKET = static_cast<evutil_socket_t>(EVUTIL_INVALID_SOCKET);
 	struct Connection {
 		evutil_socket_t socket;
 		std::string text;
@@ -175,7 +177,7 @@ private:
 		const auto address = line.substr(4, line.find(' ', 4) - 4);
 		return QueryValue(address, "id") == id ? QueryValue(address, "code") : std::string{};
 	}
-	evutil_socket_t listener{ EVUTIL_INVALID_SOCKET };
+	evutil_socket_t listener{ NO_SOCKET };
 	uint16_t port{ 0 };
 	std::vector<Connection> connections;
 };
