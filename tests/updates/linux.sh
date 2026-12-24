@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # linux.sh <program that starts the installed MASQPro> <MASQPro-linux.zip> <folder for screenshots>
 # Accepts the update as a player does and checks that the new files stay after the next start. Needs a screen of
-# 1280x800 (Xvfb), openbox, xdotool and ImageMagick, and doesn't run as root. Uses an empty home folder.
+# 1280x800 (Xvfb), openbox, xdotool, ImageMagick and zip, and doesn't run as root. Uses an empty home folder.
 set -euo pipefail
 START=$(realpath -s "$1") ZIP=$(realpath "$2") SHOTS=$3
 PORT=${PORT:-8123}
@@ -27,8 +27,11 @@ running() { pgrep -f "^$FOLDER/MASQPro" > /dev/null; }
 
 unzip -q "$ZIP" -d "$WORK/expected"
 cp "$ZIP" "$WORK/web/MASQPro-linux.zip"
+# Without changes for Linux since the release, both programs are the same. Some bytes after the end make this one different.
+printf 'update test' >> "$WORK/expected/MASQPro"
+(cd "$WORK/expected" && zip -q "$WORK/web/MASQPro-linux.zip" MASQPro)
 cat > "$WORK/web/update.json" <<END
-{ "version": "999.0.0", "files": [ { "name": "MASQPro-linux.zip", "url": "http://127.0.0.1:$PORT/MASQPro-linux.zip", "md5": "$(md5sum "$ZIP" | cut -c1-32)" } ] }
+{ "version": "999.0.0", "files": [ { "name": "MASQPro-linux.zip", "url": "http://127.0.0.1:$PORT/MASQPro-linux.zip", "md5": "$(md5sum "$WORK/web/MASQPro-linux.zip" | cut -c1-32)" } ] }
 END
 openbox 2> /dev/null &
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$WORK/web" 2> /dev/null &
