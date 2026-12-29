@@ -312,6 +312,8 @@ enum GUI {
 class MenuHandler final : public irr::IEventReceiver {
 public:
 	bool OnEvent(const irr::SEvent& event) override;
+	// Starts the replay that is open in ReplayMode::cur_replay.
+	static void PlayReplay();
 	void SynchronizeElement(irr::gui::IGUIElement* elem) const;
 	std::unordered_multimap<int, irr::gui::IGUIElement*> synchronized_elements;
 	int prev_operation;

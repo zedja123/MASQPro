@@ -14,6 +14,7 @@
 #include "data_handler.h"
 #include "logging.h"
 #include "game.h"
+#include "replay_video.h"
 #include "log.h"
 #include "joystick_wrapper.h"
 #include "utils_gui.h"
@@ -208,6 +209,8 @@ int edopro_main(const args_t& args) {
 			gJWrapper = joystick.get();
 			firstlaunch = false;
 			CheckArguments(args);
+			if(args[LAUNCH_PARAM::RENDER_REPLAY].enabled && !ygo::replayVideo.Start(args))
+				return EXIT_FAILURE;
 		}
 		reset = ygo::mainGame->MainLoop();
 		std::swap(data->tmp_device, ygo::mainGame->device);
@@ -225,5 +228,5 @@ int edopro_main(const args_t& args) {
 			env->clear();
 		}
 	} while(reset);
-	return EXIT_SUCCESS;
+	return ygo::replayVideo.IsOn() ? ygo::replayVideo.ExitCode() : EXIT_SUCCESS;
 }

@@ -6,6 +6,7 @@
 #include "game.h"
 #include "single_mode.h"
 #include "sound_manager.h"
+#include "replay_video.h"
 
 namespace ygo {
 
@@ -153,6 +154,10 @@ void ReplayMode::EndDuel() {
 	if(pduel) {
 		OCG_DestroyDuel(pduel);
 		pduel = nullptr;
+	}
+	if(replayVideo.IsOn()) {
+		replayVideo.Finish();
+		return;
 	}
 	if(!is_closing) {
 		std::unique_lock<epro::mutex> lock(mainGame->gMutex);

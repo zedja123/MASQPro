@@ -107,6 +107,8 @@ public:
 								 const irr::core::rect<irr::s32>& destrect, const irr::core::rect<irr::s32>& srcrect,
 								 const irr::core::rect<irr::s32>* cliprect = nullptr, const irr::video::SColor* const colors = nullptr,
 								 bool usealpha = false);
+	// Whether a card was drawn without its image because it is not there yet. Set to false before drawing.
+	bool loading_shown{ false };
 private:
 	texture_map tMap[2];
 	texture_map tThumb;

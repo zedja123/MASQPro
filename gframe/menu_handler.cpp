@@ -73,6 +73,10 @@ static void LoadReplay() {
 	}
 	if(mainGame->chkYrp->isChecked() && !replay.yrp)
 		return;
+	MenuHandler::PlayReplay();
+}
+void MenuHandler::PlayReplay() {
+	auto& replay = ReplayMode::cur_replay;
 	replay.Rewind();
 	mainGame->ClearCardInfo();
 	mainGame->mTopMenu->setVisible(false);
