@@ -54,6 +54,8 @@ auto GetOption(epro::path_stringview option) {
 		return LAUNCH_PARAM::RENDER_REPLAY;
 	if(option == EPRO_TEXT("render-to"sv))
 		return LAUNCH_PARAM::RENDER_TO;
+	if(option == EPRO_TEXT("render-sound-to"sv))
+		return LAUNCH_PARAM::RENDER_SOUND_TO;
 	return LAUNCH_PARAM::COUNT;
 }
 

@@ -17,4 +17,7 @@ It closes after the last frame. The exit code is 0 if the replay was shown to it
 - **Windows that wait for the player** close after 1.5 seconds.
 - **Settings:** `driver_type = opengl` is needed. `vsync = 0` and `maxFPS = -1` make it as fast as the computer can.
   Without a screen: `Xvfb`, and `LIBGL_ALWAYS_SOFTWARE=1`.
-- Only `.yrpX` files. There is no sound.
+- **Sound:** `-render-sound-to <file>` also writes the sound effects as a WAV file, as long as the video, at `sound_volume`.
+  It needs no sound card. The setting `enable_sound` is not used. There is no music. ffmpeg joins both files:
+  `ffmpeg -i replay.mp4 -i replay.wav -c:v copy -c:a aac whole.mp4`.
+- Only `.yrpX` files.

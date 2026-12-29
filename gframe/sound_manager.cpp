@@ -95,6 +95,15 @@ SoundManager::SoundManager(double sounds_volume, double music_volume, bool sound
 bool SoundManager::IsUsable() {
 	return mixer != nullptr;
 }
+void SoundManager::SendSoundsTo(std::unique_ptr<SoundBackend> backend, double sounds_volume) {
+	mixer = std::move(backend);
+	mixer->SetSoundVolume(sounds_volume);
+	working_dir = Utils::ToUTF8IfNeeded(Utils::GetWorkingDirectory());
+	soundsEnabled = true;
+	musicEnabled = false;
+	RefreshSoundsList();
+	RefreshChantsList();
+}
 void SoundManager::RefreshBGMList() {
 	if(!IsUsable())
 		return;

@@ -12,9 +12,12 @@
 
 namespace ygo {
 
+class SoundRecorder;
+
 // "MASQPro -render-replay <file.yrpX> -render-to <file or pipe>" plays a replay from the start to the end, writes each
 // frame there as a PPM image and closes. For the program that turns it into a video, such as
 // "ffmpeg -f image2pipe -c:v ppm -framerate 30 -i <pipe> replay.mp4". See docs/replay_video.md.
+// "-render-sound-to <file>" also writes the sound effects, as a WAV file.
 //
 // The time of the duel is that of the frames, not that of the clock: a slow computer needs longer, but gives the same
 // video, and a fast one doesn't wait. It stands still while a card image loads or the replay is being read.
@@ -56,6 +59,7 @@ private:
 	bool write_now{ false };
 	bool ignore_images{ false };
 	std::vector<uint8_t> pixels;
+	SoundRecorder* sound{ nullptr };  // Of gSoundManager.
 	uint64_t frames{ 0 };
 	uint32_t waiting_images_since{ 0 };
 	uint32_t window_time{ 0 };

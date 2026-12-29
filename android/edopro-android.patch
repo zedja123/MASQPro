@@ -76,16 +76,17 @@ index 3626235..3c67abe 100644
  				   $(GFRAME_PATH)/drawing.cpp \
  				   $(GFRAME_PATH)/duelclient.cpp \
  				   $(GFRAME_PATH)/edopro_main.cpp \
-@@ -120,6 +119,8 @@ LOCAL_SRC_FILES := $(GFRAME_PATH)/Android/COSAndroidOperator.cpp \
+@@ -120,6 +119,9 @@ LOCAL_SRC_FILES := $(GFRAME_PATH)/Android/COSAndroidOperator.cpp \
  				   $(GFRAME_PATH)/netserver.cpp \
  				   $(GFRAME_PATH)/old_replay_mode.cpp \
  				   $(GFRAME_PATH)/replay_mode.cpp \
 +				   $(GFRAME_PATH)/ranked.cpp \
 +				   $(GFRAME_PATH)/replay_video.cpp \
++				   $(GFRAME_PATH)/sound_recorder.cpp \
  				   $(GFRAME_PATH)/repo_cloner.cpp \
  				   $(GFRAME_PATH)/repo_manager.cpp \
  				   $(GFRAME_PATH)/replay.cpp \
-@@ -127,6 +128,7 @@ LOCAL_SRC_FILES := $(GFRAME_PATH)/Android/COSAndroidOperator.cpp \
+@@ -127,6 +129,7 @@ LOCAL_SRC_FILES := $(GFRAME_PATH)/Android/COSAndroidOperator.cpp \
  				   $(GFRAME_PATH)/settings_window.cpp \
  				   $(GFRAME_PATH)/single_mode.cpp \
  				   $(GFRAME_PATH)/sound_manager.cpp \
