@@ -81,6 +81,28 @@ jobs:
         ISCC.exe /Qp "/DMyAppVersion=$env:VERSION" /DGameDir=C:\base "/O$PWD\out" installer/MASQPro-Installer.iss
         if ($LASTEXITCODE) { throw 'ISCC failed' }
         Get-ChildItem out
+        $info = (Get-Item out/MASQProSetup.exe).VersionInfo
+        if ($info.ProductName.Trim() -ne 'MASQPro' -or $info.ProductVersion.Trim() -ne $env:VERSION) { throw "Not MASQPro $env:VERSION" }
+    # Only for a release, and only when SignPath is set up: docs/signing.md.
+    - uses: actions/upload-artifact@v6
+      id: unsigned
+      if: ${{ inputs.windows_run && vars.SIGNPATH_ORGANIZATION_ID }}
+      with:
+        name: windows-unsigned
+        path: out/MASQProSetup.exe
+        retention-days: 5
+        if-no-files-found: error
+    - uses: ./.github/actions/sign
+      if: ${{ inputs.windows_run && vars.SIGNPATH_ORGANIZATION_ID }}
+      with:
+        api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+        organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        policy: ${{ vars.SIGNPATH_POLICY }}
+        configuration: installer
+        artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+        version: ${{ env.VERSION }}
+        file: MASQProSetup.exe
+        folder: out
     - uses: actions/upload-artifact@v6
       with:
         name: windows

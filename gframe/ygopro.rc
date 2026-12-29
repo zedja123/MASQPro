@@ -5,9 +5,14 @@
 
 1 ICON "ygopro.ico"
 
+// The version comes from config.h, through premake5.lua. SignPath signs a program only if its name and version are right.
+#define VERSION_STR2(x) #x
+#define VERSION_STR(x) VERSION_STR2(x)
+#define VERSION_TEXT VERSION_STR(MASQPRO_MAJOR) "." VERSION_STR(MASQPRO_MINOR) "." VERSION_STR(MASQPRO_PATCH)
+
 1 VERSIONINFO
-FILEVERSION 41, 0, 2, 0
-PRODUCTVERSION 41, 0, 2, 0
+FILEVERSION MASQPRO_MAJOR, MASQPRO_MINOR, MASQPRO_PATCH, 0
+PRODUCTVERSION MASQPRO_MAJOR, MASQPRO_MINOR, MASQPRO_PATCH, 0
 FILEOS 0x4
 FILETYPE 0x1
 
@@ -16,11 +21,11 @@ BEGIN
 	BEGIN
 		BLOCK "000904b0"
 		BEGIN
-			VALUE "OriginalFilename", "EDOPro.exe"
+			VALUE "OriginalFilename", "MASQPro.exe"
 			VALUE "InternalName", "ygoprodll"
-			VALUE "FileVersion", "1.0.0"
-			VALUE "ProductName", "Masquerena's Club: EDOPro"
-			VALUE "ProductVersion", "1.0.0"
+			VALUE "FileVersion", VERSION_TEXT
+			VALUE "ProductName", "MASQPro"
+			VALUE "ProductVersion", VERSION_TEXT
 			VALUE "LegalCopyright", "Copyright (C) 2020-2026 edo9300 and others"
 			VALUE "CompanyName", "Masquerena's Club"
 			VALUE "FileDescription", "Masquerena's Club: EDOPro, the bleeding-edge automatic duel simulator"

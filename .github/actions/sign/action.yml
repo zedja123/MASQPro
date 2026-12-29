@@ -1,0 +1,42 @@
+name: Sign with SignPath
+description: Sends a file of this run to SignPath, waits for the approval and puts the signed file in the place of the other. See docs/signing.md.
+inputs:
+  api-token: { description: Token of the SignPath user that submits, required: true }
+  organization-id: { description: SignPath organization ID, required: true }
+  policy: { description: test-signing or release-signing, required: false }
+  configuration: { description: "Artifact configuration in SignPath: program or installer", required: true }
+  artifact-id: { description: ID of the uploaded artifact with the unsigned file, required: true }
+  version: { description: Version that the file must have, required: true }
+  file: { description: Name of the file, required: true }
+  folder: { description: Folder where the signed file goes, required: true }
+runs:
+  using: composite
+  steps:
+  # v3.3. The action receives the token, so its code is fixed.
+  - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb
+    with:
+      api-token: ${{ inputs.api-token }}
+      organization-id: ${{ inputs.organization-id }}
+      project-slug: MASQPro
+      signing-policy-slug: ${{ inputs.policy || 'release-signing' }}
+      artifact-configuration-slug: ${{ inputs.configuration }}
+      github-artifact-id: ${{ inputs.artifact-id }}
+      parameters: |
+        version: "${{ inputs.version }}"
+      # A person approves every release in SignPath.
+      wait-for-completion-timeout-in-seconds: 7200
+      output-artifact-directory: signed
+  - name: Check the signature
+    shell: pwsh
+    env:
+      FILE: ${{ inputs.file }}
+      FOLDER: ${{ inputs.folder }}
+      POLICY: ${{ inputs.policy || 'release-signing' }}
+    run: |
+      $signature = Get-AuthenticodeSignature "signed/$env:FILE"
+      "$($signature.Status): $($signature.SignerCertificate.Subject)"
+      # Windows does not trust the certificate of the policy for tests.
+      $good = if ($env:POLICY -eq 'release-signing') { $signature.Status -eq 'Valid' } else { $signature.SignerCertificate -and $signature.Status -notin 'HashMismatch', 'NotSigned' }
+      if (-not $good) { throw "$env:FILE is not signed correctly" }
+      Copy-Item "signed/$env:FILE" $env:FOLDER -Force
+      Remove-Item signed -Recurse
