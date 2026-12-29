@@ -165,6 +165,11 @@ jobs:
           Start-Sleep -Milliseconds 200
           [Win.Mouse]::mouse_event(4, 0, 0, 0, 0)
         }
+        # The clicks of this file are for a UI scale of 200%. Since 1.0.21 the first start changes it to 100%.
+        function LargeUI {
+          $config = 'C:\MASQPro\config\system.conf'
+          Set-Content $config (@(Get-Content $config | Where-Object { $_ -notmatch '^(dpi_scale|settingsVersion)\s*=' }) + 'dpi_scale = 2.0' + 'settingsVersion = 1')
+        }
         '@ | Set-Content tools.ps1
     - name: Copy the test client
       if: ${{ !inputs.release }}
@@ -211,6 +216,7 @@ jobs:
         $web = Start-Process python -ArgumentList '-m','http.server','8000','--bind','127.0.0.1','--directory','new' -PassThru
         Set-Content C:\MASQPro\script\seats.lua 'changed'
         $before = (Get-Item C:\MASQPro\MASQPro.exe).LastWriteTime
+        LargeUI
         Start-Process C:\MASQPro\MASQPro.exe -ArgumentList '-i-want-to-be-admin -u http://127.0.0.1:8000/update.json' -WorkingDirectory C:\MASQPro
         Start-Sleep 40
         Shot 'again-1'
@@ -227,6 +233,7 @@ jobs:
     - name: Start
       run: |
         . ./tools.ps1
+        LargeUI
         $p = Start-Process C:\MASQPro\MASQPro.exe -ArgumentList '-i-want-to-be-admin' -WorkingDirectory C:\MASQPro -PassThru
         foreach ($i in 1..5) {
           Start-Sleep 30
