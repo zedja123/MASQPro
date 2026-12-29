@@ -2,6 +2,11 @@ local _includedirs=includedirs
 if _ACTION=="xcode4" then
 	_includedirs=sysincludedirs
 end
+-- The version of the program for ygopro.rc.
+local version_defines={}
+for part, number in io.readfile("config.h"):gmatch("#define EDOPRO_VERSION_(%u+) (%d+)") do
+	table.insert(version_defines, "MASQPRO_" .. part .. "=" .. number)
+end
 local ygopro_config=function(static_core)
 	kind "WindowedApp"
 	cppdialect "C++17"
@@ -25,7 +30,7 @@ local ygopro_config=function(static_core)
 		buildmessage '%{file.relpath}'
 		buildoutputs { '%{cfg.objdir}/%{file.basename}_rc.o' }
 		buildcommands {
-			'$(RESCOMP) -D__MINGW32__ "%{file.relpath}" -o "%{cfg.objdir}/%{file.basename}_rc.o"'
+			'$(RESCOMP) -D__MINGW32__ -D' .. table.concat(version_defines, " -D") .. ' "%{file.relpath}" -o "%{cfg.objdir}/%{file.basename}_rc.o"'
 		}
 	filter {}
 
@@ -146,9 +151,7 @@ local ygopro_config=function(static_core)
 	filter "system:windows"
 		kind "ConsoleApp"
 		files "ygopro.rc"
-		for _, part in ipairs { "MAJOR", "MINOR", "PATCH" } do
-			resdefines("MASQPRO_" .. part .. "=" .. io.readfile("config.h"):match("EDOPRO_VERSION_" .. part .. " (%d+)"))
-		end
+		resdefines(version_defines)
 		_includedirs { "../irrlicht/include" }
 		dofile("../irrlicht/defines.lua")
 
