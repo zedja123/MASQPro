@@ -2,7 +2,6 @@
 // Only on Linux, where the server of MASQPro makes the videos.
 #if EDOPRO_LINUX
 #include <dlfcn.h>
-#include <GL/gl.h>
 #include <irrlicht.h>
 #include "file_stream.h"
 #include "fmt.h"
@@ -15,10 +14,15 @@
 
 namespace ygo {
 
-// Irrlicht opens OpenGL while it runs, so the program isn't linked to it.
-static decltype(&glReadBuffer) read_buffer{ nullptr };
-static decltype(&glPixelStorei) pixel_store{ nullptr };
-static decltype(&glReadPixels) read_pixels{ nullptr };
+// Irrlicht opens OpenGL while it runs, so the program isn't linked to it,
+// and the machines that build it don't have its headers.
+static constexpr unsigned int GL_BACK = 0x0405;
+static constexpr unsigned int GL_PACK_ALIGNMENT = 0x0D05;
+static constexpr unsigned int GL_UNSIGNED_BYTE = 0x1401;
+static constexpr unsigned int GL_RGB = 0x1907;
+static void (*read_buffer)(unsigned int mode){ nullptr };
+static void (*pixel_store)(unsigned int name, int value){ nullptr };
+static void (*read_pixels)(int x, int y, int width, int height, unsigned int format, unsigned int type, void* pixels){ nullptr };
 static bool LoadOpenGL() {
 	auto* const library = dlopen("libGL.so.1", RTLD_LAZY);
 	if(!library)
