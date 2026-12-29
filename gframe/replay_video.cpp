@@ -10,6 +10,7 @@
 #include "image_manager.h"
 #include "menu_handler.h"
 #include "replay_mode.h"
+#include "sound_recorder.h"
 #include "utils.h"
 
 namespace ygo {
@@ -57,6 +58,17 @@ bool ReplayVideo::Start(const args_t& args) {
 	if(mainGame->device->getVideoDriver()->getDriverType() != irr::video::EDT_OPENGL || !LoadOpenGL()) {
 		epro::print(stderr, "This needs driver_type = opengl.\n");
 		return false;
+	}
+	if(args[LAUNCH_PARAM::RENDER_SOUND_TO].enabled) {
+		const epro::path_string sound_target{ args[LAUNCH_PARAM::RENDER_SOUND_TO].argument };
+		auto* const file = fileopen(sound_target.data(), "wb");
+		if(!file) {
+			epro::print(stderr, "The file for the sound can't be opened.\n");
+			return false;
+		}
+		auto recorder = std::make_unique<SoundRecorder>(file, FPS);
+		sound = recorder.get();
+		gSoundManager->SendSoundsTo(std::move(recorder), gGameConfig->soundVolume / 100.0);
 	}
 	mainGame->HideElement(mainGame->wMainMenu);
 	MenuHandler::PlayReplay();
@@ -128,6 +140,8 @@ bool ReplayVideo::Write() {
 	// OpenGL starts at the bottom.
 	for(size_t y = size.Height; written && y > 0; --y)
 		written = std::fwrite(&pixels[row * (y - 1)], 1, row, output) == row;
+	if(sound && written)
+		written = sound->WriteFrame();
 	failed = !written;
 	++frames;
 	return written;

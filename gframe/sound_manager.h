@@ -73,6 +73,8 @@ public:
 	};
 	SoundManager(double sounds_volume, double music_volume, bool sounds_enabled, bool music_enabled, BACKEND backend);
 	bool IsUsable();
+	// Plays the sound effects there from now on, and no music.
+	void SendSoundsTo(std::unique_ptr<SoundBackend> backend, double sounds_volume);
 	void RefreshBGMList();
 	void RefreshChantsList();
 	void PlaySoundEffect(SFX sound);
