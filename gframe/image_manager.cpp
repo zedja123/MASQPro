@@ -744,6 +744,7 @@ irr::video::ITexture* ImageManager::GetTextureCard(uint32_t code, imgType type, 
 	if(elem.preload_status != preloadStatus::LOADED) {
 		auto status = gImageDownloader->GetDownloadStatus(code, GetPicSource(code, type));
 		if(status == ImageDownloader::downloadStatus::DOWNLOADING) {
+			loading_shown = true;
 			if(chk)
 				*chk = 2;
 			return ret_unk;
@@ -759,6 +760,7 @@ irr::video::ITexture* ImageManager::GetTextureCard(uint32_t code, imgType type, 
 		}
 		if(chk)
 			*chk = 2;
+		loading_shown = loading_shown || !wait;
 		if(elem.preload_status == preloadStatus::NONE || (elem.preload_status == preloadStatus::WAIT_DOWNLOAD
 		   // NONE: the Domain image couldn't be downloaded, so the usual one is next
 		   && (status == ImageDownloader::downloadStatus::DOWNLOADED || status == ImageDownloader::downloadStatus::NONE))) {
@@ -806,6 +808,7 @@ irr::video::ITexture* ImageManager::GetTextureField(uint32_t code) {
 			tFields.emplace(code, downloaded);
 			return downloaded;
 		}
+		loading_shown = loading_shown || status == ImageDownloader::downloadStatus::DOWNLOADING;
 		return nullptr;
 	}
 	for(auto& path : mainGame->field_dirs) {
@@ -826,6 +829,7 @@ irr::video::ITexture* ImageManager::GetTextureField(uint32_t code) {
 		}
 	}
 	gImageDownloader->AddToDownloadQueue(code, imgType::FIELD);
+	loading_shown = true;
 	return nullptr;
 }
 

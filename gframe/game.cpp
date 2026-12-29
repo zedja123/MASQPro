@@ -19,6 +19,7 @@
 #include "duelclient.h"
 #include "netserver.h"
 #include "replay_mode.h"
+#include "replay_video.h"
 #include "single_mode.h"
 #include "CGUICustomCheckBox/CGUICustomCheckBox.h"
 #include "CGUICustomTable/CGUICustomTable.h"
@@ -2097,7 +2098,7 @@ bool Game::MainLoop() {
 		gSoundManager->Tick();
 		fps++;
 		auto now = timer->getRealTime();
-		delta_time = now - prev_time;
+		delta_time = replayVideo.IsOn() ? replayVideo.NextDelta() : now - prev_time;
 		prev_time = now;
 		cur_time += delta_time;
 		gJWrapper->ProcessEvents();
@@ -2144,6 +2145,8 @@ bool Game::MainLoop() {
 		atkdy = (float)sin(atkframe);
 		driver->beginScene(true, true, irr::video::SColor(0, 0, 0, 0));
 		gMutex.lock();
+		if(replayVideo.IsOn())
+			replayVideo.BeginFrame();
 		if(std::exchange(current_multiplayer, dInfo.isMultiplayer) != dInfo.isMultiplayer) {
 			UpdateAspectRatio();
 			ResizePhaseButtons();
@@ -2256,8 +2259,15 @@ bool Game::MainLoop() {
 				stHintMsg->setText(gDataManager->GetSysString(1392).data());
 			}
 		}
+		bool video_ended = false;
+		if(replayVideo.IsOn()) {
+			replayVideo.EndFrame();
+			video_ended = !replayVideo.Write() || replayVideo.IsFinished();
+		}
 		driver->endScene();
 		gMutex.unlock();
+		if(video_ended)
+			break;
 		if(closeDuelWindow)
 			CloseDuelWindow();
 		if (DuelClient::try_needed) {
