@@ -146,6 +146,9 @@ local ygopro_config=function(static_core)
 	filter "system:windows"
 		kind "ConsoleApp"
 		files "ygopro.rc"
+		for _, part in ipairs { "MAJOR", "MINOR", "PATCH" } do
+			resdefines("MASQPRO_" .. part .. "=" .. io.readfile("config.h"):match("EDOPRO_VERSION_" .. part .. " (%d+)"))
+		end
 		_includedirs { "../irrlicht/include" }
 		dofile("../irrlicht/defines.lua")
 

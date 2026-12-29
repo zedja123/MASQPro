@@ -79,10 +79,44 @@ jobs:
         if [[ -z "$UPDATE_URL" ]]; then
           git rev-parse --short=7 HEAD > out/test-version.txt
         else
-          # The updater extracts this file over the folder of the player.
-          (cd out && 7z a -tzip MASQPro.zip MASQPro.exe ocgcore.dll script lflists && rm -r MASQPro.exe ocgcore.dll script lflists)
-          md5sum out/MASQPro.zip
+          mkdir unsigned
+          cp out/MASQPro.exe unsigned/
         fi
+    - name: Name and version of the program
+      shell: pwsh
+      run: |
+        $config = Get-Content gframe/config.h -Raw
+        $version = ('MAJOR', 'MINOR', 'PATCH' | ForEach-Object { [regex]::Match($config, "EDOPRO_VERSION_$_ (\d+)").Groups[1].Value }) -join '.'
+        "VERSION=$version" >> $env:GITHUB_ENV
+        $info = (Get-Item out/MASQPro.exe).VersionInfo
+        "$($info.ProductName) $($info.ProductVersion)"
+        if ($info.ProductName -ne 'MASQPro' -or $info.ProductVersion -ne $version) { throw "Not MASQPro $version" }
+    # Only when SignPath is set up: docs/signing.md.
+    - uses: actions/upload-artifact@v6
+      id: unsigned
+      if: ${{ inputs.release && vars.SIGNPATH_ORGANIZATION_ID }}
+      with:
+        name: MASQPro-unsigned
+        path: unsigned
+        retention-days: 5
+        if-no-files-found: error
+    - uses: ./.github/actions/sign
+      if: ${{ inputs.release && vars.SIGNPATH_ORGANIZATION_ID }}
+      with:
+        api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+        organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+        policy: ${{ vars.SIGNPATH_POLICY }}
+        configuration: program
+        artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+        version: ${{ env.VERSION }}
+        file: MASQPro.exe
+        folder: out
+    - name: MASQPro.zip
+      if: ${{ inputs.release }}
+      run: |
+        # The updater extracts this file over the folder of the player.
+        (cd out && 7z a -tzip MASQPro.zip MASQPro.exe ocgcore.dll script lflists && rm -r MASQPro.exe ocgcore.dll script lflists)
+        md5sum out/MASQPro.zip
     - uses: actions/upload-artifact@v6
       with:
         name: ${{ inputs.release && 'MASQPro-release' || 'MASQPro-test' }}
