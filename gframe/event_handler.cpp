@@ -1631,6 +1631,9 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 					SetShowMark(hovered_card, false);
 				}
 				if(mcard) {
+					// pointing at a card plays its animation again, on the field and in the card view
+					mcard->animation = {};
+					mainGame->showingcardAnimation = {};
 					if(mcard != clicked_card)
 						mainGame->wCmdMenu->setVisible(false);
 					if(hovered_location == LOCATION_HAND) {

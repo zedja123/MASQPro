@@ -121,7 +121,7 @@ public:
 		auto* shown = image->getImage();
 		// not over the back of a card, or the picture that stands in for one that is not there yet
 		if(shown == mainGame->imageManager.tUnknown || shown == mainGame->imageManager.tCover[0] || shown == mainGame->imageManager.tCover[1]
-		   || !mainGame->imageManager.GetAnimationFrame(mainGame->showingcard, playback, 0, frame))
+		   || !mainGame->imageManager.GetAnimationFrame(mainGame->showingcard, mainGame->showingcardAnimation, 0, frame))
 			return;
 		const auto card = image->getAbsolutePosition();
 		const irr::core::recti art{
@@ -140,7 +140,6 @@ public:
 	}
 private:
 	irr::gui::IGUIImage* image;
-	CardAnimations::Playback playback;
 };
 }
 
