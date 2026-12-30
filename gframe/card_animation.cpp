@@ -64,7 +64,7 @@ void CardAnimations::Update(uint32_t delta_ms) {
 	const auto dim = result.image->getDimension();
 	// asked for before the last Clear(), or not a sheet
 	if(result.generation == generation && dim.Width >= SIZE && dim.Height >= SIZE && dim.Width % SIZE == 0
-	   && dim.Height % SIZE == 0 && dim.Width <= 8 * SIZE && dim.Height <= 8 * SIZE) {
+	   && dim.Height % SIZE == 0 && dim.Width <= SIDE * SIZE && dim.Height <= SIDE * SIZE) {
 		auto& sheet = sheets[result.code];
 		const auto name = epro::format("card_animation/{}", result.code);
 		sheet.texture = driver->addTexture(name.data(), result.image);
