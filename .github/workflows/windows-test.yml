@@ -207,6 +207,7 @@ jobs:
           $web = Start-Process python -ArgumentList '-m','http.server','8000','--bind','127.0.0.1','--directory','new' -PassThru
           $game += ' -u http://127.0.0.1:8000/update.json'
         }
+        LargeUI
         Start-Process C:\MASQPro\MASQPro.exe -ArgumentList $game -WorkingDirectory C:\MASQPro
         Start-Sleep 40
         Shot 'update-1'
