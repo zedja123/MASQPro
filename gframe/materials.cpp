@@ -1,4 +1,5 @@
 #include "materials.h"
+#include "card_animation.h"
 #include "custom_skin_enum.h"
 
 /*
@@ -26,6 +27,9 @@ inline void SetS3DVertex(Materials::QuadVertex v, irr::f32 x1, irr::f32 y1, irr:
 
 Materials::Materials() {
 	SetS3DVertex(vCardFront, -0.35f, -0.5f, 0.35f, 0.5f, 0, 1, 0, 0, 1, 1);
+	// the art window of the card front, a little above it
+	SetS3DVertex(vCardArt, -0.35f + 0.7f * CardAnimations::LEFT, -0.5f + CardAnimations::TOP,
+				 -0.35f + 0.7f * CardAnimations::RIGHT, -0.5f + CardAnimations::BOTTOM, 0.001f, 1, 0, 0, 1, 1);
 	SetS3DVertex(vCardOutline, -0.375f, -0.54f, 0.37f, 0.54f, 0, 1, 0, 0, 1, 1);
 	SetS3DVertex(vCardOutliner, 0.37f, -0.54f, -0.375f, 0.54f, 0, 1, 0, 0, 1, 1);
 	SetS3DVertex(vCardBack, 0.35f, -0.5f, -0.35f, 0.5f, 0, -1, 0, 0, 1, 1);

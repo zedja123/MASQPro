@@ -11,6 +11,7 @@
 #include "epro_mutex.h"
 #include "epro_condition_variable.h"
 #include "epro_thread.h"
+#include "card_animation.h"
 
 namespace irr {
 class IrrlichtDevice;
@@ -107,6 +108,10 @@ public:
 								 const irr::core::rect<irr::s32>& destrect, const irr::core::rect<irr::s32>& srcrect,
 								 const irr::core::rect<irr::s32>* cliprect = nullptr, const irr::video::SColor* const colors = nullptr,
 								 bool usealpha = false);
+	// The sheets of the animated cards.
+	CardAnimations animations;
+	// The frame of an animated card to draw over its art, if the player wants animations.
+	bool GetAnimationFrame(uint32_t code, CardAnimations::Frame& frame);
 	// Whether a card was drawn without its image because it is not there yet. Set to false before drawing.
 	bool loading_shown{ false };
 private:
