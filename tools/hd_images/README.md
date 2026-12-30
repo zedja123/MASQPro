@@ -11,9 +11,6 @@ Other addresses can be added in `config/configs.json`: `{ "url": "https://.../{}
 
 ## Server
 
-The images come from YGOPRODeck, which asks apps to keep their own copy. On the server:
-
-    python3 fetch.py ~/server/hd
-
-It takes about an hour and 2.2 GB, and can be run again to get the new cards. A second argument limits the number of
-images, to try it. The web server of `util/vps/masqpro` in Multirole serves the folder at `/hd/`.
+The images come from YGOPRODeck, which asks apps to keep their own copy. `util/vps/masqpro-hd` in Multirole copies them
+(about an hour and 2.2 GB the first time); after that the daily `masqpro backup` gets the new ones. The web server of
+`util/vps/masqpro` serves them at `/hd/`.
