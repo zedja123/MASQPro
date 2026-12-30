@@ -77,8 +77,10 @@ publish)
   for id in $(releases | jq -r --arg v "$VERSION" '.[] | select(.tag_name == $v and .draft) | .id'); do
     gh api -X DELETE "repos/$REPO/releases/$id"
   done
-  id=$(jq -n --arg v "$VERSION" --arg sha "$GITHUB_SHA" --rawfile text "docs/releases/$VERSION.md" \
-         '{tag_name: $v, target_commitish: $sha, name: $v, body: $text, draft: true}' |
+  # The title of the release is the codename of the version.
+  title=$(sed -n 's/^#define EDOPRO_VERSION_CODENAME "\(.*\)"\r\{0,1\}$/\1/p' gframe/config.h)
+  id=$(jq -n --arg v "$VERSION" --arg title "${title:-$VERSION}" --arg sha "$GITHUB_SHA" --rawfile text "docs/releases/$VERSION.md" \
+         '{tag_name: $v, target_commitish: $sha, name: $title, body: $text, draft: true}' |
        gh api -X POST "repos/$REPO/releases" --input - --jq .id)
   for file in "${FILES[@]}"; do
     curl -fsS -X POST -H @- -H 'Content-Type: application/octet-stream' -T "$2/$file" \

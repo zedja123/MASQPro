@@ -289,6 +289,8 @@ bool ImageManager::Initial() {
 	tCheckBox[2] = loadTextureAnySize(EPRO_TEXT("checkbox_64"sv));
 	ASSIGN_DEFAULT(tCheckBox[2]);
 
+	hd_pics = gGameConfig->hdImages;
+
 	tGenesys = loadTextureAnySize(EPRO_TEXT("genesys"sv));
 	if(!tGenesys)
 		tGenesys = CreateGenesysBadge();
@@ -622,6 +624,23 @@ irr::video::ITexture* ImageManager::GetTextureFromFile(const irr::io::path& file
 	}
 	return driver->getTexture(file);
 }
+// only official cards are in the HD pack
+static bool HasHdImage(uint32_t code) {
+	const auto* data = gDataManager->GetCardData(code);
+	return data && (data->ot & SCOPE_OCG_TCG) && !(data->ot & SCOPE_CUSTOM);
+}
+// the folders of the card pictures up to the usual ./pics/, which the HD folder replaces: the pictures of
+// expansions, repositories and archives still come first
+static std::vector<epro::path_string> GetHdDirs() {
+	std::vector<epro::path_string> dirs;
+	for(const auto& dir : mainGame->pic_dirs) {
+		if(dir == EPRO_TEXT("./pics/"))
+			break;
+		dirs.push_back(dir);
+	}
+	dirs.push_back(EPRO_TEXT("./pics/hd/"));
+	return dirs;
+}
 ImageManager::load_return ImageManager::LoadCardTexture(uint32_t code, imgType type, const std::atomic<irr::s32>& _width, const std::atomic<irr::s32>& _height, chrono_time call_timestamp_id, const std::atomic<chrono_time>& source_timestamp_id) {
 	int width = _width;
 	int height = _height;
@@ -670,7 +689,10 @@ ImageManager::load_return ImageManager::LoadCardTexture(uint32_t code, imgType t
 		return ret;
 	} else if(status == ImageDownloader::downloadStatus::NONE) {
 		static const std::vector<epro::path_string> domain_dirs{ EPRO_TEXT("archives"), EPRO_TEXT("./pics/domain/") };
-		const auto& dirs = (type == imgType::ART) ? mainGame->pic_dirs : (type == imgType::COVER) ? mainGame->cover_dirs : domain_dirs;
+		const auto hd_dirs = (type == imgType::HD_ART) ? GetHdDirs() : std::vector<epro::path_string>{};
+		const auto& dirs = (type == imgType::ART) ? mainGame->pic_dirs : (type == imgType::COVER) ? mainGame->cover_dirs
+			: (type == imgType::HD_ART) ? hd_dirs : domain_dirs;
+		const bool is_art = type == imgType::ART || type == imgType::HD_ART;
 		const auto name = (type == imgType::DOMAIN_ART) ?
 			Utils::ToPathString(gImageDownloader->GetDomainPicName(code)) : epro::format(EPRO_TEXT("{}"), code);
 		for(auto& path : dirs) {
@@ -681,7 +703,7 @@ ImageManager::load_return ImageManager::LoadCardTexture(uint32_t code, imgType t
 				epro::path_string file;
 				if(path == EPRO_TEXT("archives")) {
 					auto archiveFile = Utils::FindFileInArchives(
-						(type == imgType::ART) ? EPRO_TEXT("pics/") : (type == imgType::COVER) ? EPRO_TEXT("pics/cover/") : EPRO_TEXT("pics/domain/"),
+						is_art ? EPRO_TEXT("pics/") : (type == imgType::COVER) ? EPRO_TEXT("pics/cover/") : EPRO_TEXT("pics/domain/"),
 						epro::format(EPRO_TEXT("{}{}"), name, extension));
 					if(!archiveFile)
 						continue;
@@ -708,10 +730,16 @@ ImageManager::load_return ImageManager::LoadCardTexture(uint32_t code, imgType t
 	return ret;
 }
 imgType ImageManager::GetPicSource(uint32_t code, imgType type) const {
-	if(!domain_pics || (type != imgType::ART && type != imgType::THUMB) || gImageDownloader->GetDomainPicName(code).empty()
-	   || gImageDownloader->GetDownloadStatus(code, imgType::DOMAIN_ART) == ImageDownloader::downloadStatus::DOWNLOAD_ERROR)
+	if(type != imgType::ART && type != imgType::THUMB)
 		return type;
-	return imgType::DOMAIN_ART;
+	auto Available = [code](imgType source) {
+		return gImageDownloader->GetDownloadStatus(code, source) != ImageDownloader::downloadStatus::DOWNLOAD_ERROR;
+	};
+	if(domain_pics && !gImageDownloader->GetDomainPicName(code).empty() && Available(imgType::DOMAIN_ART))
+		return imgType::DOMAIN_ART;
+	if(hd_pics && HasHdImage(code) && Available(imgType::HD_ART))
+		return imgType::HD_ART;
+	return type;
 }
 irr::video::ITexture* ImageManager::GetTextureCard(uint32_t code, imgType type, bool wait, bool fit, int* chk) {
 	if(chk)

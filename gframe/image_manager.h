@@ -35,6 +35,7 @@ enum imgType {
 	FIELD,
 	COVER,
 	DOMAIN_ART, // the card with its text for Domain with 3 or 4 players
+	HD_ART,     // the card from the optional HD pack
 	THUMB
 };
 #endif
@@ -91,6 +92,10 @@ public:
 	// Shows the cards with their Domain text, where there is an image of it. The textures have to be cleared after it.
 	void SetDomainPics(bool enable) {
 		domain_pics = enable;
+	}
+	// Shows the cards from the optional HD pack, downloading what is missing. The textures have to be cleared after it.
+	void SetHdPics(bool enable) {
+		hd_pics = enable;
 	}
 	void ClearCachedTextures();
 	static bool imageScaleNNAA(irr::video::IImage* src, irr::video::IImage* dest, chrono_time timestamp_id, const std::atomic<chrono_time>& source_timestamp_id);
@@ -169,7 +174,8 @@ private:
 	std::pair<std::atomic<irr::s32>, std::atomic<irr::s32>> sizes[3];
 	std::atomic<chrono_time> timestamp_id;
 	std::atomic<bool> domain_pics{ false };
-	// where the image comes from: the Domain one, or the usual one if there is none or it can't be downloaded
+	std::atomic<bool> hd_pics{ false };
+	// where the image comes from: the Domain one or the HD one, or the usual one if there is none or it can't be downloaded
 	imgType GetPicSource(uint32_t code, imgType type) const;
 	std::map<epro::path_string, irr::video::ITexture*> g_txrCache;
 	std::map<irr::io::path, irr::video::IImage*> g_imgCache; //ITexture->getName returns a io::path

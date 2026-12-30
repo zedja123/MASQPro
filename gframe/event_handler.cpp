@@ -9,6 +9,7 @@
 #include "game.h"
 #include "duelclient.h"
 #include "data_manager.h"
+#include "image_downloader.h"
 #include "image_manager.h"
 #include "replay_mode.h"
 #include "single_mode.h"
@@ -2024,6 +2025,30 @@ bool ClientField::OnCommonEvent(const irr::SEvent& event, bool& stopPropagation)
 				} catch(...){}
 				break;
 			}
+			case BUTTON_HD_PACK: {
+				if(gImageDownloader->GetHdPackStatus().running) {
+					gImageDownloader->StopHdPack();
+					break;
+				}
+				std::vector<uint32_t> codes;
+				for(const auto& card : gDataManager->cards) {
+					const auto& data = card.second._data;
+					if((data.ot & SCOPE_OCG_TCG) && !(data.ot & SCOPE_CUSTOM))
+						codes.push_back(card.first);
+				}
+				std::sort(codes.begin(), codes.end());
+				gImageDownloader->StartHdPack(std::move(codes));
+				// the pack is for the cards shown in HD
+				if(!gGameConfig->hdImages) {
+					gGameConfig->hdImages = true;
+					mainGame->gSettings.chkHdImages->setChecked(true);
+					mainGame->imageManager.SetHdPics(true);
+					mainGame->ClearTextures();
+					if(mainGame->showingcard)
+						mainGame->ShowCardInfo(mainGame->showingcard, true);
+				}
+				break;
+			}
 			case BUTTON_FPS_CAP: {
 				try {
 					gGameConfig->maxFPS = static_cast<int32_t>(std::stol(mainGame->gSettings.ebFPSCap->getText()));
@@ -2131,6 +2156,14 @@ bool ClientField::OnCommonEvent(const irr::SEvent& event, bool& stopPropagation)
 			}
 			case CHECKBOX_LOOP_CARD_ANIMATIONS: {
 				gGameConfig->loop_card_animations = mainGame->gSettings.chkLoopCardAnimations->isChecked();
+				return true;
+			}
+			case CHECKBOX_HD_IMAGES: {
+				gGameConfig->hdImages = mainGame->gSettings.chkHdImages->isChecked();
+				mainGame->imageManager.SetHdPics(gGameConfig->hdImages);
+				mainGame->ClearTextures();
+				if(mainGame->showingcard)
+					mainGame->ShowCardInfo(mainGame->showingcard, true);
 				return true;
 			}
 			case CHECKBOX_DRAW_FIELD_SPELLS: {
