@@ -425,7 +425,7 @@ void Game::DrawCard(ClientCard* pcard) {
 		driver->setMaterial(matManager.mCard);
 		driver->drawVertexPrimitiveList(matManager.vCardFront, 4, matManager.iRectangle, 2);
 		CardAnimations::Frame frame;
-		if(imageManager.GetAnimationFrame(pcard->code, frame)) {
+		if(imageManager.GetAnimationFrame(pcard->code, pcard->animation, pcard->location, frame)) {
 			const auto& uv = frame.uv;
 			matManager.vCardArt[0].TCoords = irr::core::vector2df(uv.UpperLeftCorner.X, uv.UpperLeftCorner.Y);
 			matManager.vCardArt[1].TCoords = irr::core::vector2df(uv.LowerRightCorner.X, uv.UpperLeftCorner.Y);

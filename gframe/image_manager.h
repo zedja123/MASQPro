@@ -111,7 +111,7 @@ public:
 	// The sheets of the animated cards.
 	CardAnimations animations;
 	// The frame of an animated card to draw over its art, if the player wants animations.
-	bool GetAnimationFrame(uint32_t code, CardAnimations::Frame& frame);
+	bool GetAnimationFrame(uint32_t code, CardAnimations::Playback& playback, uint32_t location, CardAnimations::Frame& frame);
 	// Whether a card was drawn without its image because it is not there yet. Set to false before drawing.
 	bool loading_shown{ false };
 private:

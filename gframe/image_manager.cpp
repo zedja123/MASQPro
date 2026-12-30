@@ -797,14 +797,14 @@ irr::video::ITexture* ImageManager::GetTextureCard(uint32_t code, imgType type, 
 		return texture;
 	return ret_unk;
 }
-bool ImageManager::GetAnimationFrame(uint32_t code, CardAnimations::Frame& frame) {
+bool ImageManager::GetAnimationFrame(uint32_t code, CardAnimations::Playback& playback, uint32_t location, CardAnimations::Frame& frame) {
 	if(!gGameConfig->animated_cards)
 		return false;
 	// the art window of a Pendulum card has another shape
 	const auto* data = gDataManager->GetCardData(code);
 	if(!data || (data->type & TYPE_PENDULUM))
 		return false;
-	return animations.GetFrame(code, mainGame->pic_dirs, frame);
+	return animations.GetFrame(code, mainGame->pic_dirs, playback, location, gGameConfig->loop_card_animations, frame);
 }
 irr::video::ITexture* ImageManager::GetTextureField(uint32_t code) {
 	if(code == 0)

@@ -2123,6 +2123,11 @@ bool ClientField::OnCommonEvent(const irr::SEvent& event, bool& stopPropagation)
 			}
 			case CHECKBOX_ANIMATED_CARDS: {
 				gGameConfig->animated_cards = mainGame->gSettings.chkAnimatedCards->isChecked();
+				mainGame->gSettings.chkLoopCardAnimations->setEnabled(gGameConfig->animated_cards);
+				return true;
+			}
+			case CHECKBOX_LOOP_CARD_ANIMATIONS: {
+				gGameConfig->loop_card_animations = mainGame->gSettings.chkLoopCardAnimations->isChecked();
 				return true;
 			}
 			case CHECKBOX_DRAW_FIELD_SPELLS: {
