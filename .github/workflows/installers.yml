@@ -1,9 +1,9 @@
 name: Installers
-# Makes the files that a new player downloads. Publishing them is a separate step: they are added by hand to the
+# Makes the files that a new player downloads. Publishing them is a separate step (release.yml): they join the
 # release on GitHub, next to MASQPro.zip, which only updates a MASQPro for Windows that is already there.
 #   MASQProSetup.exe, MASQPro-linux.deb, MASQPro-linux.AppImage, MASQPro-macos.dmg, MASQPro-ios.ipa
 # and the files of the automatic updates: MASQPro-linux.zip, MASQPro-macos.zip. Players receive an update only when the
-# list of their system in updates/ names it: run tools/updates.py after the release is published.
+# list of their system in updates/ names it: tools/updates.py, which release.yml runs after it published the release.
 # Windows takes the program from MASQPro.zip, so the installer brings the same program as the update. The other
 # systems are compiled here, from this commit.
 on:
@@ -14,6 +14,12 @@ on:
       windows_run:
         description: Number of the "Windows test client" run (with "release") that has MASQPro.zip. Without it, the published one.
         required: false
+  # From release.yml.
+  workflow_call:
+    inputs:
+      windows_run:
+        type: string
+        required: true
 permissions:
   contents: read
   actions: read
