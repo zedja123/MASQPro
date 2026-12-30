@@ -21,7 +21,7 @@ class IVideoDriver;
 
 namespace ygo {
 
-// Animated cards: pics/animated/<passcode>.jpg is a sheet of frames of 256x256 pixels, left to right and then top to
+// Animated cards: pics/animated/<passcode>.jpg is a sheet of frames of 192x192 pixels, left to right and then top to
 // bottom, all of them shown at 12 per second over the art window of the card.
 class CardAnimations {
 public:
@@ -43,9 +43,9 @@ public:
 	// Forgets every sheet, also which cards have none.
 	void Clear();
 private:
-	static constexpr uint32_t SIZE = 256;
+	static constexpr uint32_t SIZE = 192;
 	static constexpr uint32_t FPS = 12;
-	// sheets kept in video memory, each at most 16 MB
+	// sheets kept in video memory, each at most 9 MB
 	static constexpr size_t KEPT = 12;
 	struct Sheet {
 		irr::video::ITexture* texture{ nullptr };
