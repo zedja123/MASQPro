@@ -106,6 +106,20 @@ namespace {
 epro::wstringview AnimatedCardsText() {
 	return gDataManager->HasSysString(7300) ? gDataManager->GetSysString(7300) : epro::wstringview{ L"Animate cards" };
 }
+static epro::wstringview TextOr(uint32_t id, epro::wstringview english) {
+	return gDataManager->HasSysString(id) ? gDataManager->GetSysString(id) : english;
+}
+// the button of the whole HD pack: what a click does, or how far the download is
+static std::wstring HdPackText() {
+	const auto pack = gImageDownloader->GetHdPackStatus();
+	if(pack.running)
+		return epro::format(L"{} ({}/{})", TextOr(7304, L"Stop"), pack.done, pack.total);
+	if(pack.failed)
+		return std::wstring{ TextOr(7305, L"Download failed. Try again") };
+	if(pack.total && pack.done == pack.total)
+		return epro::format(L"{} ({} {})", TextOr(7306, L"HD pack done"), pack.missing, TextOr(7307, L"cards have no HD"));
+	return std::wstring{ TextOr(7303, L"Download all HD cards (~2 GB)") };
+}
 epro::wstringview LoopAnimationsText() {
 	return gDataManager->HasSysString(7301) ? gDataManager->GetSysString(7301) : epro::wstringview{ L"Loop card animations" };
 }
@@ -1918,6 +1932,11 @@ void Game::PopulateSettingsWindow() {
 		gSettings.chkAnimatedCards = env->addCheckBox(gGameConfig->animated_cards, GetNextRect(), sPanel, CHECKBOX_ANIMATED_CARDS, AnimatedCardsText().data());
 		gSettings.chkLoopCardAnimations = env->addCheckBox(gGameConfig->loop_card_animations, GetNextRect(), sPanel, CHECKBOX_LOOP_CARD_ANIMATIONS, LoopAnimationsText().data());
 		gSettings.chkLoopCardAnimations->setEnabled(gGameConfig->animated_cards);
+		gSettings.chkHdImages = env->addCheckBox(gGameConfig->hdImages, GetNextRect(), sPanel, CHECKBOX_HD_IMAGES, TextOr(7302, L"HD card images").data());
+		{
+			gSettings.btnHdPack = env->addButton(GetCurrentRectWithXOffset(15, 320), sPanel, BUTTON_HD_PACK, HdPackText().data());
+			IncrementXorY();
+		}
 		{
 			gSettings.stAntiAlias = env->addStaticText(gDataManager->GetSysString(2075).data(), GetCurrentRectWithXOffset(15, 220), false, true, sPanel);
 			defaultStrings.emplace_back(gSettings.stAntiAlias, 2075);
@@ -2198,6 +2217,12 @@ bool Game::MainLoop() {
 			ResizePhaseButtons();
 			if(dInfo.isInDuel)
 				dField.RefreshAllCards();
+		}
+		if(gSettings.btnHdPack->isTrulyVisible()) {
+			const auto text = HdPackText();
+			if(text != gSettings.btnHdPack->getText())
+				gSettings.btnHdPack->setText(text.data());
+			gSettings.btnHdPack->setEnabled(gImageDownloader->HasHdSource());
 		}
 		// cards change their image, and the one in the information panel its text, when such a duel starts or ends
 		if(std::exchange(current_domain_texts, dInfo.ShowsDomainTexts()) != dInfo.ShowsDomainTexts()) {

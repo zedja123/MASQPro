@@ -19,6 +19,7 @@ enum imgType {
 	FIELD,
 	COVER,
 	DOMAIN_ART, // the card with its text for Domain with 3 or 4 players
+	HD_ART,     // the card from the optional HD pack
 	THUMB
 };
 #endif
@@ -43,6 +44,20 @@ public:
 	void AddToDownloadQueue(uint32_t code, imgType type);
 	// name (without extension) of the image of a card with its Domain text, empty if the text is the printed one
 	const std::string& GetDomainPicName(uint32_t code);
+
+	// The whole HD pack: downloads into pics/hd every card of the list that isn't there yet
+	struct HdPackStatus {
+		bool running;
+		bool failed; // stopped by itself: the server doesn't answer or the files can't be written
+		size_t done;
+		size_t total;
+		size_t missing; // cards without an HD image
+	};
+	bool HasHdSource() const;
+	void StartHdPack(std::vector<uint32_t> codes);
+	// asks the download to stop, without waiting for it
+	void StopHdPack();
+	HdPackStatus GetHdPackStatus() const;
 private:
 	struct downloadParam {
 		uint32_t code;
@@ -54,7 +69,15 @@ private:
 	};
 	using downloading_map = std::map<uint32_t/*code*/, downloadReturn>; /*if the value is not found, the download hasn't started yet*/
 	void DownloadPic();
-	downloading_map downloading_images[4];
+	void DownloadHdPack(std::vector<uint32_t> codes);
+	epro::thread hd_pack_thread;
+	std::atomic<bool> hd_pack_stop{ false };
+	std::atomic<bool> hd_pack_running{ false };
+	std::atomic<bool> hd_pack_failed{ false };
+	std::atomic<size_t> hd_pack_done{ 0 };
+	std::atomic<size_t> hd_pack_total{ 0 };
+	std::atomic<size_t> hd_pack_missing{ 0 };
+	downloading_map downloading_images[5];
 	std::deque<downloadParam> to_download;
 	std::pair<std::atomic<int>, std::atomic<int>> sizes[3];
 	epro::mutex pic_download;

@@ -91,7 +91,8 @@ void DataHandler::LoadPicUrls() {
 						imageDownloader->AddDownloadResource({ url, type == "field" ?
 																imgType::FIELD : (type == "pic") ?
 																imgType::ART : (type == "domain") ?
-																imgType::DOMAIN_ART : imgType::COVER });
+																imgType::DOMAIN_ART : (type == "hd") ?
+																imgType::HD_ART : imgType::COVER });
 					}
 				}
 				catch(const std::exception& e) {
@@ -100,9 +101,11 @@ void DataHandler::LoadPicUrls() {
 			}
 		}
 	}
-	// the server of the ranked matches also has the images for Domain with 3 or 4 players
-	if(const auto service = Ranked::GetServiceUrl(); !service.empty())
+	// the server of the ranked matches also has the images for Domain with 3 or 4 players and the HD pack
+	if(const auto service = Ranked::GetServiceUrl(); !service.empty()) {
 		imageDownloader->AddDownloadResource({ service + "/cards/{}.jpg", imgType::DOMAIN_ART });
+		imageDownloader->AddDownloadResource({ service + "/hd/{}.jpg", imgType::HD_ART });
+	}
 }
 void DataHandler::LoadZipArchives() {
 	irr::io::IFileArchive* tmp_archive = nullptr;
