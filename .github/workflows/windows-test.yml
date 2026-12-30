@@ -35,6 +35,9 @@ on:
       installer:
         type: boolean
         default: false
+      build_only:
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -140,7 +143,7 @@ jobs:
     # Installs MASQPro as a player has it, puts the new files over it and looks at the window.
     # A release is installed by the updater of the published version instead.
     needs: Windows
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && !failure() && !inputs.build_only }}
     runs-on: windows-2022
     defaults:
       run:

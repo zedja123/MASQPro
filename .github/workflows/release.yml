@@ -31,9 +31,20 @@ jobs:
     uses: ./.github/workflows/windows-test.yml
     with:
       release: true
+      build_only: true
     secrets: inherit
+  Windows-test:
+    # Apart from the build, so that the other systems don't wait for it.
+    needs: Windows
+    if: ${{ !cancelled() && needs.Windows.result == 'success' }}
+    uses: ./.github/workflows/windows-test.yml
+    with:
+      release: true
+      run: ${{ github.run_id }}
   Installers:
     needs: Windows
+    # Said in words, here and below: GitHub's own rule also skips a job when one far before it was skipped on purpose.
+    if: ${{ !cancelled() && needs.Windows.result == 'success' }}
     uses: ./.github/workflows/installers.yml
     with:
       windows_run: ${{ github.run_id }}
@@ -43,7 +54,8 @@ jobs:
     # Without secrets: the APK gets its signature in the job Publish.
     uses: ./.github/workflows/android.yml
   Collect:
-    needs: [Check, Windows, Installers, Android]
+    needs: [Check, Windows-test, Installers, Android]
+    if: ${{ !cancelled() && needs.Windows-test.result == 'success' && needs.Installers.result == 'success' && needs.Android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v6
@@ -61,7 +73,7 @@ jobs:
         if-no-files-found: error
   Publish:
     needs: [Check, Collect]
-    if: ${{ inputs.publish }}
+    if: ${{ !cancelled() && inputs.publish && needs.Collect.result == 'success' }}
     runs-on: ubuntu-latest
     # Waits here until the owner approves. The signing key of Android is a secret of this environment, so no other job
     # and no other branch can read it.
