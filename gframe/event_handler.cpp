@@ -1631,6 +1631,9 @@ bool ClientField::OnEvent(const irr::SEvent& event) {
 					SetShowMark(hovered_card, false);
 				}
 				if(mcard) {
+					// pointing at a card plays its animation again, on the field and in the card view
+					mcard->animation = {};
+					mainGame->showingcardAnimation = {};
 					if(mcard != clicked_card)
 						mainGame->wCmdMenu->setVisible(false);
 					if(hovered_location == LOCATION_HAND) {
@@ -2123,6 +2126,11 @@ bool ClientField::OnCommonEvent(const irr::SEvent& event, bool& stopPropagation)
 			}
 			case CHECKBOX_ANIMATED_CARDS: {
 				gGameConfig->animated_cards = mainGame->gSettings.chkAnimatedCards->isChecked();
+				mainGame->gSettings.chkLoopCardAnimations->setEnabled(gGameConfig->animated_cards);
+				return true;
+			}
+			case CHECKBOX_LOOP_CARD_ANIMATIONS: {
+				gGameConfig->loop_card_animations = mainGame->gSettings.chkLoopCardAnimations->isChecked();
 				return true;
 			}
 			case CHECKBOX_DRAW_FIELD_SPELLS: {

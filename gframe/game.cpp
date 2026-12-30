@@ -106,6 +106,9 @@ namespace {
 epro::wstringview AnimatedCardsText() {
 	return gDataManager->HasSysString(7300) ? gDataManager->GetSysString(7300) : epro::wstringview{ L"Animate cards" };
 }
+epro::wstringview LoopAnimationsText() {
+	return gDataManager->HasSysString(7301) ? gDataManager->GetSysString(7301) : epro::wstringview{ L"Loop card animations" };
+}
 // Draws the animation of the card that the card info shows, over its picture and below the windows above it.
 class CardArtAnimation : public irr::gui::IGUIElement {
 public:
@@ -118,7 +121,7 @@ public:
 		auto* shown = image->getImage();
 		// not over the back of a card, or the picture that stands in for one that is not there yet
 		if(shown == mainGame->imageManager.tUnknown || shown == mainGame->imageManager.tCover[0] || shown == mainGame->imageManager.tCover[1]
-		   || !mainGame->imageManager.GetAnimationFrame(mainGame->showingcard, frame))
+		   || !mainGame->imageManager.GetAnimationFrame(mainGame->showingcard, mainGame->showingcardAnimation, 0, frame))
 			return;
 		const auto card = image->getAbsolutePosition();
 		const irr::core::recti art{
@@ -1913,6 +1916,8 @@ void Game::PopulateSettingsWindow() {
 		gSettings.chkDrawFieldSpells = env->addCheckBox(gGameConfig->draw_field_spell, GetNextRect(), sPanel, CHECKBOX_DRAW_FIELD_SPELLS, gDataManager->GetSysString(2068).data());
 		defaultStrings.emplace_back(gSettings.chkDrawFieldSpells, 2068);
 		gSettings.chkAnimatedCards = env->addCheckBox(gGameConfig->animated_cards, GetNextRect(), sPanel, CHECKBOX_ANIMATED_CARDS, AnimatedCardsText().data());
+		gSettings.chkLoopCardAnimations = env->addCheckBox(gGameConfig->loop_card_animations, GetNextRect(), sPanel, CHECKBOX_LOOP_CARD_ANIMATIONS, LoopAnimationsText().data());
+		gSettings.chkLoopCardAnimations->setEnabled(gGameConfig->animated_cards);
 		{
 			gSettings.stAntiAlias = env->addStaticText(gDataManager->GetSysString(2075).data(), GetCurrentRectWithXOffset(15, 220), false, true, sPanel);
 			defaultStrings.emplace_back(gSettings.stAntiAlias, 2075);
@@ -3950,6 +3955,7 @@ void Game::ReloadElementsStrings() {
 		elem.first->setText(gDataManager->GetSysString(elem.second).data());
 	}
 	gSettings.chkAnimatedCards->setText(AnimatedCardsText().data());
+	gSettings.chkLoopCardAnimations->setText(LoopAnimationsText().data());
 
 	size_t nullLFlist = gdeckManager->_lfList.size() - 1;
 	gdeckManager->_lfList[nullLFlist].listName = gDataManager->GetSysString(1442).data();

@@ -105,6 +105,7 @@ struct SettingsWindow {
 	irr::gui::IGUICheckBox* chkAccurateBackgroundResize;
 	irr::gui::IGUICheckBox* chkDrawFieldSpells;
 	irr::gui::IGUICheckBox* chkAnimatedCards;
+	irr::gui::IGUICheckBox* chkLoopCardAnimations;
 	irr::gui::IGUIStaticText* stAntiAlias;
 	irr::gui::IGUIEditBox* ebAntiAlias;
 	irr::gui::IGUIStaticText* stVSync;

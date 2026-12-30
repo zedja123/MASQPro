@@ -7,6 +7,7 @@
 #include <set>
 #include <map>
 #include <unordered_map>
+#include "card_animation.h"
 #include "core_utils.h"
 
 namespace ygo {
@@ -14,6 +15,7 @@ namespace ygo {
 class ClientCard {
 public:
 	irr::core::matrix4 mTransform;
+	CardAnimations::Playback animation;
 	irr::core::vector3df curPos;
 	irr::core::vector3df curRot;
 	irr::core::vector3df dPos;

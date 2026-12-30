@@ -51,6 +51,7 @@ void CardAnimations::Load() {
 }
 void CardAnimations::Update(uint32_t delta_ms) {
 	time += delta_ms;
+	++drawn_frames;
 	Result result;
 	{
 		std::lock_guard<epro::mutex> guard(lock);
@@ -93,7 +94,7 @@ void CardAnimations::Evict() {
 		sheets.erase(oldest);
 	}
 }
-bool CardAnimations::GetFrame(uint32_t code, const std::vector<epro::path_string>& dirs, Frame& frame) {
+bool CardAnimations::GetFrame(uint32_t code, const std::vector<epro::path_string>& dirs, Playback& playback, uint32_t location, bool loop, Frame& frame) {
 	if(!code || !driver)
 		return false;
 	const auto found = sheets.find(code);
@@ -108,7 +109,18 @@ bool CardAnimations::GetFrame(uint32_t code, const std::vector<epro::path_string
 	if(sheet.loading)
 		return false;
 	sheet.last_used = time;
-	const auto index = static_cast<uint32_t>(time * FPS / 1000 % (sheet.columns * sheet.rows));
+	// it appears here only now
+	if(playback.code != code || playback.location != location || playback.drawn + 1 < drawn_frames) {
+		playback.code = code;
+		playback.location = location;
+		playback.start = time;
+	}
+	playback.drawn = drawn_frames;
+	const uint32_t count = sheet.columns * sheet.rows;
+	const uint64_t played = (loop ? time : time - playback.start) * FPS / 1000;
+	if(!loop && played >= count)
+		return false;
+	const auto index = static_cast<uint32_t>(played % count);
 	const float width = static_cast<float>(sheet.columns * SIZE), height = static_cast<float>(sheet.rows * SIZE);
 	const float x = static_cast<float>(index % sheet.columns * SIZE), y = static_cast<float>(index / sheet.columns * SIZE);
 	// half a pixel inside, so that the next frame doesn't show at the edges
