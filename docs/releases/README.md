@@ -7,7 +7,7 @@ The workflow "Release" builds and tests MASQPro for every system from `master`, 
 1. Raise the version in `gframe/config.h`, write `docs/releases/<version>.md`, and merge both into `master`.
 2. Actions, "Release", "Run workflow", tick "publish".
 3. After about an hour GitHub asks for the approval. The page of the run shows the text and the SHA-256 of each file.
-4. "Review deployments", tick "release", "Approve and deploy". A rejected release publishes nothing.
+4. On the page of the run in the browser: "Review deployments", tick "release", "Approve and deploy". A rejected release publishes nothing.
 
 After the approval the workflow signs the APK, uploads the nine files to a draft, compares the SHA-256 of each one, publishes the draft, writes `updates/*.json` and waits until players are offered the version.
 
