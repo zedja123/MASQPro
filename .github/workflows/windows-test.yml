@@ -22,6 +22,19 @@ on:
         description: With "release" and "run", update only what the installer brings, as a new player does
         type: boolean
         default: false
+  # From release.yml.
+  workflow_call:
+    inputs:
+      discord:
+        type: string
+      release:
+        type: boolean
+        default: true
+      run:
+        type: string
+      installer:
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read

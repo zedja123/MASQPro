@@ -2,6 +2,8 @@ name: Android
 # Makes the APK and keeps it as a file of the run for 30 days. It publishes nothing.
 on:
   workflow_dispatch:
+  # From release.yml, which signs the APK itself, after the approval.
+  workflow_call:
   pull_request:
     paths: ['android/**', 'gframe/**', 'ocgcore/**', '.github/workflows/android.yml']
 permissions:

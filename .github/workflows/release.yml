@@ -1,0 +1,90 @@
+name: Release
+# Makes a release from master: builds and tests the files of every system, waits for the approval of the owner, then
+# publishes them and turns on the automatic updates. docs/releases/README.md has the steps and the set-up.
+# The version comes from gframe/config.h and the text from docs/releases/<version>.md.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Ask for the approval and publish. Without it, only build and test (rehearsal).
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency: release
+jobs:
+  Check:
+    # What can stop a release later is checked before the long builds.
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+    - uses: actions/checkout@v6
+    - id: version
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PUBLISH: ${{ inputs.publish }}
+      run: ./tools/release.sh check
+  Windows:
+    needs: Check
+    uses: ./.github/workflows/windows-test.yml
+    with:
+      release: true
+    secrets: inherit
+  Installers:
+    needs: Windows
+    uses: ./.github/workflows/installers.yml
+    with:
+      windows_run: ${{ github.run_id }}
+    secrets: inherit
+  Android:
+    needs: Check
+    # Without secrets: the APK gets its signature in the job Publish.
+    uses: ./.github/workflows/android.yml
+  Collect:
+    needs: [Check, Windows, Installers, Android]
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/download-artifact@v4
+      with:
+        path: parts
+    - run: ./tools/release.sh collect parts files
+      env:
+        VERSION: ${{ needs.Check.outputs.version }}
+    - uses: actions/upload-artifact@v6
+      with:
+        name: release-files
+        path: files
+        compression-level: 0
+        if-no-files-found: error
+  Publish:
+    needs: [Check, Collect]
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    # Waits here until the owner approves. The signing key of Android is a secret of this environment, so no other job
+    # and no other branch can read it.
+    environment: release
+    permissions:
+      contents: write
+      actions: read
+      pages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.Check.outputs.version }}
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/download-artifact@v4
+      with:
+        name: release-files
+        path: files
+    - name: Sign the APK
+      env:
+        KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      run: ./tools/release.sh sign files
+    - name: Publish
+      run: ./tools/release.sh publish files
+    - name: Turn on the automatic updates
+      run: ./tools/release.sh updates
