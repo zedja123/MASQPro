@@ -824,7 +824,7 @@ public:
 	uint32_t forbiddentypes;
 	uint16_t extra_rules;
 	uint64_t duel_param;
-	uint32_t showingcard;
+	uint32_t showingcard{ 0 };
 	bool cardimagetextureloading;
 	float dpi_scale;
 

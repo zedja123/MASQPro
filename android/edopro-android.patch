@@ -59,7 +59,8 @@ diff --git a/jni/Android.mk b/jni/Android.mk
 index 3626235..3c67abe 100644
 --- a/jni/Android.mk
 +++ b/jni/Android.mk
-@@ -93,15 +93,14 @@ LOCAL_SRC_FILES := $(GFRAME_PATH)/Android/COSAndroidOperator.cpp \
+@@ -93,15 +93,15 @@ LOCAL_SRC_FILES := $(GFRAME_PATH)/Android/COSAndroidOperator.cpp \
++				   $(GFRAME_PATH)/card_animation.cpp \
  				   $(GFRAME_PATH)/client_field.cpp \
  				   $(GFRAME_PATH)/client_updater.cpp \
  				   $(GFRAME_PATH)/core_utils.cpp \

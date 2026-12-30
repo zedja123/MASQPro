@@ -15,6 +15,7 @@ public:
 
 	using QuadVertex = irr::video::S3DVertex[4];
 
+	QuadVertex vCardArt;
 	QuadVertex vCardFront;
 	QuadVertex vCardOutline;
 	QuadVertex vCardOutliner;

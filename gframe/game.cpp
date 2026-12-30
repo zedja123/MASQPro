@@ -102,6 +102,44 @@ Game::~Game() {
 		delete skinSystem;
 }
 
+namespace {
+epro::wstringview AnimatedCardsText() {
+	return gDataManager->HasSysString(7300) ? gDataManager->GetSysString(7300) : epro::wstringview{ L"Animate cards" };
+}
+// Draws the animation of the card that the card info shows, over its picture and below the windows above it.
+class CardArtAnimation : public irr::gui::IGUIElement {
+public:
+	CardArtAnimation(irr::gui::IGUIEnvironment* env, irr::gui::IGUIImage* picture) :
+		IGUIElement(irr::gui::EGUIET_ELEMENT, env, picture, -1, { 0, 0, 0, 0 }), image(picture) {}
+	void draw() override {
+		if(!IsVisible)
+			return;
+		CardAnimations::Frame frame;
+		auto* shown = image->getImage();
+		// not over the back of a card, or the picture that stands in for one that is not there yet
+		if(shown == mainGame->imageManager.tUnknown || shown == mainGame->imageManager.tCover[0] || shown == mainGame->imageManager.tCover[1]
+		   || !mainGame->imageManager.GetAnimationFrame(mainGame->showingcard, frame))
+			return;
+		const auto card = image->getAbsolutePosition();
+		const irr::core::recti art{
+			card.UpperLeftCorner.X + static_cast<irr::s32>(std::round(card.getWidth() * CardAnimations::LEFT)),
+			card.UpperLeftCorner.Y + static_cast<irr::s32>(std::round(card.getHeight() * CardAnimations::TOP)),
+			card.UpperLeftCorner.X + static_cast<irr::s32>(std::round(card.getWidth() * CardAnimations::RIGHT)),
+			card.UpperLeftCorner.Y + static_cast<irr::s32>(std::round(card.getHeight() * CardAnimations::BOTTOM))
+		};
+		const auto size = frame.texture->getOriginalSize();
+		const irr::core::recti source{
+			static_cast<irr::s32>(frame.uv.UpperLeftCorner.X * size.Width), static_cast<irr::s32>(frame.uv.UpperLeftCorner.Y * size.Height),
+			static_cast<irr::s32>(std::ceil(frame.uv.LowerRightCorner.X * size.Width)), static_cast<irr::s32>(std::ceil(frame.uv.LowerRightCorner.Y * size.Height))
+		};
+		const auto clip = image->getAbsoluteClippingRect();
+		Environment->getVideoDriver()->draw2DImage(frame.texture, art, source, &clip);
+	}
+private:
+	irr::gui::IGUIImage* image;
+};
+}
+
 void Game::Initialize() {
 	dpi_scale = gGameConfig->dpi_scale;
 	duel_param = gGameConfig->lastDuelParam;
@@ -329,6 +367,7 @@ void Game::Initialize() {
 	imgCard->setImage(imageManager.tCover[0]);
 	imgCard->setScaleImage(true);
 	imgCard->setUseAlphaChannel(true);
+	(new CardArtAnimation(env, imgCard))->drop();
 	//phase
 	wPhase = env->addStaticText(L"", Scale(480, 310, 855, 330));
 	wPhase->setVisible(false);
@@ -1873,6 +1912,7 @@ void Game::PopulateSettingsWindow() {
 		defaultStrings.emplace_back(gSettings.chkAccurateBackgroundResize, 2062);
 		gSettings.chkDrawFieldSpells = env->addCheckBox(gGameConfig->draw_field_spell, GetNextRect(), sPanel, CHECKBOX_DRAW_FIELD_SPELLS, gDataManager->GetSysString(2068).data());
 		defaultStrings.emplace_back(gSettings.chkDrawFieldSpells, 2068);
+		gSettings.chkAnimatedCards = env->addCheckBox(gGameConfig->animated_cards, GetNextRect(), sPanel, CHECKBOX_ANIMATED_CARDS, AnimatedCardsText().data());
 		{
 			gSettings.stAntiAlias = env->addStaticText(gDataManager->GetSysString(2075).data(), GetCurrentRectWithXOffset(15, 220), false, true, sPanel);
 			defaultStrings.emplace_back(gSettings.stAntiAlias, 2075);
@@ -2143,6 +2183,7 @@ bool Game::MainLoop() {
 		}
 		atkframe += 0.1f * (float)delta_time * 60.0f / 1000.0f;
 		atkdy = (float)sin(atkframe);
+		imageManager.animations.Update(delta_time);
 		driver->beginScene(true, true, irr::video::SColor(0, 0, 0, 0));
 		gMutex.lock();
 		if(replayVideo.IsOn())
@@ -2866,6 +2907,7 @@ void Game::UpdateRepoInfo(const GitRepo* repo, RepoGui* grepo) {
 		auto script_subdirs = Utils::FindSubfolders(Utils::ToPathString(repo->script_path), 2);
 		script_dirs.insert(script_dirs.begin(), std::make_move_iterator(script_subdirs.begin()), std::make_move_iterator(script_subdirs.end()));
 		pic_dirs.insert(pic_dirs.begin(), Utils::ToPathString(repo->pics_path));
+		imageManager.animations.Clear();
 		if(repo->has_core)
 			cores_to_load.insert(cores_to_load.begin(), Utils::ToPathString(repo->core_path));
 		auto data_path = Utils::ToPathString(repo->data_path);
@@ -3907,6 +3949,7 @@ void Game::ReloadElementsStrings() {
 	for(auto& elem : defaultStrings) {
 		elem.first->setText(gDataManager->GetSysString(elem.second).data());
 	}
+	gSettings.chkAnimatedCards->setText(AnimatedCardsText().data());
 
 	size_t nullLFlist = gdeckManager->_lfList.size() - 1;
 	gdeckManager->_lfList[nullLFlist].listName = gDataManager->GetSysString(1442).data();

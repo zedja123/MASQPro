@@ -424,6 +424,17 @@ void Game::DrawCard(ClientCard* pcard) {
 		matManager.mCard.setTexture(0, imageManager.GetTextureCard(pcard->code, imgType::ART));
 		driver->setMaterial(matManager.mCard);
 		driver->drawVertexPrimitiveList(matManager.vCardFront, 4, matManager.iRectangle, 2);
+		CardAnimations::Frame frame;
+		if(imageManager.GetAnimationFrame(pcard->code, frame)) {
+			const auto& uv = frame.uv;
+			matManager.vCardArt[0].TCoords = irr::core::vector2df(uv.UpperLeftCorner.X, uv.UpperLeftCorner.Y);
+			matManager.vCardArt[1].TCoords = irr::core::vector2df(uv.LowerRightCorner.X, uv.UpperLeftCorner.Y);
+			matManager.vCardArt[2].TCoords = irr::core::vector2df(uv.UpperLeftCorner.X, uv.LowerRightCorner.Y);
+			matManager.vCardArt[3].TCoords = irr::core::vector2df(uv.LowerRightCorner.X, uv.LowerRightCorner.Y);
+			matManager.mCard.setTexture(0, frame.texture);
+			driver->setMaterial(matManager.mCard);
+			driver->drawVertexPrimitiveList(matManager.vCardArt, 4, matManager.iRectangle, 2);
+		}
 	}
 	if(m22 < 0.99 || pcard->is_moving) {
 		auto txt = imageManager.GetTextureCard(pcard->cover, imgType::COVER);

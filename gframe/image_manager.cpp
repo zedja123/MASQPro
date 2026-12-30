@@ -10,6 +10,7 @@
 #include "image_manager.h"
 #include "image_downloader.h"
 #include "game.h"
+#include "data_manager.h"
 #include "config.h"
 #include "fmt.h"
 
@@ -373,6 +374,7 @@ void ImageManager::ResetTextures() {
 void ImageManager::SetDevice(irr::IrrlichtDevice* dev) {
 	device = dev;
 	driver = dev->getVideoDriver();
+	animations.SetDriver(driver);
 }
 void ImageManager::ClearTexture(bool resize) {
 	auto ClearMap = [&](texture_map &map) {
@@ -396,6 +398,7 @@ void ImageManager::ClearTexture(bool resize) {
 	ClearMap(tMap[1]);
 	ClearMap(tThumb);
 	ClearMap(tCovers);
+	animations.Clear();
 	for(const auto& tit : tFields) {
 		if(tit.second) {
 			driver->removeTexture(tit.second);
@@ -793,6 +796,15 @@ irr::video::ITexture* ImageManager::GetTextureCard(uint32_t code, imgType type, 
 	if(texture)
 		return texture;
 	return ret_unk;
+}
+bool ImageManager::GetAnimationFrame(uint32_t code, CardAnimations::Frame& frame) {
+	if(!gGameConfig->animated_cards)
+		return false;
+	// the art window of a Pendulum card has another shape
+	const auto* data = gDataManager->GetCardData(code);
+	if(!data || (data->type & TYPE_PENDULUM))
+		return false;
+	return animations.GetFrame(code, mainGame->pic_dirs, frame);
 }
 irr::video::ITexture* ImageManager::GetTextureField(uint32_t code) {
 	if(code == 0)

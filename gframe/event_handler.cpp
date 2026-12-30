@@ -2121,6 +2121,10 @@ bool ClientField::OnCommonEvent(const irr::SEvent& event, bool& stopPropagation)
 				mainGame->fpsCounter->setVisible(gGameConfig->showFPS);
 				return true;
 			}
+			case CHECKBOX_ANIMATED_CARDS: {
+				gGameConfig->animated_cards = mainGame->gSettings.chkAnimatedCards->isChecked();
+				return true;
+			}
 			case CHECKBOX_DRAW_FIELD_SPELLS: {
 				gGameConfig->draw_field_spell = mainGame->gSettings.chkDrawFieldSpells->isChecked();
 				return true;
