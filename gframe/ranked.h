@@ -156,6 +156,7 @@ private:
 	void Fail(const Answer& answer);
 	void ListBots(uint32_t room);
 	void SendBot(uint32_t room, const std::string& bot);
+	void SyncDecks();
 	std::wstring BotError(const Answer& answer);
 
 	void Join();
@@ -175,6 +176,7 @@ private:
 	std::deque<std::function<void()>> tasks;
 	std::atomic_bool stop{ false };
 	std::atomic_bool quiet{ false }; // in a room or a duel: the state is not urgent
+	std::atomic_bool decks_synced{ false }; // the lists of decks are to be read again
 	State state;
 	Bots bots;
 	bool token_changed{ false };
@@ -211,6 +213,7 @@ private:
 	irr::gui::IGUIButton* btnAccount{ nullptr };
 	irr::gui::IGUIButton* btnDelete{ nullptr };
 	irr::gui::IGUIButton* btnBack{ nullptr };
+	irr::gui::IGUIButton* btnSync{ nullptr };
 	irr::gui::IGUIStaticText* stPrompt{ nullptr };
 	irr::gui::IGUIButton* btnJoin{ nullptr };
 	irr::gui::IGUIButton* btnNotNow{ nullptr };
