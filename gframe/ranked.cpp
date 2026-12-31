@@ -26,6 +26,8 @@
 #include "curl.h"
 #include "data_manager.h"
 #include "deck_manager.h"
+#include "deck_sync.h"
+#include "file_stream.h"
 #include "duelclient.h"
 #include "fmt.h"
 #include "game.h"
@@ -268,7 +270,7 @@ void Ranked::Do(std::function<void()> task) {
 
 static size_t WriteAnswer(char* contents, size_t size, size_t nmemb, void* userp) {
 	auto& text = *static_cast<std::string*>(userp);
-	if(text.size() + size * nmemb > 1024 * 1024)
+	if(text.size() + size * nmemb > 8 * 1024 * 1024)
 		return 0;
 	text.append(contents, size * nmemb);
 	return size * nmemb;
@@ -397,6 +399,8 @@ void Ranked::Fail(const Answer& answer) {
 		text = Str(7162, L"This is not the code of the page. After 5 mistakes or 10 minutes, start again.");
 	else if(error == "old_version")
 		text = Str(7163, L"This version of MASQPro is too old for ranked matches. Update it.");
+	else if(error == "too_many_decks")
+		text = Str(7245, L"The account can't keep more decks: at most 1000.");
 	else if(error == "old_cards")
 		text = Str(7164, L"The custom cards changed. Restart MASQPro to get the new ones.");
 	else if(error == "busy")
@@ -678,6 +682,120 @@ void Ranked::SendBot(uint32_t room, const std::string& bot) {
 }
 
 // ---------------------------------------------------------------- windows
+static bool ReadFile(const epro::path_string& path, std::string& content) {
+	FileStream file{ path, FileStream::in | FileStream::binary };
+	if(file.fail())
+		return false;
+	std::ostringstream out;
+	out << file.rdbuf();
+	content = out.str();
+	return true;
+}
+
+static bool WriteFile(const epro::path_string& path, const std::string& content) {
+	FileStream file{ path, FileStream::out | FileStream::trunc | FileStream::binary };
+	if(file.fail())
+		return false;
+	file << content;
+	file.flush();
+	return !file.fail();
+}
+
+// The decks of the account and of this device become the same, see deck_sync.h. Only when the player asks.
+void Ranked::SyncDecks() {
+	const auto answer = Request("GET", "/v1/decks");
+	const auto list = answer.body.find("decks");
+	if(!answer.ok() || list == answer.body.end() || !list->is_array())
+		return Fail(answer);
+	DeckSync::Decks local, remote, base;
+	for(const auto& deck : *list) {
+		if(deck.is_object())
+			remote[TextOf(deck, "name")] = TextOf(deck, "content");
+	}
+	int left_out = 0;
+	for(const auto& file : Utils::FindFiles(DeckManager::GetDeckFolder(), { EPRO_TEXT("ydk") })) {
+		const auto name = Utils::ToUTF8IfNeeded(file.substr(0, file.size() - 4));
+		std::string content;
+		// The limits of the service; a file that is not UTF-8 can't be sent.
+		if(DeckSync::IsSafeName(name) && ReadFile(DeckManager::GetDeckPath(file.substr(0, file.size() - 4)), content) && content.size() <= 8192) {
+			try {
+				static_cast<void>(nlohmann::json::array({ name, content }).dump());
+				local[name] = std::move(content);
+				continue;
+			} catch(const std::exception&) {
+			}
+		}
+		// Not sent, and never written over.
+		remote.erase(name);
+		++left_out;
+	}
+	std::string account;
+	{
+		std::lock_guard<epro::mutex> lock(mutex);
+		account = BufferIO::EncodeUTF8(state.name);
+	}
+	const epro::path_string base_path = EPRO_TEXT("./config/deck_sync.json");
+	std::string text;
+	if(ReadFile(base_path, text)) {
+		const auto saved = nlohmann::json::parse(text, nullptr, false);
+		if(saved.is_object() && TextOf(saved, "account") == account) {
+			if(const auto decks = saved.find("decks"); decks != saved.end() && decks->is_object()) {
+				for(const auto& [name, cards] : decks->items()) {
+					if(cards.is_string())
+						base[name] = cards.get<std::string>();
+				}
+			}
+		}
+	}
+	const auto plan = DeckSync::Merge(local, remote, base);
+
+	int failed = 0;
+	const auto old_folder = epro::format(EPRO_TEXT("{}/before-sync"), DeckManager::GetDeckFolder());
+	auto next = plan.base;
+	for(const auto& [name, content] : plan.write) {
+		const auto file = Utils::ToPathString(epro::stringview{ name });
+		const auto old = plan.backup.find(name);
+		const bool kept = old == plan.backup.end()
+			|| (Utils::MakeDirectory(old_folder) && WriteFile(epro::format(EPRO_TEXT("{}/{}.ydk"), old_folder, file), old->second));
+		if(!kept || !WriteFile(DeckManager::GetDeckPath(file), content)) {
+			next.erase(name);
+			++failed;
+		}
+	}
+	decks_synced = true;
+
+	auto batch = nlohmann::json::array();
+	size_t size = 0;
+	const auto send = [&] {
+		const nlohmann::json body{ { "decks", std::move(batch) } };
+		batch = nlohmann::json::array();
+		size = 0;
+		return Request("POST", "/v1/decks", &body);
+	};
+	for(const auto& [name, content] : plan.upload) {
+		batch.push_back({ { "name", name }, { "content", content } });
+		size += name.size() + content.size() * 2 + 32;
+		if(size > 256 * 1024) {
+			if(const auto sent = send(); !sent.ok())
+				return Fail(sent);
+		}
+	}
+	if(!batch.empty()) {
+		if(const auto sent = send(); !sent.ok())
+			return Fail(sent);
+	}
+	WriteFile(base_path, nlohmann::json{ { "account", account }, { "decks", next } }.dump());
+
+	auto result = epro::format(Str(7241, L"Decks synced. Received: {}. Sent: {}."),
+							   static_cast<int>(plan.write.size()) - failed, static_cast<int>(plan.upload.size()));
+	if(plan.conflicts)
+		result += epro::format(Str(7242, L" Changed in two places, so both are kept: {}."), plan.conflicts);
+	if(left_out + failed)
+		result += epro::format(Str(7243, L" Not synced: {}."), left_out + failed);
+	std::lock_guard<epro::mutex> lock(mutex);
+	state.error = std::move(result);
+}
+
 void Ranked::CreateWindows() {
 	url = GetServiceUrl();
 	auto* env = mainGame->env;
@@ -691,7 +809,7 @@ void Ranked::CreateWindows() {
 	const auto addText = [&](const irr::core::recti& rect, irr::gui::IGUIWindow* parent) {
 		return env->addStaticText(L"", rect, false, true, parent);
 	};
-	window = addWindow(Scale(240, 134, 780, 496), Str(7170, L"Ranked"));
+	window = addWindow(Scale(240, 115, 780, 515), Str(7170, L"Ranked"));
 	text_alone = Scale(15, 35, 525, 185);
 	text_below = Scale(15, 189, 525, 217);
 	stText = addText(text_alone, window);
@@ -736,6 +854,7 @@ void Ranked::CreateWindows() {
 	btnAccount = env->addButton(Scale(275, 277, 525, 312), window, BUTTON_RANKED_SIGN_OUT, L"");
 	btnDelete = env->addButton(Scale(15, 319, 265, 349), window, BUTTON_RANKED_DELETE, Str(7171, L"Delete account").data());
 	btnBack = env->addButton(Scale(275, 319, 525, 349), window, BUTTON_RANKED_BACK, Str(7172, L"Back").data());
+	btnSync = env->addButton(Scale(15, 357, 525, 387), window, BUTTON_RANKED_SYNC, Str(7244, L"Sync decks between my devices").data());
 	prompt = addWindow(Scale(330, 220, 690, 390), Str(7173, L"Your match is ready"));
 	stPrompt = addText(Scale(15, 35, 345, 120), prompt);
 	btnJoin = env->addButton(Scale(15, 125, 175, 157), prompt, BUTTON_RANKED_JOIN, Str(7174, L"Join").data());
@@ -904,6 +1023,12 @@ bool Ranked::OnButton(int id) {
 		mainGame->stQMessage->setText(Str(7176, L"Delete your account? Your name and rating are erased and can't be restored.").data());
 		mainGame->SetCentered(mainGame->wQuery);
 		mainGame->PopupElement(mainGame->wQuery);
+		return true;
+	}
+	case BUTTON_RANKED_SYNC: {
+		SaveChoice();
+		Do([this] { SyncDecks(); });
+		Refresh();
 		return true;
 	}
 	case BUTTON_SERVER_BOTS_CLOSE: {
@@ -1280,6 +1405,8 @@ void Ranked::Refresh() {
 	btnAccount->setVisible(now.phase != State::SIGNED_OUT);
 	btnDelete->setVisible(signed_in);
 	btnDelete->setEnabled(!now.busy && !now.playing);
+	btnSync->setVisible(signed_in);
+	btnSync->setEnabled(!now.busy && !now.playing);
 
 	// The prompt can come over any screen where the player is free to join.
 	const bool wanted = can_enter && now.match.id != dismissed && SecondsUntil(now.match.expires) > 0 && CanJoin();
@@ -1308,6 +1435,8 @@ void Ranked::Update() {
 		return;
 	const bool free = CanJoin();
 	quiet = !free;
+	if(decks_synced.exchange(false))
+		RefreshDecks();
 	bool leave = false;
 	{
 		std::lock_guard<epro::mutex> lock(mutex);
